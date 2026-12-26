@@ -821,6 +821,35 @@
     if (s !== line && !(cm.getCursor().line === ln && cm.getCursor().ch < body.length && s === body)) cm.replaceRange(s, { line: ln, ch: 0 }, { line: ln, ch: line.length }, '+zbfmt');
     return true;
   }
+  // upisan ; na kraju naredbe (ne u zagradama for petlje, tekstu ni komentaru): razmaci kao kod Entera
+  function semiFormat(cm, lang) {
+    if (cm.somethingSelected() || cm.listSelections().length > 1) return;
+    const cur = cm.getCursor(), line = cm.getLine(cur.line), before = line.slice(0, cur.ch);
+    if (before.slice(-1) !== ';' || /^\s*;$/.test(before)) return;
+    let d = 0, at = 0;
+    for (const t of cm.getLineTokens(cur.line)) {
+      const ty = t.type || ''; if (t.start >= cur.ch) break;
+      if (/string|comment/.test(ty)) { if (t.end >= cur.ch) return; continue; }
+      for (const c of t.string) if ('(['.includes(c)) d++; else if (')]'.includes(c)) d--;
+    }
+    if (d > 0) return;
+    // nastavak zaglavlja for petlje iz prethodnih redaka
+    for (let l = cur.line - 1, n = 0; l >= 0 && n < 8; l--, n++) { const p = cm.getLine(l).replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\/.*$/g, ''); if (/[;{}]\s*$/.test(p) && !/\bfor\s*\(/.test(p)) break; if (/\bfor\s*\([^)]*$/.test(p)) return; }
+    let s; try { s = formatCode(line, lang); } catch (e) { return; }
+    if (s === line || s.replace(/\s+/g, '') !== line.replace(/\s+/g, '')) return;
+    // mijenjaju se samo razmaci, pa oznake predloška i kursor ostaju na mjestu
+    const ed = []; let i = 0, j = 0, k = -1; const nb = before.replace(/\s+/g, '').length;
+    for (let n = 0; i < line.length || j < s.length; n++) {
+      const a = i, b = j; while (i < line.length && /\s/.test(line[i])) i++; while (j < s.length && /\s/.test(s[j])) j++;
+      if (n && line.slice(a, i) !== s.slice(b, j) && i < line.length) ed.push([a, i, s.slice(b, j)]);
+      if (i < line.length) { i++; j++; } if (n + 1 === nb) k = j; if (i >= line.length) break;
+    }
+    if (!ed.length) return;
+    cm.operation(() => {
+      for (const [a, b, t] of ed.reverse()) cm.replaceRange(t, { line: cur.line, ch: a }, { line: cur.line, ch: b }, '+zbfmt');
+      const lead = line.match(/^\s*/)[0].length - s.match(/^\s*/)[0].length; cm.setCursor({ line: cur.line, ch: k + lead });
+    });
+  }
   function fixLine(cm, lang) {
     const cur = cm.getCursor(), line = cm.getLine(cur.line);
     if (line.slice(cur.ch).trim()) return false;
@@ -859,6 +888,7 @@
     });
     cm.on('inputRead', (c, ch) => {
       const t = ch.text.join('\n');
+      if (/;$/.test(t) && !t.includes('\n') && (ch.origin === '+input' || ch.origin === '*compose')) { hide(); if (ch.origin === '+input') semiFormat(c, getLang()); else setTimeout(() => semiFormat(c, getLang()), 0); return; }
       // mobitel: tipkovnica šalje cijelu riječ odjednom (kompozicija), ne slovo po slovo
       if ((ch.origin === '+input' || ch.origin === '*compose') && t.length > 1 && !t.includes('\n') && (LET.test(t.slice(-1)) || /(\.|->|::)$/.test(t))) { update(c, getLang(), true); return; }
       if (ch.origin !== '+input' || t.length !== 1) { if (state && state.cm === c) update(c, getLang()); return; }

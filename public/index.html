@@ -362,7 +362,7 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 @media(max-width:700px){.cbh .kb{display:none}}
 /* zaglavlje je uvijek u jednom retku: kraći datum i bez riječi Predmet, zatim samo logo, a na mobitelu su gumbi u izborniku */
 header>*{flex:none}header .subj{flex:1 1 auto;min-width:0}#cls{flex:1 1 auto;min-width:0;max-width:100%}
-.dpick .ds,#more{display:none}
+.dpick .ds,#more,#notesB{display:none}
 @media(max-width:1180px){.dpick .dl,.ln2{display:none}.dpick .ds{display:inline}}
 @media(max-width:960px){header{gap:10px}.logo .ln{display:none}.logo{margin:0}.logo img{margin:0}.tools{gap:4px}.tools .ib{min-width:36px;padding:0 6px}}
 @media(max-width:760px){
@@ -373,6 +373,9 @@ header{gap:8px;padding:8px 10px}
 .tools .ib{border:0;justify-content:flex-start;gap:12px;padding:0 14px 0 10px;height:44px;flex:none;font-size:16px}
 .tools .ib::after{content:attr(aria-label)}
 #smaller,#bigger{gap:8px}
+/* bilješke su skrivene dok se ne uključe u izborniku */
+#notesB{display:inline-flex}#notesB[aria-pressed=true]{color:var(--brandt)}
+body:not(.nb) #notes,body:not(.nb) #split{display:none}
 }
 @media(max-width:460px){header{gap:6px;padding:8px}.dnav{gap:2px}.dnav .ib,#more{min-width:32px}.dpick{padding:0 8px}.dpick .yr{display:none}}
 @media(max-width:350px){header{gap:4px;padding:8px 6px}.dnav{gap:0}.dnav .ib,#more{min-width:28px}.dpick{padding:0 6px}#cls{padding:0 2px 0 6px}}
@@ -532,6 +535,7 @@ html.light .zfp .zfr button{border-color:#d0d7de}
     <button class="ib" id="bigger" title="Veći tekst (Alt + +, Alt + kotačić)" aria-label="Veći tekst">A+</button>
     <button class="ib" id="theme" title="Svijetli / tamni način rada (Alt + T)" aria-label="Svijetli ili tamni način rada"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
     <button class="ib" id="help" title="Tipkovnički prečaci (Alt + I)" aria-label="Tipkovnički prečaci" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/></svg></button>
+    <button class="ib" id="notesB" title="Bilješke nastavnika" aria-label="Bilješke nastavnika" aria-pressed="false" aria-controls="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h14v11l-6 6H5zM13 20.5v-6h6M8.5 8h7M8.5 11.5h4"/></svg></button>
     <button class="ib" id="dlAll" title="Preuzmi ploču kao .txt" aria-label="Preuzmi ploču kao .txt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5M4.5 19.5h15"/></svg></button>
     <button class="ib" id="full" title="Cijeli zaslon (Alt + F11)" aria-label="Cijeli zaslon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button class="ib" id="copyAll" title="Kopiraj ploču kao tekst" aria-label="Kopiraj ploču kao tekst"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg></button>
@@ -2961,6 +2965,11 @@ function setNotes(fr, keep) {
   if (!keep) store.set('nh', notesFr);
   if (typeof layoutSoon === 'function') layoutSoon();
 }
+$('#notesB').addEventListener('click', () => {
+  const on = document.body.classList.toggle('nb'); $('#notesB').setAttribute('aria-pressed', on);
+  if (on) { if (notesFr < .3) setNotes(.3, true); notesTx.focus(); }
+  layoutSoon();
+});
 split.setAttribute('aria-valuemin', 5); split.setAttribute('aria-valuemax', 70);
 split.addEventListener('pointerdown', e => {
   e.preventDefault(); split.setPointerCapture(e.pointerId);

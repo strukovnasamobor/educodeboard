@@ -282,7 +282,10 @@ function c2js(src) {
       return x[1] + (dep > 0 ? ' = __arru(' : ' = __arrg(') + (/^(?:arr:)+string$/.test(types[x[1]] || '') ? '""' : '0') + ', ' + dims.filter(Boolean).join(', ') + ')';
     }).join(', ') + ';'); }).join('\n');
   s = braceInit(s);
-  s = whileIn(s);
+  // getline(cin >> ws, s), !(cin >> ws).eof(), cin.peek() != EOF, !feof(stdin); scanf("%99[^\n]", s); getchar();
+  s = s.replace(/(\bgetline\s*\(\s*cin)\s*>>\s*ws(?=\s*,)/g, '$1').replace(/!\s*\(\s*cin\s*>>\s*ws\s*\)\s*\.\s*eof\s*\(\s*\)/g, '__more()').replace(/\bcin\s*\.\s*peek\s*\(\s*\)\s*!=\s*EOF|!\s*feof\s*\(\s*stdin\s*\)/g, '__more("c")');
+  s = s.replace(/(\bscanf\s*\(\s*"%\d*\[\^\\n\]"\s*,[^;()]*\)\s*;)\s*getchar\s*\(\s*\)\s*;/g, '$1').replace(/\bscanf\s*\(\s*"%\*\[\^\\n\]"\s*\)\s*;\s*getchar\s*\(\s*\)\s*;/g, '__ignore(1000, "\\n");').replace(/([;{}]\s*)(?:getchar\s*\(\s*\)|cin\s*\.\s*get\s*\(\s*\))\s*;/g, '$1__ignore();');
+  s = whileIn(s).replace(/(\bscanf\s*\(\s*"%\d*\[\^\\n\]"\s*,[^;()]*\)\s*;\s*)__ignore\(\);/g, '$1');
   // čitanje znaka: cin.get(c), c = cin.get(), getchar() (i razmak i novi red); cin >> c za char preskače razmake ("k")
   s = s.replace(/\bcin\s*\.\s*get\s*\(\s*([A-Za-z_][\w.]*(?:\s*\[[^\];]*\])*)\s*\)\s*;/g, '$1 = __in("c");');
   s = s.replace(/\bcin\s*\.\s*get\s*\(\s*\)|\bgetchar\s*\(\s*\)/g, '__in("c")');
@@ -1146,7 +1149,8 @@ function emitProgram(src, ast, fe, to) {
   let tmpN = 0;
   const C = L === 'c', CPP = L === 'cpp', JAVA = L === 'java', PY = L === 'py', JS = L === 'js', PS = L === 'pseudo', CS = L === 'cs', TOK = !!fe.tok;
   // Python: vjerno čitanje kao u C/C++-u (riječ, redak, znak, preskakanje) iz cijelog ulaza s pokazivačem _poz
-  const STREAM = PY && /^(c|cpp|py)$/.test(fe.from || '') && /__in\("[lck]"\)|__ignore\(|__more\("c"\)/.test(src);
+  // fe.wsl: čitanje retka preskače ostatak retka iza zadnje pročitane riječi (getline(cin >> ws, s), r = redak(), sc.skip("\\R?"))
+  const STREAM = PY && (/^(c|cpp|py)$/.test(fe.from || '') && (fe.wsl ? /__in\("[ck]"\)|__ignore\(|__more\("c"\)/ : /__in\("[lck]"\)|__ignore\(|__more\("c"\)/).test(src) || /^(c|cpp|pseudo|java|cs|js)$/.test(fe.from || '') && /__in\("l"\)|\.nextLine\(/.test(src) && /(?:__more|ima_ulaza|\.hasNext\w*)\(/.test(src));
   const CLIKE = C || CPP || JAVA || CS, ALLMAN = C || CPP || CS || PS, U = '    ';
   // strukture: objekt je referenca (Python, JavaScript, Java, C#); Java i C# trebaju konstruktor za kopiju i za sva polja
   // pomoćna funkcija rijec() i popis rijeci ne smiju imati ime varijable iz programa (npr. char rijec[20])
@@ -2736,6 +2740,8 @@ function emitProgram(src, ast, fe, to) {
       }
     }
     if (JAVA && targets.length === 1 && targets[0].line && targets[0].t === 'string') return [ind + 'sc.skip("\\\\R?");', ind + targets[0].s + ' = ' + inputExpr('string', pr, true) + ';'];
+    // pseudokod: cijeli redak (getline) je r = redak(), a ulaz r jedan podatak
+    if (PS && targets.length === 1 && targets[0].line && targets[0].t === 'string') return [ind + targets[0].s + ' = redak();'];
     if (PS) return [ind + 'ulaz ' + targets.map(x => x.s).join(', ') + ';'];
     if (CPP) return [ind + 'cin >> ' + targets.map(x => x.s).join(' >> ') + ';'];
     const fT = x => FL.size > 0 && FL.has((x.s.replace(/\[[^\]]*\]/g, '').split(/\.|->/).pop().match(/[\p{L}_][\p{L}\p{N}_]*/u) || [])[0]);
@@ -3110,7 +3116,17 @@ function emitProgram(src, ast, fe, to) {
           break;
         }
         case 'WhileStatement': {
+          const nd0 = [need.has('rijec'), need.has('more')];
           const b = block(PY ? 'while ' + cond(st.test, env) : PS ? 'dok je ' + cond(st.test, env) + ' činiti' : 'while (' + cond(st.test, env) + ')', bodyOf(st.body), env, ind);
+          // JavaScript, C#: dok ima redaka, a prva naredba čita cijeli redak: while ((r = prompt()) != null)
+          if ((JS || CS) && isMore(st.test)) {
+            const k = b[1] !== undefined && b[1].trim() === '{' ? 2 : 1, r = /^\s*(let |string )?([\p{L}_][\p{L}\p{N}_]*) = (prompt\(\)|Console\.ReadLine\(\));$/u.exec(b[k] || '');
+            if (r) {
+              if (r[1]) out.push(ind + r[1] + r[2] + ';');
+              b[0] = b[0].replace(/while \(.*\)/, () => 'while ((' + r[2] + ' = ' + r[3] + ') != null)'); b.splice(k, 1);
+              if (!nd0[1] && !b.some(l => /[iI]maRijeci\(/.test(l))) need.delete('more'); if (!nd0[0] && !b.some(l => /[rR]ijec[i(]/.test(l))) need.delete('rijec');
+            }
+          }
           // dok ima ulaza, a prva naredba tijela čita: while (cin >> a >> b) / while (scanf("%d", &x) == 1)
           if ((CPP || C) && isMore(st.test)) {
             const k = b[1] !== undefined && b[1].trim() === '{' ? 2 : 1;
@@ -3765,7 +3781,8 @@ function emitProgram(src, ast, fe, to) {
       const imp = [...(used.some(f => f === 'rijec' || f === 'slovo') ? ['import re'] : []), ...(out.includes('import sys') ? [] : ['import sys'])];
       if (imp.length) { const o = out.filter(l => l); out.length = 0; out.push(...[...imp, ...o].sort((a, b) => a.localeCompare(b)), ''); }
       out.push('_ulaz, _poz = sys.stdin.read(), 0', '');
-      for (const f of used) out.push('', ...ULAZ_PY[f]);
+      // pseudokod: redak() iza ulaz x čita sljedeći redak, pa riječ uzima i kraj svojeg retka
+      for (const f of used) out.push('', ...ULAZ_PY[f].map(l => (fe.wsl ? l.replace("(\\S+)')", "(\\S+)[ \\t]*\\n?')") : l)));
       out.push('', '');
       while (out[out.length - 1] === '' && out[out.length - 2] === '' && out[out.length - 3] === '') out.pop();
     } else if (need.has('ulaz')) {
@@ -3962,6 +3979,15 @@ const RIJEC_MORE = {
 };
 // prijevod s pomoćnom funkcijom rijec(): ukloni je i pretvori pozive u unos riječi
 function unRijec(code, from) {
+  // while ((r = prompt()) != null), while ((r = Console.ReadLine()) != null): dok ima redaka, čitanje je prva naredba tijela
+  if (from === 'js' || from === 'cs') {
+    const c = code.replace(/\bwhile\s*\(\s*\(\s*([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(?:prompt\(\)|Console\s*\.\s*ReadLine\(\))\s*\)\s*!==?\s*null\s*\)(\s*)(\{|[^;{}]*;)/gu, (m, v, w, b) => 'while (__more("c"))' + (b === '{' ? w + '{ ' + v + ' = __in("l");' : ' { ' + v + ' = __in("l");' + w + b + ' }'));
+    const r = unRijec1(c, from);
+    return r === null ? (c === code ? null : c) : r.replace(from === 'js' ? /(?<![\w.$(])prompt\(\)(?=\s*;)/g : /(?<![\w.(])Console\s*\.\s*ReadLine\(\)(?=\s*;)/g, '__in("l")');
+  }
+  return unRijec1(code, from);
+}
+function unRijec1(code, from) {
   // Python: _ulaz = sys.stdin.read().split() i čitanje _ulaz[k] / _ulaz.pop(0)
   if (from === 'py' && /^[ \t]*_ulaz\s*=\s*sys\.stdin\.read\(\)\.split\(\)[ \t]*$/m.test(code)) {
     const w = '_ulaz\\s*(?:\\[\\s*\\d+\\s*\\]|\\.pop\\(\\s*0\\s*\\))';
@@ -4776,10 +4802,15 @@ function translate0(code, from, to, old) {
     if (ix >= 0) tplRet['_template_' + m[3]] = ix;
   }
   if (from === 'cpp' && /\btemplate\s*</.test(code) && typeof cppTpl === 'function') code = cppTpl(code, to === 'py' || to === 'js' ? 'single' : 'suffix').code;
+  if (from === 'cpp' && /\bgetline\s*\(\s*(?:std\s*::\s*)?cin(?:\s*>>\s*(?:std\s*::\s*)?ws)?\s*,[^,;()]+,/.test(code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"/g, ''))) throw new Error('getline sa znakom razdvajanja zasad se prevodi samo za datoteke, ne i za unos s tipkovnice');
+  const wsl = from === 'pseudo' || (from === 'cpp' ? /getline\s*\(\s*(?:std\s*::\s*)?cin\s*>>\s*(?:std\s*::\s*)?ws\s*,/ : from === 'c' ? /scanf\s*\(\s*" %\d*\[\^\\n\]/ : from === 'java' ? /\.skip\(\s*"\\\\R\?"\s*\)/ : /[rR]ijec\(\)/).test(code);
+  if (from === 'java') code = code.replace(/^[ \t]*[A-Za-z_]\w*\s*\.\s*skip\(\s*"\\\\R\?"\s*\)\s*;[ \t]*\n/gm, '')
+    // samostalni sc.nextLine(); iza nextInt() preskače ostatak retka
+    .replace(/^([ \t]*|.*;[ \t]*)[A-Za-z_]\w*\s*\.\s*nextLine\(\s*\)\s*;/gm, '$1__ignore(1000, "\\n");');
   const ur = unRijec(code, from);
   const fe = toJs(ur === null ? code : ur, from);
   if (from === 'py' || from === 'js') fe.js = unRef(fe.js, fe);
-  fe.from = from; fe.stval = csSt;
+  fe.from = from; fe.stval = csSt; fe.wsl = wsl;
   if ((to === 'py' || to === 'js') && Object.keys(tplRet).length) fe.tplRet = tplRet;
   fe.tok = ur !== null || ['c', 'cpp', 'java', 'pseudo'].includes(from);
   // u C-u, C++-u, Javi i C#-u deklarirani tip varijable vrijedi do kraja
@@ -4861,5 +4892,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-26g' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-26h' };
 })();

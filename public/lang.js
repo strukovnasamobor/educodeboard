@@ -813,7 +813,7 @@ function pseudo2js(src) {
     t = t.replace(/;\s*$/, '').trim();
     if (FO) t = pFileCalls(t, FO);
     // redak(): cijeli redak iz polja Ulaz
-    if (/redak\s*\(\s*\)/.test(t) && !pOwn(pNoStr(code)).has('redak')) t = t.replace(/(?<![\p{L}\p{N}_.])redak\s*\(\s*\)/gu, '__in("l")');
+    if (/redak\s*\(\s*\)/.test(t) && !pOwn(pNoStr(src)).has('redak')) t = t.replace(/(?<![\p{L}\p{N}_.])redak\s*\(\s*\)/gu, '__in("l")');
     let r, fio;
     const fh = t.match(PFUNC_RE), rm = (fn || /^vrati$/iu.test(t)) && t.match(PRET_RE);
     if (fh) {

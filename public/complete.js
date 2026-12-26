@@ -105,6 +105,7 @@
       add('čitanje datoteke', 'datoteka d = otvori_datoteku("?", čitanje);\ndok je ima_ulaza(d) činiti\n{\n    d.ulaz(?);\n}\nzatvori_datoteku(d);');
       add('pisanje u datoteku', 'datoteka r = otvori_datoteku("?", pisanje);\nr.izlaz(?);\nzatvori_datoteku(r);');
       add('ulaz', 'ulaz ?');
+      add('ulaz cijelog retka', '? = redak();');
       add('izlaz', 'izlaz ?');
     }
     // funkcije i main

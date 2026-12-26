@@ -418,7 +418,7 @@
       if (n.t !== 'do') mp.set(o.length + 1, n);
       const x = (n.x || '').trim();
       if (n.t === 'decl' || n.t === 'op') o.push(p + x + ';');
-      else if (n.t === 'in') o.push(p + 'ulaz ' + x + ';');
+      else if (n.t === 'in') o.push(p + (/=\s*redak\s*\(\s*\)$/u.test(x) ? '' : 'ulaz ') + x + ';');
       else if (n.t === 'out') o.push(p + (n.k === 'ispis' ? 'ispis' : 'izlaz') + (x ? ' ' + x : '') + ';');
       else if (n.t === 'brk') o.push(p + 'break;');
       else if (n.t === 'cnt') o.push(p + 'continue;');
@@ -514,6 +514,7 @@
       // rad s datotekama crta se pravokutnikom: ulaz d, x → d.ulaz(x)
       if ((m = t.match(/^(ulaz|izlaz|ispis)\s+([\p{L}_][\p{L}\p{N}_]*)\s*(?:,\s*(.*))?$/iu)) && FN.has(m[2])) return { t: 'op', x: m[2] + '.' + m[1].toLowerCase() + '(' + (m[3] || '') + ')' };
       if (/^datoteka\s[^=]*=\s*otvori/iu.test(t)) return { t: 'op', x: t };
+      if (/^[\p{L}_][\p{L}\p{N}_.\[\]]*\s*(?:=|:=|←)\s*redak\s*\(\s*\)$/u.test(t) && !FN.has('redak')) return { t: 'in', x: t };
       if ((m = t.match(/^ulaz(?:\s+(.*))?$/iu))) return { t: 'in', x: m[1] || '' };
       if ((m = t.match(/^(izlaz|ispis)(?:\s+(.*))?$/iu))) return m[1].toLowerCase() === 'ispis' ? { t: 'out', x: m[2] || '', k: 'ispis' } : { t: 'out', x: m[2] || '' };
       if (/^(?:break|prekid|prekini)$/iu.test(t)) return { t: 'brk', x: '' };

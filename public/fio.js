@@ -191,6 +191,15 @@
       names.add(q[1]); dt[q[1]] = t; if (q[2] === undefined) return 'int ' + q[1] + ';'; const a = top(q[2]); return 'int ' + q[1] + ' = _zf_o' + K(t, a[1]) + '(' + a[0] + ');';
     }).join(' '));
     for (const n of names) s = call(s, '(?<![\\p{L}\\p{N}_.])' + n + '\\s*\\.\\s*open\\s*\\(', a => n + ' = _zf_o' + K(dt[n] || 'ifstream', a[1]) + '(' + a[0] + ')');
+    // u ifstream se i piše (ili se iz ofstreama čita): u C++-u je to greška, a prevodi se kao datoteka za čitanje i pisanje
+    { const O = [...s.matchAll(RX('(' + I + ')\\s*=\\s*_zf_o(' + OKY + ')\\('))].reverse(); for (const m of O) {
+      const n = m[1], k = m[2]; if (k[0] === 'p' || dt[n] === 'fstream') continue;
+      let e = m.index, d = 0; for (; e < s.length; e++) { if (s[e] === '{') d++; else if (s[e] === '}' && --d < 0) break; }
+      const t = s.slice(m.index + m[0].length, e), q = '(?<![\\p{L}\\p{N}_.])' + n + '\\s*'; if (RX(q + '=\\s*_zf_o').test(t)) continue;
+      const w = RX(q + '(?:<<|\\.\\s*put\\b)|_zf_bwr\\(' + n + ',').test(t), r = RX(q + '(?:>>|\\.\\s*get\\b)|(?:\\bgetline\\s*\\(\\s*|_zf_brd\\()' + n + '\\s*,').test(t);
+      const z = k[0] === 'r' ? (w ? 'p' + k.slice(1) : '') : r ? (k.includes('a') ? 'p' + k : 'pt' + k.replace(/[wt]/g, '')) : '';
+      if (z) { const i = m.index + m[0].length - 1 - k.length; s = s.slice(0, i) + z + s.slice(i + k.length); }
+    } }
     for (const m of s.matchAll(RX('(' + I + ')\\s*=\\s*_zf_o(' + OKY + ')\\('))) op.push({ i: m.index, n: m[1], k: kd(m[2]) });
     s = rename(s, names, op, (n, t) => { const w = RX('(?<![\\p{L}\\p{N}_])' + n + '\\s*(?:<<|\\.\\s*put)|_zf_bwr\\(' + n + ',').test(t), r = RX('(?<![\\p{L}\\p{N}_])' + n + '\\s*>>|(?:getline|_zf_brd)\\s*\\(\\s*' + n + '\\s*,|' + n + '\\s*\\.\\s*(?:eof|get|peek|ignore)').test(t) || !w && RX('\\(\\s*' + n + '\\s*,').test(t); return w ? (r ? 'p' : 'w') : r ? 'r' : null; });
     const R = '_zfr_[\\p{L}\\p{N}_]+', W = '_zfw_[\\p{L}\\p{N}_]+';

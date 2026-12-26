@@ -1154,7 +1154,8 @@ self.__zbFileLoad = rt => {
       H['o(!)'] = { default: (r, x) => B(st(x).fail) };
       H['o(=)'] = { default: (r, l, x) => { l.v = { members: {}, f: x.v.f }; return l; } };
       H['o(&)'] = { default: (r, x) => rt.val(rt.normalPointerType(x.t), rt.makeNormalPointerValue(x)) };
-      if (k !== 1) H['o(>>)'] = { default: get };
+      if (k !== 1) H['o(>>)'] = { default: get }; else H['o(>>)'] = { default: (r, l) => rt.raiseException('Datoteka' + (st(l).n ? ' „' + st(l).n + '”' : '') + ' otvorena je kao ofstream, samo za pisanje. Za čitanje koristi ifstream, a za čitanje i pisanje fstream.') };
+      if (!k) H['o(<<)'] = { default: (r, l) => rt.raiseException('Datoteka' + (st(l).n ? ' „' + st(l).n + '”' : '') + ' otvorena je kao ifstream, samo za čitanje. Za pisanje koristi ofstream, a za čitanje i pisanje fstream.') };
       // ispis kao cout (setw, setprecision, fixed…): odredište je datoteka
       if (k) H['o(<<)'] = { default: (r, l, x) => {
         l.v.ostream = { write: wrt(l) };

@@ -1754,7 +1754,7 @@ function toView(el, now) {
 function run(el, trace) {
   if (runs.has(el)) return stop(el, 'Zaustavljeno.');
   toView(el);
-  el._goLine = trace ? el._goNext || 0 : 0; el._goNext = 0;
+  el._goEnd = false; el._goLine = trace ? el._goNext || 0 : 0; el._goNext = 0;
   exitStep(el);
   const lang = el.dataset.lang;
   const pre = el.querySelector('.out');
@@ -1775,11 +1775,14 @@ function run(el, trace) {
     if (m.t === 'loading') status(el, 'Učitavam Python (samo prvi put, nekoliko sekundi)…');
     else if (m.t === 'start') { status(el, 'Izvodi se…'); r.timer = setTimeout(() => stop(el, 'Prekinuto nakon 10 s — možda beskonačna petlja?'), LIMIT); }
     else if (m.t === 'out' || m.t === 'err') { if (!r.trace && !r.shown) { r.shown = true; if (curF(el) !== '') showFile(el, ''); } print(el, m.s, m.t === 'err'); }
+    else if (m.t === 'need') r.need = true;
     else if (m.t === 'files') { r.files = m.files; r.bin = m.bin; r.wr = m.wr; }
     else if (m.t === 'trace') { el._pending = m; m.f0 = f0; if (m.bin) setBin(el, m.bin); }
     else if (m.t === 'done') {
       clearTimeout(r.timer); runs.delete(el); setRunning(el, false);
       if (r.py) pyBusy = null; else w.terminate();
+      // ponestalo je ulaza: isto izvođenje korak po korak, do naredbe koja čeka ulaz
+      if (r.need && !r.trace) { run(el, true); el._goEnd = true; return; }
       if (r.files) { setBin(el, r.bin, r.wr); setFiles(el, r.files, f0); }
       save();
       // bez ispisa: kartica datoteke u koju je program zadnje pisao, inače Ulaz ako se iz njega čitalo
@@ -2108,6 +2111,7 @@ function enterStep(el, t) {
   showStep(el, 0);
   const gl = el._goLine; el._goLine = 0;
   if (gl && el._tr.steps[0].l !== gl) goLine(el, gl); // prvi korak je već na tom retku
+  if (el._goEnd) { el._goEnd = false; if (el._tr.need) showStep(el, el._tr.steps.length - 1); }
   if (!waits(el)) el.querySelector('[data-s=next]').focus({ preventScroll: true });
 }
 // program je stao jer nema više ulaza

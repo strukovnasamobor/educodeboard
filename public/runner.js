@@ -130,7 +130,9 @@ onmessage = async e => {
     return trace(lang, code, input, e.data.edits || [], e.data.seed || 12345);
   }
   // inline kod: kad ponestane ulaza, program se zaustavlja i traži novi redak (stranica ga zatim pokreće ponovno)
-  self.__zbNeed = e.data.inline ? { __need: true } : null;
+  // blok koda: stranica tada prelazi u izvođenje korak po korak i čeka upis u Ulaz
+  self.__zbNeed = e.data.inline || !(readsToEnd(lang, code) && /\S/.test(input)) ? { __need: true } : null;
+  if (self.__zbNeed && !e.data.inline) input = needInput(lang, code, input);
   if (e.data.inline && lang !== 'py') { let a = e.data.seed >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   try {
     if (lang === 'py') await runPy(code, input, e.data.inline ? e.data.seed : null);
@@ -334,6 +336,13 @@ self.__zbStringLoad = rt => {
   }, 'global', 'getline', [cin.t, T], cin.t);
   // cin.ignore(), cin.ignore(n), cin.ignore(n, '\n'): preskače n znakova (zadano 1) ili do znaka delim (uključivo)
   if (cin) {
+    // cin.get(c): jedan znak, i razmak i novi redak
+    rt.regFunc((r, c, x) => {
+      const b = c.v.buf; if (self.__zbNeed && !b.length) throw self.__zbNeed;
+      c.v.eofbit = c.v.failbit = !b.length;
+      if (b.length) { x.v = rt.val(x.t, b.charCodeAt(0)).v; c.v.buf = b.slice(1); }
+      return c;
+    }, cin.t, 'get', [rt.charTypeLiteral], cin.t);
     const ign = (r, c, n, d) => {
       let b = c.v.buf, k = n ? Math.max(0, n.v) : 1;
       if (self.__zbNeed && !b.length && k > 0) throw self.__zbNeed;
@@ -2289,23 +2298,32 @@ function declTypes(code) {
   return t;
 }
 
+const LOOPIN = /\b(?:while|if|for)\s*\((?:[^;(){}]*;)?\s*[!(\s]*(?:std\s*::\s*)?(?:cin\b(?!\s*\.\s*(?:eof|fail|good|bad)\b)|getline\s*\(\s*(?:std\s*::\s*)?cin|fgets\s*\([^;{}]*stdin)/;
 // program sam čita do kraja ulaza (while (cin >> x), hasNext, EOF …): kraj ulaza je tada dio programa
 function readsToEnd(lang, code) {
   const s = code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
-  if (lang === 'c' || lang === 'cpp') return /\b(?:while|if|for)\s*\((?:[^;(){}]*;)?\s*[!(\s]*(?:std\s*::\s*)?(?:cin\b|getline\s*\(\s*(?:std\s*::\s*)?cin|fgets\s*\([^;{}]*stdin)|\bEOF\b|\bfeof\s*\(\s*stdin|\bcin\s*\.\s*(?:eof|fail|good|bad)\b|\bscanf\s*\([^;{}]*\)\s*[=!<>]/.test(s);
+  if (lang === 'c' || lang === 'cpp') return LOOPIN.test(s) || /\bEOF\b|\bfeof\s*\(\s*stdin|\bcin\s*\.\s*(?:eof|fail|good|bad)\b|\bscanf\s*\([^;{}]*\)\s*[=!<>]/.test(s);
   if (lang === 'java') return /\.\s*hasNext|\.\s*ready\s*\(|\bNoSuchElement/.test(s) || (/\breadLine\s*\(/.test(s) && /\bnull\b/.test(s));
   if (lang === 'cs') return /\bReadToEnd\b|\.\s*Peek\s*\(/.test(s) || (/\bRead(?:Line)?\s*\(/.test(s) && /\bnull\b|\?\?|\?\./.test(s));
   if (lang === 'js') return /\breadFileSync\b|\.\s*on\s*\(/.test(s) || (/\b(?:prompt|input|readline)\s*\(/.test(s) && /\b(?:null|undefined)\b/.test(s));
   if (lang === 'py') return /\bEOFError\b|\bsys\s*\.\s*stdin\b/.test(s);
   return /\bima_ulaza\s*\(\s*\)|\bima_ulaza\b(?!\s*\()/.test(s);
 }
+// Enter iza zadnjeg podatka: gdje se čita znak po znak on je dio ulaza, a gdje se čita redak po redak nije novi (prazan) redak
+function needInput(lang, code, input) {
+  return /^(c|cpp)$/.test(lang) || (lang === 'java' && /\bScanner\b/.test(code)) ? (input && !/\n$/.test(input) ? input + '\n' : input) : input.replace(/\r?\n$/, '');
+}
 function trace(lang, code, input, edits, seed) {
   const steps = [];
   let err = null, need = false;
   // nema više ulaza: program stane na naredbi koja čita i čeka da korisnik nešto upiše
   self.__zbNeed = readsToEnd(lang, code) && /\S/.test(input) ? null : { __need: true };
-  // Enter iza zadnjeg podatka: gdje se čita znak po znak on je dio ulaza, a gdje se čita redak po redak nije novi (prazan) redak
-  if (self.__zbNeed) input = /^(c|cpp)$/.test(lang) || (lang === 'java' && /\bScanner\b/.test(code)) ? (input && !/\n$/.test(input) ? input + '\n' : input) : input.replace(/\r?\n$/, '');
+  // C i C++: kraj ulaza vrijedi samo u uvjetu koji čita (while (cin >> x)); obični cin >> x i tada čeka
+  if (!self.__zbNeed && /^(c|cpp)$/.test(lang)) {
+    const L = code.split('\n').map(l => l.replace(/\/\/.*$/, ''));
+    if (!readsToEnd(lang, L.filter(l => !LOOPIN.test(l)).join('\n'))) { const N = { __need: true }; Object.defineProperty(self, '__zbNeed', { configurable: true, get: () => { const s = steps[steps.length - 1]; return s && s.l && !LOOPIN.test(L[s.l - 1] || '') ? N : null; }, set() {} }); }
+  }
+  if (self.__zbNeed) input = needInput(lang, code, input);
   FS.ed = (edits || []).filter(e => e.file !== undefined); FS.k = 0; edits = (edits || []).filter(e => e.file === undefined);
   EDITS = (edits || []).map(e => ({ ...e, ...(ENC ? { n: encIds(e.n), f: e.f && encIds(e.f) } : {}), done: false })); editErr = null;
   sink = []; sinkLen = 0; inPos = 0; self.__zbScanf = null; self.__zbRet = null;

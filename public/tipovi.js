@@ -258,6 +258,93 @@ function wrap(tr) {
 }
 // veličinaod(veliki cijeli), veličinaod(x): broj bajtova po deklariranom tipu
 const PT = { 'mali cijeli': 's', 'veliki cijeli': 'l', 'pozitivni cijeli': 'ui', 'pozitivni mali cijeli': 'us', 'pozitivni veliki cijeli': 'ul', 'pozitivni znak': 'uc' };
-self.ZTip = { wrap, strip, has, decls, kind, SIZE, NAMES, ADJ, PT, mask, rename };
+// ---- prelijevanje pri izvođenju u Javi, C#-u i pseudokodu: vrijednost koja ne stane u tip ide na drugi kraj raspona ----
+const NW = { s: v => v << 16 >> 16, us: v => v & 65535, b: v => v << 24 >> 24, ub: v => v & 255, ui: v => v >>> 0 };
+const NWR = { s: [-32768, 32767], us: [0, 65535], b: [-128, 127], ub: [0, 255], ui: [0, 4294967295] };
+self.__nw = (v, k) => (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > Number.MAX_SAFE_INTEGER ? v : NW[k](Math.trunc(v)));
+const OPS = { '=': (a, b) => b, '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a * b, '/': (a, b) => Math.trunc(a / b), '%': (a, b) => a % b, '&': (a, b) => a & b, '|': (a, b) => a | b, '^': (a, b) => a ^ b, '<<': (a, b) => a << b, '>>': (a, b) => a >> b, '>>>': (a, b) => a >>> b };
+self.__nwu = (o, i, op, b, k, post) => { const a = o[i], v = self.__nw(OPS[op](a, b), k); o[i] = v; return post ? a : v; };
+self.__nwp = a => a;
+const NCAST = { java: 'short|byte', cs: 'short|ushort|byte|sbyte|uint', pseudo: '(?:pozitivni|mali)[ \\t]+(?:mali[ \\t]+)?cijeli' };
+const nkind = (w, l) => (l === 'pseudo' ? kind(w, l) : { short: 's', ushort: 'us', uint: 'ui', byte: l === 'cs' ? 'ub' : 'b', sbyte: 'b' }[w]);
+const nany = (c, l) => R(NB + '(?:' + NCAST[l] + ')' + NA).test(mask(c, l));
+// (short)x, mali cijeli(x) → pretvorba koja i prelijeva
+function narrowCast(code, l) {
+  if (!nany(code, l)) return code;
+  const m = mask(code, l), P = l === 'pseudo', re = R(P ? NB + '(' + NCAST[l] + ')\\s*(?=\\()' : '\\(\\s*(' + NCAST[l] + ')\\s*\\)\\s*'), ins = [];
+  for (const x of m.matchAll(re)) {
+    const a = x.index + x[0].length; let j = a;
+    if (m[j] === '(') { j = endP(m, j) + 1; if (!j) continue; }
+    else { const w = /^[\p{L}_\d][\p{L}\p{N}_.]*/u.exec(m.slice(j)); if (!w) continue; j += w[0].length; while (m[j] === '(' || m[j] === '[') { const e = endP(m, j) + 1; if (!e) break; j = e; const q = /^\.[\p{L}_][\p{L}\p{N}_]*/u.exec(m.slice(j)); if (q) j += q[0].length; } }
+    const f = '__nw_' + nkind(x[1], l) + '(';
+    ins.push([x.index, a, P ? 'cijeli(' + f : '(int)' + f], [j, j, P ? '))' : ')']);
+  }
+  ins.sort((a, b) => a[0] - b[0]); let r = '', p = 0; for (const [a, b, t] of ins) { if (a < p) continue; r += code.slice(p, a) + t; p = b; } return r + code.slice(p);
+}
+for (const k of Object.keys(NW)) self['__nw_' + k] = v => self.__nw(v, k);
+function narrow(js, code, l) {
+  if (!nany(code, l)) return js;
+  if (!self.acorn) importScripts('acorn.js');
+  let ast; try { ast = acorn.parse(js, { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true, locations: true }); } catch { return js; }
+  // deklaracije po retku; byte se čita istim putem kao short
+  const m0 = mask(code, l), nl = [0]; for (let i = 0; i < m0.length; i++) if (m0[i] === '\n') nl.push(i + 1);
+  const lineOf = i => { let a = 0, b = nl.length - 1; while (a < b) { const q = (a + b + 1) >> 1; if (nl[q] <= i) a = q; else b = q - 1; } return a + 1; };
+  const D = decls(code, l).map(d => ({ n: d.n, k: d.k, arr: d.arr, fn: d.fn, at: d.at, L: lineOf(d.at) }));
+  if (l !== 'pseudo') { const c2 = code.replace(/(?<![\w.])(?:sbyte|byte|short|ushort)(?!\w)/g, w => (w === 'byte' ? 'long' : w === 'sbyte' ? (l === 'cs' ? 'uint ' : w) : 'int'.padEnd(w.length))); for (const d of decls(c2, l)) { const w = code.slice(d.a).match(/^\w+/); if (w && /^s?byte$/.test(w[0])) D.push({ n: d.n, k: nkind(w[0], l), arr: d.arr, fn: d.fn, at: d.at, L: lineOf(d.at) }); } }
+  // član strukture ili klase: najbliža otvorena { pripada strukturi
+  const head = i => { let d = 0, q = 0; for (let k = i - 1; k >= 0; k--) { if (m0[k] === ')') q++; else if (m0[k] === '(') { if (!q) return false; q--; } else if (m0[k] === '}') d++; else if (m0[k] === '{') { if (!d) return /(?:struct|struktura|class|record)\s+[\p{L}_][\p{L}\p{N}_]*[^;{}()]*$/u.test(m0.slice(Math.max(0, k - 200), k)); d--; } } return false; };
+  const fields = new Map(); for (const d of D) if (!d.fn && head(d.at)) { d.f = true; fields.set(d.n, fields.has(d.n) && fields.get(d.n).k !== d.k ? { k: 'i' } : d); }
+  const ins = [], put = (a, b, t) => ins.push([a, b, t]), FN = /Function/;
+  // što svaka funkcija deklarira
+  const info = new Map(), kids = n => Object.values(n).flatMap(v => (Array.isArray(v) ? v : [v])).filter(v => v && typeof v.type === 'string');
+  const own = f => { let r = info.get(f); if (r) return r; info.set(f, r = new Map()); const add = (p, w) => { if (!p) return; if (p.type === 'Identifier') (r.get(p.name) || r.set(p.name, []).get(p.name)).push(w || p.loc.start.line); else if (p.type === 'AssignmentPattern') add(p.left); else if (p.type === 'RestElement') add(p.argument); else if (p.type === 'ArrayPattern') p.elements.forEach(e => add(e)); };
+    if (f.params) f.params.forEach(p => add(p)); const go = n => { if (n.type === 'VariableDeclarator') add(n.id); for (const c of kids(n)) if (!FN.test(c.type)) go(c); }; go(f.body && !Array.isArray(f.body) ? f.body : f); if (f.type === 'Program') for (const s of f.body) go(s); return r; };
+  const find = (n, st) => {
+    for (let q = st.length - 1; q >= 0; q--) {
+      const f = st[q], o = own(f); if (!o.has(n.name)) continue; const a = f.loc.start.line, b = f.loc.end.line;
+      let best = null; for (const d of D) if (d.n === n.name && !d.fn && (f.type === 'Program' ? !FNR.some(r => d.L >= r[0] && d.L <= r[1] && r[2].has(d.n)) && (!d.f || l !== 'pseudo') : d.L >= a && d.L <= b)) if (!best || d.L <= n.loc.start.line) best = d;
+      return best;
+    }
+    return null;
+  };
+  const FNR = []; (function go(n) { if (FN.test(n.type)) FNR.push([n.loc.start.line, n.loc.end.line, own(n)]); kids(n).forEach(go); })(ast);
+  const K = d => (d && NW[d.k] ? d.k : null);
+  const type = (n, st) => { let dep = 0; while (n.type === 'MemberExpression' && n.computed) { n = n.object; dep++; } const d = n.type === 'Identifier' ? find(n, st) : n.type === 'MemberExpression' && n.property.type === 'Identifier' ? fields.get(n.property.name) : null; return K(d) && !!d.arr === dep > 0 ? K(d) : null; };
+  const fits = (e, k) => { const v = e.type === 'Literal' ? e.value : e.type === 'UnaryExpression' && e.operator === '-' && e.argument.type === 'Literal' ? -e.argument.value : null; return e.type === 'Literal' && typeof v !== 'number' || v !== null && Number.isInteger(v) && v >= NWR[k][0] && v <= NWR[k][1]; };
+  const wrapE = (e, k) => { if (e.type === 'ArrayExpression') { e.elements.forEach(x => x && wrapE(x, k)); return; } if (!fits(e, k) && !(e.type === 'CallExpression' && e.callee.name === '__dekl')) { put(e.start, e.start, '__nw('); put(e.end, e.end, ", '" + k + "')"); } };
+  const pure = n => (n.type === 'Identifier' || n.type === 'Literal' || n.type === 'ThisExpression' || (n.type === 'MemberExpression' && pure(n.object) && (!n.computed || pure(n.property))) || (n.type === 'BinaryExpression' && pure(n.left) && pure(n.right)) || n.type === 'UnaryExpression' && pure(n.argument));
+  const FD = new Map(); (function go(n) { if (n.type === 'FunctionDeclaration') FD.set(n.id.name, n); kids(n).forEach(go); })(ast);
+  const retK = f => { if (!f || f.type !== 'FunctionDeclaration') return null; const d = D.find(d => d.fn && d.n === f.id.name && !d.arr && Math.abs(d.L - f.loc.start.line) < 2); return K(d); };
+  (function go(n, st, par) {
+    if (FN.test(n.type)) st = [...st, n];
+    if (n.type === 'VariableDeclarator' && n.init && n.id.type === 'Identifier') { const d = find(n.id, st); if (K(d) && (!d.arr || n.init.type === 'ArrayExpression')) wrapE(n.init, d.k); }
+    else if (n.type === 'AssignmentExpression' && n.left.type !== 'ArrayPattern') {
+      const L = n.left, k = type(L, st), op = n.operator.slice(0, -1);
+      if (!k && n.operator === '=' && n.right.type === 'ArrayExpression') { const d = L.type === 'Identifier' ? find(L, st) : L.type === 'MemberExpression' && !L.computed ? fields.get(L.property.name) : null; if (K(d) && d.arr) wrapE(n.right, d.k); }
+      if (k && n.operator === '=') wrapE(n.right, k);
+      else if (k && OPS[op]) {
+        const t = js.slice(L.start, L.end), S = par && (par.type === 'ExpressionStatement' || par.type === 'ForStatement' && par.test !== n);
+        if (pure(L)) { put(n.start, n.start, S ? '' : '('); put(L.end, n.right.start, ' = __nw(' + t + ' ' + op + ' ('); put(n.end, n.end, "), '" + k + "')" + (S ? '' : ')')); }
+        else { put(L.start, L.start, '__nwu('); if (L.computed) { put(L.object.end, L.property.start, ', '); put(L.property.end, n.right.start, ", '" + op + "', "); } else put(L.object.end, n.right.start, ", '" + L.property.name + "', '" + op + "', "); put(n.end, n.end, ", '" + k + "')"); }
+      }
+    } else if (n.type === 'UpdateExpression') {
+      const L = n.argument, k = type(L, st), op = n.operator[0], S = n.prefix || par && (par.type === 'ExpressionStatement' || par.type === 'ForStatement' && par.test !== n);
+      if (k) {
+        const t = js.slice(L.start, L.end);
+        if (pure(L)) { const w = t + ' = __nw(' + t + ' ' + op + " 1, '" + k + "')"; put(n.start, n.end, S ? (par && par.type === 'ExpressionStatement' ? w : '(' + w + ')') : '__nwp(' + t + ', ' + w + ')'); return; }
+        put(n.start, L.start, '__nwu('); const E = ", '" + op + "', 1, '" + k + "', " + !n.prefix + ')'; if (L.computed) { put(L.object.end, L.property.start, ', '); put(L.property.end, n.end, E); } else put(L.object.end, n.end, ", '" + L.property.name + "'" + E);
+      }
+    } else if (n.type === 'ReturnStatement' && n.argument) { const k = retK(st[st.length - 1]); if (k) wrapE(n.argument, k); }
+    else if (l === 'pseudo' && n.type === 'CallExpression' && n.callee.type === 'Identifier' && FD.has(n.callee.name)) { const f = FD.get(n.callee.name); n.arguments.forEach((a, i) => { const p = f.params[i]; if (p && p.type === 'Identifier') { const d = find(p, [ast, f]); if (K(d) && !d.arr) wrapE(a, d.k); } }); }
+    kids(n).forEach(c => go(c, st, n));
+  })(ast, [ast], null);
+  if (!ins.length) return js;
+  // umetci na istom mjestu: vanjski izraz otvara prvi, a zatvara zadnji
+  ins.forEach((x, i) => (x[3] = i)); ins.sort((a, b) => a[0] - b[0] || (a[1] > a[0]) - (b[1] > b[0]) || (/^[,)]/.test(b[2]) - /^[,)]/.test(a[2])) || (/^[,)]/.test(a[2]) ? b[3] - a[3] : a[3] - b[3]));
+  let r = '', p = 0; for (const [a, b, t] of ins) { r += js.slice(p, a) + t; p = Math.max(p, b); } r += js.slice(p);
+  try { acorn.parse(r, { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true }); } catch { return js; }
+  return r;
+}
+self.ZTip = { narrow, narrowCast, wrap, strip, has, decls, kind, SIZE, NAMES, ADJ, PT, mask, rename };
 self.psStrip = strip;
 })();

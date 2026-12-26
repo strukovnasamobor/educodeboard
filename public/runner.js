@@ -2091,7 +2091,7 @@ Object.assign(JRT.System, { out: { __out: true }, err: { __out: true }, lineSepa
 // klasa iz programa ima prednost pred ugrađenom istog imena
 const envNames = (names, js) => { const own = new Set([...js.matchAll(/\bclass\s+(\w+)/g)].map(m => m[1])); return names.filter(n => !own.has(n)); };
 function runCs(code, input) {
-  const js = csVals(csRefs(code, jChars(cs2js(code), code)).js, code), R = csEnv(input), names = envNames(Object.keys(R), js);
+  const js = ZTip.narrow(csVals(csRefs(code, jChars(cs2js(ZTip.narrowCast(code, 'cs')), code)).js, code), code, 'cs'), R = csEnv(input), names = envNames(Object.keys(R), js);
   const hasMain = /function\s+main\s*\(/.test(js);
   try {
     new Function('__scanner', ...names, '"use strict";\n' + js + (hasMain ? '\nmain([]);' : ''))(scanner(input), ...names.map(n => R[n]));
@@ -2162,12 +2162,12 @@ function jChars(js, code) {
   return src(0, ast.start) + gen(ast) + js.slice(ast.end);
 }
 function javaEnv(code) {
-  const js = javaDoubles(jChars(java2js(code), code), code);
+  const js = ZTip.narrow(javaDoubles(jChars(java2js(ZTip.narrowCast(code, 'java')), code), code), code, 'java');
   return { js: js + (/function\s+main\s*\(/.test(js) ? '\nmain([]);' : ''), names: envNames(Object.keys(JRT), js) };
 }
 
 function runJava(code, input) {
-  const js = javaDoubles(jChars(java2js(code), code), code);
+  const js = ZTip.narrow(javaDoubles(jChars(java2js(ZTip.narrowCast(code, 'java')), code), code), code, 'java');
   const names = envNames(Object.keys(JRT), js);
   const hasMain = /function\s+main\s*\(/.test(js);
   try {
@@ -2512,7 +2512,7 @@ function quietArrays(run) {
 function traceJs(lang, code, input, steps) {
   const cs = lang === 'cs', java = lang === 'java' || cs, pseudo = lang === 'pseudo';
   let src = code, names = [], vals = [];
-  if (cs) { const js = csVals(csRefs(code, jChars(cs2js(code), code)).js, code), R = csEnv(input); src = js + (/function\s+main\s*\(/.test(js) ? '\nmain([]);' : ''); names = envNames(Object.keys(R), js); vals = names.map(n => R[n]); }
+  if (cs) { const js = ZTip.narrow(csVals(csRefs(code, jChars(cs2js(ZTip.narrowCast(code, 'cs')), code)).js, code), code, 'cs'), R = csEnv(input); src = js + (/function\s+main\s*\(/.test(js) ? '\nmain([]);' : ''); names = envNames(Object.keys(R), js); vals = names.map(n => R[n]); }
   else if (java) { const e = javaEnv(code); src = e.js; names = e.names; vals = names.map(n => JRT[n]); }
   let ptrs = new Set(), vty = {};
   if (java) vty = declTypes(code);
@@ -2520,7 +2520,7 @@ function traceJs(lang, code, input, steps) {
     const ty = pseudoTypes(code);
     vty = ty;
     ptrs = new Set(Object.keys(ty).filter(k => ty[k].startsWith('ptr:')));
-    src = ptrRuntime(pseudo2js(code), ty); const R = pseudoRT(input); names = Object.keys(R); vals = names.map(n => R[n]);
+    src = ZTip.narrow(ptrRuntime(pseudo2js(ZTip.narrowCast(code, 'pseudo')), ty), code, 'pseudo'); const R = pseudoRT(input); names = Object.keys(R); vals = names.map(n => R[n]);
   }
   const nLines = code.split('\n').length;
   // pomoćna funkcija rijec() iz prijevoda (čitanje do razmaka): bez koraka i bez varijabli u tablici
@@ -3494,7 +3494,7 @@ function pseudoErr(x, js) {
 }
 function runPseudo(code, input) {
   if (pDyn(code)) { try { runCpp(self.ZDyn.runSrc(code), input, true); } catch (x) { throw pDynErr(x); } return; }
-  const js = ptrRuntime(pseudo2js(code), pseudoTypes(code)), R = pseudoRT(input), names = Object.keys(R);
+  const js = ZTip.narrow(ptrRuntime(pseudo2js(ZTip.narrowCast(code, 'pseudo')), pseudoTypes(code)), code, 'pseudo'), R = pseudoRT(input), names = Object.keys(R);
   try { new Function(...names, '"use strict";\n' + js)(...names.map(n => R[n])); }
   catch (x) { if (x && x.__need) throw x; throw new Error(pseudoErr(x, js)); }
 }

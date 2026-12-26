@@ -2532,7 +2532,7 @@ function psf2cpp(code, own) {
   // vrsta toka: prema otvaranju ili uporabi
   const kind = (n, txt) => { const o = X(NB + n + '\\s*=\\s*otvori\\s*\\([^;\\n]*?(?:,([^,;\\n]*))?\\)\\s*(?:;|$)', 'mu').exec(txt); if (o) return KD(mode(o[1])); const w = X(NB + '(?:(?:ispis|izlaz)\\s+|_zp_isb\\(\\s*)' + n + NA, 'iu').test(txt); return w && X(NB + '(?:ulaz\\s+|(?!zatvori|_zp_)' + ID + '\\(\\s*|_zp_ulb\\(\\s*)' + n + NA, 'iu').test(txt) ? 2 : w ? 1 : 0; }, T = ['ifstream', 'ofstream', 'fstream'];
   const FN = { _zp_ulb: 'ulb', _zp_isb: 'isb', _zp_pom: 'pom', _zp_kra: 'kra', _zp_pol: 'pol', ima_ulaza: 'has', ima_redaka: 'hal', ima_znakova: 'hal', redak: 'red', ostatak: 'ost', 'sljedeći_znak': 'znk', sljedeci_znak: 'znk', postoji: 'pos', 'sadržaj': 'sad', sadrzaj: 'sad', 'obriši_datoteku': 'del', obrisi_datoteku: 'del', preimenuj: 'ren' };
-  const op = (a, k) => { const v = splitC(a); const q = mode(v[1]), z = [...q.replace(/^[rwp]/, '')].map(c => (c === 'a' ? 'ios::app' : 'ios::binary')); return '__zps_n(' + v[0] + ', ' + (k === 1 || q.includes('a') ? 1 : 0) + ')' + (z.length ? ', ' + (k === 2 ? 'ios::in | ios::out | ' : '') + z.join(' | ') : ''); };
+  const op = (a, k) => { const v = splitC(a); const q = mode(v[1]); if (self.pfBad(q)) bad(self.pfBad(q), 1); const z = [...q.replace(/^[rwp]/, '')].map(c => ({ a: 'ios::app', t: 'ios::trunc', b: 'ios::binary' })[c]); return '__zps_n(' + v[0] + ', ' + (k === 1 || /[at]/.test(q) ? 1 : 0) + ')' + (z.length ? ', ' + (k === 2 ? 'ios::in | ios::out | ' : '') + z.join(' | ') : ''); };
   let decl = new Set();
   L = L.map((l, i) => {
     const m0 = /^(\s*(?:\}\s*)?)([\s\S]*?)(\s*(?:\u0006\d+\u0006)?\s*)$/.exec(l), ind = m0[1], tail = m0[3]; let t = m0[2], m;

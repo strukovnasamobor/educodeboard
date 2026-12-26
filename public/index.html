@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
 <style>
-:root{color-scheme:dark;--bg:#0f1113;--panel:#16191c;--line:#262b31;--ink:#e9ecef;--mut:#8a939c;--acc:#4ea1ff;--bad:#ff6b6b;--fs:22px;
+:root{--brand:#228b65;--brandt:#3cba8b;color-scheme:dark;--bg:#0f1113;--panel:#16191c;--line:#262b31;--ink:#e9ecef;--mut:#8a939c;--acc:#4ea1ff;--bad:#ff6b6b;--fs:22px;
   --py:#5aa0e0;--cpp:#f34b7d;--c:#a8b9cc;--java:#f89820;--js:#f1e05a;--ps:#4fd1c5;--cs:#b07ce8;--dijag:#e8a33d}
 *{box-sizing:border-box;min-width:0}
 /* <=, ->, == i sl. uvijek kao dva znaka (bez ligatura) */
@@ -28,8 +28,7 @@ button{cursor:pointer}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 .logo{font-weight:700;font-size:22px;letter-spacing:-.02em;margin-right:6px;white-space:nowrap;display:flex;align-items:center}
 .logo img{margin-right:8px;flex:none}
-.logo b{color:#3cba8b}
-.light .logo b{color:#1f7f5c}
+.logo b{color:var(--brandt)}
 header label{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}
 header select,header input{background:var(--bg);border:1px solid var(--line);border-radius:8px;height:40px;padding:0 10px;font-size:16px;color:var(--ink)}
 header select{font-weight:500;padding-right:6px}
@@ -43,7 +42,7 @@ header select{font-weight:500;padding-right:6px}
 .dpick:hover{background:#1f2328}
 .dpick:focus-within{outline:2px solid var(--acc);outline-offset:2px}
 .dpick .dt{pointer-events:none}
-.dpick.now{color:var(--acc);border-color:var(--acc)}
+.dpick.now{color:#fff;border-color:var(--brand)}html.light .dpick.now{color:var(--ink)}
 #date{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0;color-scheme:dark}
 #date::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;cursor:pointer}
 .tools{display:flex;gap:6px}
@@ -121,8 +120,8 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .ilt button{height:30px;min-width:30px;border:1px solid var(--line);border-radius:7px;background:#16191ccc;color:var(--ink);font-size:16px;line-height:1;padding:0 6px}
 .ilt button:hover{background:#2a3037}
 /* inline kod: gumb za izvođenje u lijevom kutu, kod počinje desno od njega */
-.irun{position:absolute;top:6px;left:7px;z-index:5;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:color-mix(in srgb,var(--lc) 22%,transparent);color:var(--lc);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
-.irun:hover{background:color-mix(in srgb,var(--lc) 38%,transparent)}
+.irun{position:absolute;top:6px;left:7px;z-index:5;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:var(--brand);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.irun:hover{filter:brightness(1.1)}.irun.on{background:var(--bad)}
 .irun:focus-visible{outline:2px solid var(--lc);outline-offset:2px}
 .irun svg{width:14px;height:14px;margin:0}.irun .s,.irun.on .p{display:none}.irun .p,.irun.on .s{display:inline-flex}
 .il .ilc{padding-left:44px;min-height:44px}
@@ -196,7 +195,7 @@ html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 .cm-s-zb .cm-builtin{color:#4ec9b0}.cm-s-zb .cm-atom{color:#569cd6}.cm-s-zb .cm-property{color:#dcdcaa}
 .cm-s-zb .cm-operator{color:#d4d4d4}.cm-s-zb .cm-qualifier{color:#4ec9b0}.cm-s-zb .cm-tag{color:#569cd6}
 .bar{display:flex;align-items:center;gap:12px;padding:8px 12px;border-top:1px solid var(--line)}
-.run{height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--acc);color:#06121f;font-weight:700;font-size:16px;display:inline-flex;align-items:center;gap:8px}
+.run{height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-weight:700;font-size:16px;display:inline-flex;align-items:center;gap:8px}
 .run:hover{filter:brightness(1.1)}
 .run.stop{background:var(--bad);color:#1a0505}
 .run svg{width:16px;height:16px}
@@ -277,6 +276,10 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .ib2:disabled{opacity:.35;cursor:default;background:transparent}
 .ib2 svg{width:16px;height:16px}
 .ib2.pri{border-color:#ffd23c;color:#ffd23c}
+.ib2.stp{border-color:var(--brand)}.ib2.stp svg{color:var(--brandt)}
+.okm svg{color:var(--brandt)!important}
+@media(max-width:700px){.cbh .run .tx,.cbh .stp .tx{display:none}.cbh .run,.cbh .stp{width:44px;padding:0;justify-content:center}.cbh .run svg{width:18px;height:18px}.cbh .stp svg{width:22px;height:22px}.cbh{gap:4px}.cbh .run{margin-right:4px}.cbh select{flex:1 1 0;min-width:92px;margin-left:0;text-align:right;text-align-last:right}}
+.cbh .ib2.stp svg{width:20px;height:20px}
 .sc{display:none;gap:8px;flex-wrap:wrap}
 .cb.stepping .sc{display:flex}
 .cb.stepping .run,.cb.stepping .stp,.cb.stepping .cbh select{display:none}
@@ -371,7 +374,7 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid #3a404
 /* svijetli način rada */
 #theme .sun{display:block}#theme .moon{display:none}
 html:not(.light) #theme .sun{display:none}html:not(.light) #theme .moon{display:block}
-html.light{color-scheme:light;--bg:#f6f7f9;--panel:#ffffff;--line:#d5dae0;--ink:#1d2228;--mut:#5f6872;--acc:#1f6fd1;--bad:#d93838;
+html.light{--brandt:#1f7f5c;color-scheme:light;--bg:#f6f7f9;--panel:#ffffff;--line:#d5dae0;--ink:#1d2228;--mut:#5f6872;--acc:#1f6fd1;--bad:#d93838;
   --py:#2f74c0;--cpp:#d42c63;--c:#5b6f86;--java:#c76a00;--js:#a68e00;--ps:#16938a;--cs:#8a4fc9;--dijag:#b86e00}
 html.light .dpick:hover,html.light .ib:hover,html.light .ib2:hover{background:#e7eaee}
 html.light *{scrollbar-color:#b9c0c8 transparent}
@@ -551,7 +554,8 @@ const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13
 const FOCUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="o" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="i" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>';
 const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 3.5h4M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></svg>';
 const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>';
-const STEP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h10M4 18h6M17 9l4 3-4 3"/></svg>';
+const STEP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 5.2v8.6l6.9-4.3z" fill="currentColor" stroke="none"/><path d="M13 9.5h8.6M13 17.5h5.2"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8l4.6 4.6L19.4 7"/></svg>';
 const STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
 const LANGS = {
   ps:   { name: 'Pseudokod', mode: 'pseudo', tpl: 'početak;\n    \nkraj;', cur: [1, 4] },
@@ -582,7 +586,7 @@ const tok = st => {
       if (KW.has(w.toLowerCase())) return 'keyword';
       if (TY.has(w.toLowerCase())) return 'type';
       if (OP.has(w.toLowerCase()) || w === 'I') return 'operator-word';
-      if (FN.has(w) || FF.has(w) && st.match(/^\s*\(/, false) || /^(?:dodavanje|(?:čitanje_pisanje|čitanje|pisanje)(?:_kraj|_binarna)*)$/.test(w) && st.match(/^\s*\)/, false)) return 'builtin';
+      if (FN.has(w) || FF.has(w) && st.match(/^\s*\(/, false) || /^(?:dodavanje|(?:čitanje_pisanje|čitanje|pisanje)(?:_nakraj|_kraj|_odbaci|_binarna)*)$/.test(w) && st.match(/^\s*\)/, false)) return 'builtin';
       return 'variable';
     }
     st.next();
@@ -1036,8 +1040,8 @@ function makeCode(lang, code, input = '') {
   const el = document.createElement('section');
   el.className = 'cb'; el.dataset.lang = lang;
   el.innerHTML =
-    '<div class="cbh">' + '<button class="run">' + PLAY + 'Pokreni</button>' +
-    '<button class="ib2 stp" title="Izvodi program redak po redak">' + STEP + 'Korak po korak</button>' +
+    '<div class="cbh">' + '<button class="run" title="Pokreni" aria-label="Pokreni">' + PLAY + '<span class="tx">Pokreni</span></button>' +
+    '<button class="ib2 stp" title="Korak po korak: izvodi program redak po redak" aria-label="Korak po korak">' + STEP + '<span class="tx">Korak po korak</span></button>' +
     '<span class="sc"><button class="ib2" data-s="prev" title="Prethodni korak (strelica lijevo, Alt+←); prvi korak: Alt+Home">◀ Natrag</button>' +
     '<button class="ib2 pri" data-s="next" title="Sljedeći korak (strelica desno)">Korak ▶</button>' +
     '<button class="ib2" data-s="end" title="Izvedi do kraja (Alt+End)">Do kraja</button><button class="ib2" data-s="exit" title="Prekini izvođenje (Alt+Pause)">Izađi</button></span>' +
@@ -1235,7 +1239,7 @@ function makeCode(lang, code, input = '') {
   }, true);
   el.querySelector('.x').addEventListener('click', () => removeCode(el));
   el.querySelector('.fx').addEventListener('click', () => setFull(el, !el.classList.contains('full')));
-  el.querySelector('.cp').addEventListener('click', () => copyText(el._cm.getValue(), 'Kod kopiran'));
+  el.querySelector('.cp').addEventListener('click', () => copyText(el._cm.getValue(), el.querySelector('.cp')));
   new ResizeObserver(() => layoutSoon()).observe(el.querySelector('.io')); // ulaz/izlaz ručno povećan
   return { el, cm };
 }
@@ -1467,7 +1471,7 @@ function makeInline(lang, code, st) {
     go(); runInline(el, true);
   });
   el.querySelector('.ibl').addEventListener('click', () => inlineToBlock(el));
-  el.querySelector('.icp').addEventListener('click', () => copyText(el._icm.getValue(), 'Kod kopiran'));
+  el.querySelector('.icp').addEventListener('click', () => copyText(el._icm.getValue(), el.querySelector('.icp')));
   el.querySelector('.ifx').addEventListener('click', () => setInlineFull(el, !el.classList.contains('full')));
   el.querySelector('.idel').addEventListener('click', () => { if (el.classList.contains('full')) setInlineFull(el, false); removeInline(el); });
   for (const b of el.querySelectorAll('.ilt button')) b.addEventListener('mousedown', e => e.preventDefault());
@@ -1670,7 +1674,7 @@ function setRunning(el, on) {
   for (const fe of el.querySelectorAll('.fe')) { fe.readOnly = on; fe.classList.toggle('lock', on); }
   const b = el.querySelector('.run');
   b.classList.toggle('stop', on);
-  b.innerHTML = on ? STOP + 'Zaustavi' : PLAY + 'Pokreni';
+  const t = on ? 'Zaustavi' : 'Pokreni'; b.innerHTML = (on ? STOP : PLAY) + '<span class="tx">' + t + '</span>'; b.title = t; b.setAttribute('aria-label', t);
 }
 function status(el, s, bad) {
   const st = el.querySelector('.st'), was = !!st.textContent;
@@ -1976,7 +1980,7 @@ const fmClose = () => { const m = $('#fmenu'); if (m) m.remove(); };
 function fileMenu(el, f, x, y) {
   fmClose();
   const m = document.createElement('div'); m.id = 'fmenu'; m.setAttribute('role', 'menu');
-  for (const [t, fn] of [['Preimenuj', () => nameFile(el, f)], [isBin(el, f) ? 'Prikaži kao tekst' : 'Prikaži kao HEX', () => { el._bin = { ...el._bin, [f]: isBin(el, f) ? 0 : 2 }; showFile(el, f); save(); }], ['Preuzmi', () => saveText(f, isBin(el, f) ? toBytes(el._files[f]).b : el._files[f], 'Datoteka preuzeta: ')], ['Obriši', () => delFile(el, f)]]) {
+  for (const [t, fn] of [['Preimenuj', () => nameFile(el, f)], [isBin(el, f) ? 'Prikaži kao tekst' : 'Prikaži kao HEX', () => { el._bin = { ...el._bin, [f]: isBin(el, f) ? 0 : 2 }; showFile(el, f); save(); }], ['Preuzmi', () => saveText(f, isBin(el, f) ? toBytes(el._files[f]).b : el._files[f], [...el.querySelectorAll('.fmn')].find(b => b.offsetParent && (b.closest('[data-f]') || {}).dataset?.f === f) || [...el.querySelectorAll('.fmn')].find(b => b.offsetParent))], ['Obriši', () => delFile(el, f)]]) {
     const b = document.createElement('button'); b.textContent = t; b.setAttribute('role', 'menuitem'); b.addEventListener('click', () => { fmClose(); if (el._files && f in el._files) fn(); }); m.append(b);
   }
   document.body.append(m);
@@ -3209,9 +3213,16 @@ addEventListener('keydown', e => {
   u(); toast('Vraćeno');
 }, true);
 // kopiranje u međuspremnik (s rezervom za preglednike bez clipboard API-ja)
-function copyText(t, msg) {
-  const fb = () => { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;left:-9999px'; document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); toast(ok ? msg : 'Kopiranje nije uspjelo'); };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => toast(msg), fb); else fb();
+// zelena kvačica na gumbu umjesto poruke
+function okMark(b) {
+  if (!b) return;
+  if (!b._ok) b._ok = { h: b.innerHTML, a: b.getAttribute('aria-label') };
+  clearTimeout(b._okT); b.innerHTML = CHECK; b.classList.add('okm'); b.setAttribute('aria-label', 'Gotovo');
+  b._okT = setTimeout(() => { b.innerHTML = b._ok.h; b.classList.remove('okm'); if (b._ok.a === null) b.removeAttribute('aria-label'); else b.setAttribute('aria-label', b._ok.a); b._ok = null; }, 1400);
+}
+function copyText(t, btn) {
+  const fb = () => { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;left:-9999px'; document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); if (ok) okMark(btn); else toast('Kopiranje nije uspjelo'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => okMark(btn), fb); else fb();
 }
 /* ploča kao tekst (isti zapis se pri lijepljenju pretvara natrag)
    blok koda:       @jezik, kod, >> ulaz, << izlaz, ~datoteka.txt sadržaj, @
@@ -3263,18 +3274,18 @@ const dlUse = window.claude && claude.use ? claude.use('downloads').then(d => { 
 $('#dlAll').addEventListener('click', async () => {
   const data = boardText();
   if (!data.trim()) { toast('Ploča je prazna'); return; }
-  saveText(boardFile(), data, 'Ploča preuzeta: ');
+  saveText(boardFile(), data, $('#dlAll'));
 });
 // spremanje teksta kao datoteke na računalo (ploča ili jedna datoteka bloka)
-async function saveText(filename, data, msg) {
+async function saveText(filename, data, btn) {
   if (!dlUse) { // stranica otvorena izvan Claudea
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: typeof data === 'string' ? 'text/plain;charset=utf-8' : 'application/octet-stream' })); a.download = filename;
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); okMark(btn); return;
   }
   try {
     const d = dlNs === undefined ? await dlUse : dlNs;
     if (!d) { toast('Preuzimanje ovdje nije moguće; kopiraj ploču kao tekst'); return; }
-    await d.save({ filename, data }); toast(msg + filename);
+    await d.save({ filename, data }); okMark(btn);
   } catch (e) {
     const c = e && e.code; if (c === 'declined') return;
     toast(c === 'rejected_extension' ? 'Ovdje se ne mogu preuzeti datoteke s nastavkom .' + filename.split('.').pop() + '; preimenuj je npr. u .txt' : c === 'rate_limited' ? 'Pričekaj trenutak pa pokušaj ponovno' : c === 'host_unavailable' ? 'Ova aplikacija ne može spremiti datoteku; otvori ploču u pregledniku' : 'Preuzimanje nije uspjelo; kopiraj ploču kao tekst');
@@ -3284,8 +3295,8 @@ $('#copyAll').addEventListener('click', () => {
   const t = boardText();
   const h = '<div style="white-space:pre-wrap">' + [...board.children].map(n => { const x = nodeText(n); return x !== null ? esc(x).replace(/\n/g, '<br>') : (boldSync(n), gapBefore(n).replace('\n', '<br>') + marksHtml(n.value, n._b, n._u)); }).join('<br>') + '</div>';
   if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem)
-    navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([t], { type: 'text/plain' }), 'text/html': new Blob([h], { type: 'text/html' }) })]).then(() => toast('Ploča kopirana kao tekst'), () => copyText(t, 'Ploča kopirana kao tekst'));
-  else copyText(t, 'Ploča kopirana kao tekst');
+    navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([t], { type: 'text/plain' }), 'text/html': new Blob([h], { type: 'text/html' }) })]).then(() => okMark($('#copyAll')), () => copyText(t, $('#copyAll')));
+  else copyText(t, $('#copyAll'));
 });
 // lijepljenje teksta s @jezik … @ i %jezik … % : blok koda i kod u tekstu (čita se i stari zapis ~jezik … ~ i >jezik … <)
 const langKey = w => { w = w.trim().toLowerCase(); if (LANGS[w] || w === 'dijag') return w; const al = { 'c++': 'cpp', python: 'py', javascript: 'js', 'c#': 'cs', csharp: 'cs', pseudo: 'ps', pseudokod: 'ps' }; if (al[w]) return al[w]; for (const [k, L] of Object.entries(LANGS)) if (L.name.toLowerCase() === w) return k; return null; };

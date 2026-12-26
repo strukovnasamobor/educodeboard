@@ -568,18 +568,20 @@ function pSplitT(s) { const out = []; let d = 0, cur = ''; for (const c of s) { 
    postoji(naziv), sadržaj(naziv), obriši_datoteku(naziv), preimenuj(naziv, novi)
    Funkcija korisnika s istim imenom ima prednost. */
 /* noviji zapis: datoteka d = otvori_datoteku("a.txt", način); d.ulaz(x); d.ispis(x); d.izlaz(x); zatvori_datoteku(d);
-   način: čitanje | pisanje | čitanje_pisanje, uz dodatke _kraj (ios::app) i _binarna (ios::binary);
+   način: čitanje | pisanje | čitanje_pisanje, uz dodatke _nakraj (ios::app; stariji zapis _kraj), _odbaci (ios::trunc) i _binarna (ios::binary);
    bez načina: čitanje, a ako se u datoteku i piše, čitanje i pisanje
-   oznake načina: r, w, p (čitanje i pisanje); a = na kraj, b = binarna; pisanje_kraj je a (ne wa) */
-const PFMW = '(?:čitanje_pisanje|citanje_pisanje|čitanje|citanje|pisanje|dodavanje)(?:_kraj|_binarna)*';
+   oznake načina: r, w, p (čitanje i pisanje); a = na kraj, t = odbaci sadržaj, b = binarna; pisanje_kraj je a (ne wa) */
+const PFMW = '(?:čitanje_pisanje|citanje_pisanje|čitanje|citanje|pisanje|dodavanje)(?:_nakraj|_kraj|_odbaci|_binarna)*';
 function pfMode(s) {
-  const m = /^\s*(čitanje_pisanje|citanje_pisanje|čitanje|citanje|pisanje|dodavanje)((?:_kraj|_binarna)*)\s*$/iu.exec(s || ''); if (!m) return null;
-  const w = m[1].toLowerCase(), z = [...new Set([...(w === 'dodavanje' ? ['a'] : []), ...[...m[2].toLowerCase().matchAll(/_(k|b)/g)].map(x => (x[1] === 'k' ? 'a' : 'b'))])].join('');
+  const m = /^\s*(čitanje_pisanje|citanje_pisanje|čitanje|citanje|pisanje|dodavanje)((?:_nakraj|_kraj|_odbaci|_binarna)*)\s*$/iu.exec(s || ''); if (!m) return null;
+  const w = m[1].toLowerCase(), z = [...new Set([...(w === 'dodavanje' ? ['a'] : []), ...[...m[2].toLowerCase().matchAll(/_([nkob])/g)].map(x => ({ o: 't', b: 'b' })[x[1]] || 'a')])].join('');
   return pfKey((/_/.test(w) ? 'p' : /^[čc]/.test(w) ? 'r' : 'w') + z);
 }
-const pfKey = k => (k[0] === 'w' && k.includes('a') ? k.slice(1) : k), pfInfo = k => ({ r: /^[rp]/.test(k), w: !/^r/.test(k), app: k.includes('a'), b: k.includes('b') });
-const pfWord = k => { const p = /^[rwp]/.test(k); return ({ r: 'čitanje', w: 'pisanje', p: 'čitanje_pisanje' })[p ? k[0] : 'w'] + [...(p ? k.slice(1) : k)].map(c => (c === 'a' ? '_kraj' : '_binarna')).join(''); };
-self.pfMode = pfMode; self.pfKey = pfKey; self.pfInfo = pfInfo; self.pfWord = pfWord;
+const pfKey = k => (k[0] === 'w' && k.includes('a') ? k.slice(1) : k), pfInfo = k => ({ r: /^[rp]/.test(k), w: !/^r/.test(k), app: k.includes('a'), b: k.includes('b'), t: k.includes('t') });
+const pfWord = k => { const p = /^[rwp]/.test(k); return ({ r: 'čitanje', w: 'pisanje', p: 'čitanje_pisanje' })[p ? k[0] : 'w'] + [...(p ? k.slice(1) : k)].map(c => ({ a: '_nakraj', t: '_odbaci', b: '_binarna' })[c]).join(''); };
+// nemogući spojevi (u C++-u se takva datoteka ne otvori)
+const pfBad = k => (!k || !k.includes('t') ? '' : k[0] === 'r' ? 'čitanje se ne spaja s _odbaci: sadržaj se odbacuje samo kod pisanja' : k.includes('a') ? '_nakraj i _odbaci ne idu zajedno: ili se dopisuje na kraj ili se sadržaj odbacuje' : '');
+self.pfBad = pfBad; self.pfMode = pfMode; self.pfKey = pfKey; self.pfInfo = pfInfo; self.pfWord = pfWord;
 const PFMET = { ulaz_binarno: '_zp_ulb', ispis_binarno: '_zp_isb', pomakni: '_zp_pom', pomakni_na_kraj: '_zp_kra', 'položaj': '_zp_pol', polozaj: '_zp_pol' };
 // noviji zapis → d kao prvi podatak naredbe (retci ostaju isti)
 function psFNorm(code) {

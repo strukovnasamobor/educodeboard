@@ -1091,6 +1091,7 @@ self.__zbFileLoad = rt => {
   const iosOpen = (k, n, md) => {
     const o = k === 0 ? 8 : k === 1 ? 16 : 24; let m = md ? md.v | (k === 0 ? 8 : k === 1 ? 16 : 0) : o;
     const app = !!(m & 1), r = !!(m & 8), w = !!(m & 16) || app;
+    if (m & 32 && (app || !w)) return null; // ios::trunc uz ios::app ili bez pisanja: ne otvara se
     return FS.open(strOf(rt, n), { r, w, app, b: !!(m & 4), ate: !!(m & 2), trunc: !!(m & 32) || (w && !r && !app), mk: app || !!(m & 32) || (w && !r) });
   };
   if (rt.scope[0].variables.cout && !rt.__zbFt) {
@@ -3376,7 +3377,7 @@ function psRT() {
   const F = (d, k, w) => { if (!(d instanceof ZPsF)) bad(w + ': datoteka nije otvorena (nedostaje otvori_datoteku).'); if (d.cl) bad(t0(d.f.n) + 'je već zatvorena.'); if (k === 'r' && !pfInfo(d.k).r) bad(t0(d.f.n) + 'otvorena je za pisanje, a ne za čitanje.'); if (k === 'w' && !pfInfo(d.k).w) bad(t0(d.f.n) + 'otvorena je za čitanje, a ne za pisanje.'); return d.f; };
   const end = f => bad('Nema više podataka u datoteci „' + f.n + '”.'), nm = n => (n === undefined || n === null || String(n) === '' ? bad('Nedostaje naziv datoteke.') : String(n)), no = n => bad(t0(n) + 'ne postoji (dodaj je gumbom +).');
   return {
-    __f_otv: (n, k) => { n = nm(n); if (!/^(?:[rwp](?:a|b|ab|ba)?|a|ab|ba)$/.test(k || '')) bad('otvori_datoteku("' + n + '", …): način je čitanje, pisanje ili čitanje_pisanje, uz dodatke _kraj i _binarna.'); const i = pfInfo(k), f = FS.open(n, { r: i.r, w: i.w, app: i.app, b: i.b, mk: i.app || !i.r, trunc: !i.r && !i.app }); return f ? new ZPsF(f, k) : i.r ? no(n) : bad('Datoteku „' + n + '” nije moguće otvoriti.'); },
+    __f_otv: (n, k) => { n = nm(n); if (!/^(?:[rwp](?:a|b|ab|ba)?|a|ab|ba|[wp](?:t|tb|bt))$/.test(k || '')) bad(pfBad(k) ? 'otvori_datoteku("' + n + '", …): ' + pfBad(k) + '.' : 'otvori_datoteku("' + n + '", …): način je čitanje, pisanje ili čitanje_pisanje, uz dodatke _nakraj, _odbaci i _binarna.'); const i = pfInfo(k), f = FS.open(n, { r: i.r, w: i.w, app: i.app, b: i.b, mk: i.app || !i.r || i.t, trunc: i.t || !i.r && !i.app }); return f ? new ZPsF(f, k) : i.r ? no(n) : bad('Datoteku „' + n + '” nije moguće otvoriti.'); },
     __f_zat: d => { F(d, '', 'zatvori'); d.cl = true; },
     __f_ul: (d, h, z) => { // z: iza broja se čita znak, pa broj staje na prvom znaku koji nije njegov (15;1.5)
       const f = F(d, 'r', 'ulaz'), re = /\S+/g; re.lastIndex = f.pos; const m = re.exec(f.nd.t); if (!m) { FS.at(f, f.nd.t.length); end(f); }

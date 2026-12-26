@@ -49,7 +49,7 @@
     if (m) { let e = stmtEnd(s, endOf(s, i + m[0].length - 1) + 1); const el = /^\s*else\b/.exec(s.slice(e)); if (/^if/.test(m[0]) && el) e = stmtEnd(s, e + el[0].length); return e; }
     return semi(s, i) + 1;
   }
-  const OKY = '(?:[rwp](?:ab?|ba?)?|ab?|ba)', WH = '^_zf(?:w_|r_zfp_)', kd = k => (k[0] === 'r' ? 'r' : k[0] === 'p' ? 'p' : 'w'); let TO = '';
+  const OKY = '(?:[rwp](?:ab?|ba?|tb?|bt)?|ab?|ba)', WH = '^_zf(?:w_|r_zfp_)', kd = k => (k[0] === 'r' ? 'r' : k[0] === 'p' ? 'p' : 'w'); let TO = '';
   const HN = '_zf[rw]_[\\p{L}\\p{N}_]+', RD = { int: 'ri', double: 'rd', string: 'rs', char: 'rc' };
 
   /* ---------- prazne definicije pozvanih funkcija ---------- */
@@ -105,7 +105,7 @@
     s = s.replace(RX('!\\s*_zf_ok\\((_zfw_[\\p{L}\\p{N}_]+)\\)'), 'false').replace(RX('_zf_ok\\((_zfw_[\\p{L}\\p{N}_]+)\\)'), 'true');
     for (let g = 0; g < 50; g++) { const m = /\bif\s*\(\s*(false|true)\s*\)\s*/.exec(s); if (!m) break; const b = m.index + m[0].length, e = stmtEnd(s, b), un = t => (t.trim()[0] === '{' ? t.trim().slice(1, -1) : t), el = /^\s*else\b/.exec(s.slice(e)), e2 = el ? stmtEnd(s, e + el[0].length) : e; s = s.slice(0, m.index) + (m[1] === 'true' ? un(s.slice(b, e)) : el ? un(s.slice(e + el[0].length, e2)) : '') + s.slice(e2); }
     s = s.replace(/\bfalse\s*\|\|\s*|\s*\|\|\s*false\b/g, '').replace(/\btrue\s*&&\s*|\s*&&\s*true\b/g, '');
-    const OP = RX('(?:int\\s+)?(_zfr_[\\p{L}\\p{N}_]+)\\s*=\\s*_zf_o[rp][ab]{0,2}\\(');
+    const OP = RX('(?:int\\s+)?(_zfr_[\\p{L}\\p{N}_]+)\\s*=\\s*_zf_o[rp][abt]{0,2}\\(');
     for (let g = 0; g < 60; g++) {
       const i = s.indexOf('_zf_ok('); if (i < 0) break;
       const k = s.lastIndexOf('if', i), o = s.indexOf('(', k), e = endOf(s, o); if (k < 0 || i > e) bad('provjera otvaranja datoteke izvan naredbe if');
@@ -177,7 +177,7 @@
     // pomoćne funkcije iz prijevoda
     s = helpers(s, 'cpp', A);
     const names = new Set(), op = [], WM = /\bios(?:_base)?\s*::\s*(\w+)/g, flag = t => [...String(t || '').matchAll(WM)].map(m => m[1]);
-    const K = (ty, fl) => { const f = flag(fl), z = f.map(x => ({ app: 'a', binary: 'b' })[x] || '').join(''); if (f.includes('ate')) bad('ios::ate'); if (ty === 'ifstream') return 'r' + z; if (ty === 'ofstream') return self.pfKey('w' + z); const i = f.includes('in'), o = f.includes('out'); if (i === o) { if (f.includes('trunc')) bad('ios::trunc uz čitanje i pisanje'); return 'p' + z; } return i ? 'r' + z : self.pfKey('w' + z); };
+    const K = (ty, fl) => { const f = flag(fl), z = f.map(x => ({ app: 'a', binary: 'b', trunc: 't' })[x] || '').join(''); if (f.includes('ate')) bad('ios::ate'); if (z.includes('t') && (z.includes('a') || ty === 'ifstream' || f.includes('in') && !f.includes('out'))) bad(z.includes('a') ? 'ios::app zajedno s ios::trunc (datoteka se ne bi otvorila)' : 'ios::trunc bez pisanja (datoteka se ne bi otvorila)'); if (ty === 'ifstream') return 'r' + z; if (ty === 'ofstream') return self.pfKey('w' + z); const i = f.includes('in'), o = f.includes('out'); if (i === o) return 'p' + z; return i ? 'r' + z : self.pfKey('w' + z); };
     // d.read((char *)&x, sizeof(x)), d.write(…)
     s = s.replace(/\(\s*(?:const\s+)?(?:unsigned\s+)?char\s*\*\s*\)\s*(?=[&\w])/g, '').replace(/\b(?:reinterpret|static)_cast\s*<\s*(?:const\s+)?(?:unsigned\s+)?char\s*\*\s*>\s*\(\s*([^()]*)\s*\)/g, '$1');
     s = s.replace(RX('\\b(ifstream|ofstream|fstream|istream|ostream)\\s*&\\s*(' + I + ')(?=\\s*[,)])'), (m, t, n) => { names.add(n); return 'int ' + n; });
@@ -255,7 +255,7 @@
     s = s.replace(/\bFILE\s*(\*[^;]*);/g, (m, l) => top(l).map(x => { const q = RX('^\\*\\s*(' + I + ')\\s*(?:=\\s*([\\s\\S]+))?$', 'u').exec(x); if (!q) return bad('FILE ' + x); names.add(q[1]); return 'int ' + q[1] + (q[2] && q[2].trim() !== 'NULL' ? ' = ' + q[2] : '') + ';'; }).join(' '));
     // if ((d = fopen(…)) == NULL)
     s = s.replace(RX('\\bif\\s*\\(\\s*\\(\\s*(' + I + ')\\s*=\\s*(fopen\\s*\\([^;{}]*?\\))\\s*\\)\\s*([!=]=)\\s*NULL\\s*\\)'), (m, n, f, o) => n + ' = ' + f + '; if (' + n + ' ' + o + ' NULL)').replace(RX('\\bif\\s*\\(\\s*!\\s*\\(\\s*(' + I + ')\\s*=\\s*(fopen\\s*\\([^;{}]*?\\))\\s*\\)\\s*\\)'), '$1 = $2; if (!$1)');
-    s = call(s, '\\bfopen\\s*\\(', a => { const q = unmask(a[1] || '', A), k = (q.match(/^"([rwa])[bt+]*"$/) || []), pl = q.includes('+'), b = q.includes('b') ? 'b' : ''; if (!k[1] || pl && k[1] === 'w') bad('fopen s načinom ' + q); return '_zf_o' + (pl ? 'p' + (k[1] === 'a' ? 'a' : '') : k[1]) + b + '(' + a[0] + ')'; });
+    s = call(s, '\\bfopen\\s*\\(', a => { const q = unmask(a[1] || '', A), k = (q.match(/^"([rwa])[bt+]*"$/) || []), pl = q.includes('+'), b = q.includes('b') ? 'b' : ''; if (!k[1]) bad('fopen s načinom ' + q); return '_zf_o' + (pl ? 'p' + ({ a: 'a', w: 't' }[k[1]] || '') : k[1]) + b + '(' + a[0] + ')'; });
     for (const m of s.matchAll(RX('(' + I + ')\\s*=\\s*_zf_o(' + OKY + ')\\('))) op.push({ i: m.index, n: m[1], k: kd(m[2]) });
     s = rename(s, names, op, (n, t) => { const w = RX('\\b(?:fprintf|_zf_bwr)\\s*\\(\\s*' + n + '\\b|\\b(?:fputs|fputc|putc)\\s*\\([^;]*,\\s*' + n + '\\s*\\)').test(t), r = RX('\\b(?:fscanf|feof|fgetc|getc|_zf_(?!close|bwr|seek|send|tell)\\w+)\\s*\\(\\s*' + n + '\\b|\\bfgets\\s*\\([^;]*,\\s*' + n + '\\s*\\)').test(t); return w ? (r ? 'p' : 'w') : r ? 'r' : null; });
     const R = '_zfr_[\\p{L}\\p{N}_]+', isR = x => RX('^' + R + '$', 'u').test(x || ''), am = v => v.trim().replace(/^&\s*/, '');
@@ -525,7 +525,7 @@
     code = self.psFNorm(code);
     const { s: s0, A } = mask(code, 'pseudo'); let s = s0; const W = x => '(?<![\\p{L}\\p{N}_])' + x + '(?![\\p{L}\\p{N}_])', names = new Set(), op = [];
     s = s.replace(RX(W('(?:datoteka|datoteke)') + '\\s+(' + I + ')(?=\\s*(?:=(?!=)|;|,|\\)))', 'giu'), (m, n) => { names.add(n); return 'cijeli ' + n; });
-    s = call(s, '(?<![\\p{L}\\p{N}_])[oO]tvori\\s*\\(', a => '_zf_o' + (self.pfMode(a[1] || 'čitanje') || bad('otvori_datoteku: način ' + unmask(a[1], A))) + '(' + a[0] + ')');
+    s = call(s, '(?<![\\p{L}\\p{N}_])[oO]tvori\\s*\\(', a => '_zf_o' + (k => (self.pfBad(k) ? bad('otvori_datoteku: ' + self.pfBad(k)) : k))(self.pfMode(a[1] || 'čitanje') || bad('otvori_datoteku: način ' + unmask(a[1], A))) + '(' + a[0] + ')');
     for (const m of s.matchAll(RX('(' + I + ')\\s*=\\s*_zf_o(' + OKY + ')\\('))) op.push({ i: m.index, n: m[1], k: kd(m[2]) }), names.add(m[1]);
     s = rename(s, names, op, (n, t) => { const w = RX(W('(?:ispis|izlaz)') + '\\s+' + n + '\\s*(?:,|;|\\n)|_zp_isb\\(\\s*' + n + '\\s*,', 'giu').test(t), r = RX(W('ulaz') + '\\s+' + n + '\\s*,|(?<![\\p{L}\\p{N}_])(?:redak|ostatak|ima_\\p{L}+|sljede\\p{L}+_znak|_zp_ulb)\\s*\\(\\s*' + n + '\\s*[,)]', 'giu').test(t); return w ? (r ? 'p' : 'w') : 'r'; });
     const T = self.pseudoTypes ? self.pseudoTypes(code) : pseudoTypes(code);
@@ -610,8 +610,8 @@
     s = s.replace(/[ \t]*\b_zf_b\(\);?[ \t]*\n?/g, '');
     if (!C && !CPP && !PS) { // čitanje i pisanje odjednom, binarni zapis i položaj: samo ono što jezik podržava
       if (/_zf_b(?:rd|wr)\(/.test(s)) bad('binarni zapis varijabli (radi u C++-u, C-u i pseudokodu)');
-      if (/_zf_o\w*[^\W_]\(/.test(s) && /_zfr_zfp_/.test(s)) { const w = s.includes(M0 + 'zfp_'), r = /_zf_(?!o|close|seek|send|tell)\w+\(_zfr_zfp_/.test(s); if (w && (r || !/_zf_op[ab]*a/.test(s))) bad('čitanje i pisanje iste datoteke odjednom (radi u C++-u, C-u i pseudokodu)'); s = s.replace(/_zfr_zfp_/g, w ? '_zfw_' : '_zfr_').replace(/_zf_op\w*\(/g, w ? '_zf_oa(' : '_zf_or(').split(M0 + 'zfp_').join(M0); }
-      s = s.replace(RX('_zf_o(' + OKY + ')\\('), (m, k) => '_zf_o' + (k[0] === 'r' ? 'r' : k.replace('b', '')) + '(');
+      if (/_zf_o\w*[^\W_]\(/.test(s) && /_zfr_zfp_/.test(s)) { const w = s.includes(M0 + 'zfp_'), r = /_zf_(?!o|close|seek|send|tell)\w+\(_zfr_zfp_/.test(s); const td = /_zf_op[ab]*t/.test(s), ta = /_zf_op[ab]*a/.test(s); if (w && (r || !ta && !td || ta && td) || !w && td) bad('čitanje i pisanje iste datoteke odjednom (radi u C++-u, C-u i pseudokodu)'); s = s.replace(/_zfr_zfp_/g, w ? '_zfw_' : '_zfr_').replace(/_zf_op\w*\(/g, w ? (td ? '_zf_ow(' : '_zf_oa(') : '_zf_or(').split(M0 + 'zfp_').join(M0); }
+      s = s.replace(RX('_zf_o(' + OKY + ')\\('), (m, k) => '_zf_o' + (k[0] === 'r' ? 'r' : k.replace(/[bt]/g, '')) + '(');
       if (/_zf_(?:seek|send|tell)\(/.test(s)) { if (!PY && !(JS && !/_zf_(?:seek|send|tell)\(_zfw/.test(s))) bad('pomicanje položaja u datoteci (radi u C++-u, C-u, Pythonu i pseudokodu)'); s = s.replace(RX('_zf_tell\\((' + HN + ')\\)'), PY ? '$1.tell()' : '$1.p').replace(RX('_zf_send\\((' + HN + ')\\)'), PY ? '$1.seek(0, 2)' : '$1.p = $1.t.length'); s = call(s, '\\b_zf_seek\\(', a => (PY ? a[0] + '.seek(' + a[1] + ')' : a[0] + '.p = ' + a[1])); }
     }
     // isto ime za čitanje i pisanje
@@ -643,7 +643,7 @@
     if (!PY) s = s.replace(RX('^([ \\t]*)(' + D.trim() + ')\\s+([^;=()]*_zf[rw]_[^;=()]*);', 'gmu'), (m, i, d, l) => { const L = top(l), z = L.filter(x => /^_zf[rw]_/.test(x)), o = L.filter(x => !/^_zf[rw]_/.test(x)); return i + (o.length ? d + ' ' + o.join(', ') + ';\n' + i : '') + z.map(x => d + ' ' + x + ';').join('\n' + i); });
     // provjera postojanja i otvaranje (C, C++): d = open(N); if (d == NULL) …
     if (C || CPP) {
-      const OPN = '(int )?(' + RN + ') = _zf_o[rp][ab]{0,2}\\(' + arg + '\\);';
+      const OPN = '(int )?(' + RN + ') = _zf_o[rp][abt]{0,2}\\(' + arg + '\\);';
       for (let g = 0, at = 0; g < 80; g++) {
         const i = s.indexOf('if (!_zf_ex(', at); if (i < 0) break; const e = endOf(s, i + 3), z = stmtEnd(s, e + 1), n = s.slice(i + 12, endOf(s, i + 11)), m = RX('^(\\s*)' + OPN, 'u').exec(s.slice(z)); at = i + 5;
         if (!m || m[4].trim() !== n.trim() || s.slice(i + 12 + n.length + 1, e).trim()) continue; const I0 = /[ \t]*$/.exec(s.slice(0, i))[0], ok = C ? m[3] + ' == NULL' : '!' + m[3];
@@ -656,8 +656,8 @@
       }
     }
     const O = {
-      cpp: (d, k, h, n) => { const z = [...k.replace(/^[rwp]/, '')].map(c => (c === 'a' ? 'ios::app' : 'ios::binary')), f = z.length ? ', ' + (k[0] === 'p' ? 'ios::in | ios::out | ' : '') + z.join(' | ') : ''; const F = /^_zfr_zfp_/.test(h), g = F && k[0] !== 'p' ? ', ' + (k[0] === 'r' ? 'ios::in' : 'ios::out') + (z.length ? ' | ' + z.join(' | ') : '') : f; return (d ? (F ? 'fstream ' : k[0] === 'r' ? 'ifstream ' : 'ofstream ') : '') + h + (d ? '(' : '.open(') + n + g + ');'; },
-      c: (d, k, h, n) => (d ? 'FILE *' : '') + h + ' = fopen(' + n + ', "' + (k.includes('a') ? 'a' : k[0] === 'p' ? 'r' : k.replace('b', '')) + (k.includes('b') ? 'b' : '') + (k[0] === 'p' || /^r.*a/.test(k) ? '+' : '') + '");',
+      cpp: (d, k, h, n) => { const z = [...k.replace(/^[rwp]/, '')].map(c => ({ a: 'ios::app', t: 'ios::trunc', b: 'ios::binary' })[c]), f = z.length ? ', ' + (k[0] === 'p' ? 'ios::in | ios::out | ' : '') + z.join(' | ') : ''; const F = /^_zfr_zfp_/.test(h), g = F && k[0] !== 'p' ? ', ' + (k[0] === 'r' ? 'ios::in' : 'ios::out') + (z.length ? ' | ' + z.join(' | ') : '') : f; return (d ? (F ? 'fstream ' : k[0] === 'r' ? 'ifstream ' : 'ofstream ') : '') + h + (d ? '(' : '.open(') + n + g + ');'; },
+      c: (d, k, h, n) => (d ? 'FILE *' : '') + h + ' = fopen(' + n + ', "' + (k.includes('a') ? 'a' : k[0] === 'p' ? (k.includes('t') ? 'w' : 'r') : k[0]) + (k.includes('b') ? 'b' : '') + (k[0] === 'p' || /^r.*a/.test(k) ? '+' : '') + '");',
       java: (d, k, h, n) => (d ? (k === 'r' ? 'Scanner ' : 'PrintWriter ') : '') + h + ' = ' + (k === 'r' ? 'new Scanner(new File(' + n + '))' : k === 'w' ? 'new PrintWriter(' + n + ')' : 'new PrintWriter(new FileWriter(' + n + ', true))') + ';',
       cs: (d, k, h, n) => (d ? (k === 'r' ? 'StreamReader ' : 'StreamWriter ') : '') + h + ' = new ' + (k === 'r' ? 'StreamReader(' : 'StreamWriter(') + n + (k === 'a' ? ', true' : '') + ');',
       js: (d, k, h, n) => (d ? (new RegExp('(?<!(?:let|const|var) )(?<![\\p{L}\\p{N}_])' + h + ' = ', 'u').test(s) ? 'let ' : 'const ') : '') + h + ' = ' + (k === 'r' ? '_zf_or(' + n + ')' : 'fs.openSync(' + n + ', "' + k + '")') + ';',

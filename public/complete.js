@@ -385,6 +385,7 @@
       let M = null; try { M = ZMembers.at(lang, cm.getValue(), cm.indexFromPos(cur)); } catch (e) { M = null; }
       if (M) return { kind: 'mem', word: M.word, ch: M.ch, items: M.items };
     }
+    if (lang === 'cpp' && (m = before.match(/^(.*\bios(?:_base)?\s*::\s*)(\w*)$/)) && hasFs(cm.getValue())) return { kind: 'mem', word: m[2], ch: cur.ch - m[2].length, items: iosItems(cm, m[1]) };
     const dots = lang === 'java' || lang === 'cs' || lang === 'js' || lang === 'py';
     m = before.match(dots ? /[\p{L}_$][\p{L}\p{N}_$.]*$/u : /[\p{L}_][\p{L}\p{N}_]*$/u);
     if (!m) { const ex0 = before.match(/[\p{L}_]+(?:[ -][\p{L}_]*)+$/u); return ex0 ? { kind: 'word', word: '', ch: cur.ch, ext: ex0[0] } : null; }
@@ -423,6 +424,20 @@
     return st.includes('f');
   }
 
+  // ios::app, ios::binary … (uz #include <fstream>); before = redak do riječi iza ios::
+  const IOSM = [['in', 'čitanje'], ['out', 'pisanje'], ['app', 'dopisivanje na kraj'], ['trunc', 'odbaci sadržaj'], ['binary', 'binarna datoteka'], ['ate', 'otvori i stani na kraj']], IOSP = [['beg', 'od početka datoteke'], ['cur', 'od trenutačnog položaja'], ['end', 'od kraja datoteke']];
+  const hasFs = src => /^[ \t]*#[ \t]*include[ \t]*[<"](?:fstream|bits\/stdc\+\+\.h)[>"]/m.test(src);
+  function iosItems(cm, before) {
+    const it = (L, k) => L.map(([n, d], i) => ({ label: n, kind: d, text: n, cls: 'cm-builtin', grp: k + i }));
+    const st = before.slice(before.lastIndexOf(';') + 1);
+    if (/\bseek[gp]\s*\([^)]*$/.test(st)) return it(IOSP, 0);
+    // već upisani načini i oni koji s njima ne mogu; ifstream ne može odbaciti sadržaj
+    const used = new Set([...st.matchAll(/\bios(?:_base)?\s*::\s*(\w+)/g)].map(m => m[1])), h = /([\p{L}_][\p{L}\p{N}_]*)\s*\.\s*open\s*\([^)]*$/u.exec(st);
+    const rd = /\bifstream\b/.test(st) || !!h && new RegExp('\\bifstream\\b[^;()]*(?<![\\p{L}\\p{N}_])' + h[1] + '(?![\\p{L}\\p{N}_])', 'u').test(cm.getValue());
+    const L = IOSM.filter(([n]) => !used.has(n) && !(n === 'trunc' && (rd || used.has('app'))) && !(n === 'app' && used.has('trunc')));
+    return /\bopen\s*\([^)]*$|\b[io]?fstream\b/.test(st) ? it(L, 0) : it(L, 0).concat(it(IOSP, 10));
+  }
+
   function candidates(cm, lang, ctx) {
     if (ctx.kind === 'mem') return ctx.items;
     if (ctx.kind === 'lib') return (LIBS[lang] || []).map(l => ({ label: l, kind: LIB, text: l, lib: true, cls: lang === 'c' || lang === 'cpp' ? 'cm-meta' : '' }));
@@ -440,6 +455,7 @@
     for (const d of byName.values()) push({ label: d.label, kind: d.kind, text: d.label }, 0);
     // unutar funkcije nema predložaka funkcija, maina ni struktura
     const inFn = insideFn(lang, doc.slice(0, idx), cm.getLine(cur.line));
+    if (lang === 'cpp' && hasFs(src)) push({ label: 'ios::', kind: 'način otvaranja · <fstream>', text: 'ios::', cls: 'cm-type', more: true }, /\([^()]*$/.test(cm.getLine(cur.line).slice(0, ctx.ch)) ? 0.5 : 1.6);
     for (const s of snippets(lang)) if (!(inFn && /^predložak: (funkcija|main|predložak funkcije|struktura)$/.test(s.kind))) push(s, 1);
     for (const k of KW[lang] || []) if (!(OPW[lang] || []).includes(k)) push({ label: k, kind: K, text: k, kw: true }, 1);
     // funkcije, konstante i tipovi iz uključenih biblioteka (#include <cmath> …), pa makroi programa (#define N 5)
@@ -610,6 +626,8 @@
 
       return;
     }
+    // ios:: → odmah popis načina
+    if (it.more) { const next = cm.getLine(to.line).slice(to.ch); cm.replaceRange(it.text, from, next.startsWith('::') ? { line: to.line, ch: to.ch + 2 } : to, '+zbsnip'); update(cm, state0lang, true); return; }
     if (it.snip || it.text.includes('?')) return insertSnippet(cm, from, to, it.text);
     const lang = state0lang, t = after(it, lang), next = cm.getLine(to.line).slice(to.ch);
     // poziv funkcije: ime(?) s mjestom za argumente, ili ime() bez argumenata
@@ -842,17 +860,17 @@
     cm.on('inputRead', (c, ch) => {
       const t = ch.text.join('\n');
       // mobitel: tipkovnica šalje cijelu riječ odjednom (kompozicija), ne slovo po slovo
-      if ((ch.origin === '+input' || ch.origin === '*compose') && t.length > 1 && !t.includes('\n') && (LET.test(t.slice(-1)) || /(\.|->)$/.test(t))) { update(c, getLang(), true); return; }
+      if ((ch.origin === '+input' || ch.origin === '*compose') && t.length > 1 && !t.includes('\n') && (LET.test(t.slice(-1)) || /(\.|->|::)$/.test(t))) { update(c, getLang(), true); return; }
       if (ch.origin !== '+input' || t.length !== 1) { if (state && state.cm === c) update(c, getLang()); return; }
       const lang = getLang();
       if (((t === ' ' || t === '-') && state && state.cm === c)) { update(c, lang); return; }
-      if (LET.test(t) || t === '#' || (t === '/' && lang !== 'py') || t === '.' || (t === '>' && /->$/.test(c.getLine(c.getCursor().line).slice(0, c.getCursor().ch))) || ((t === '<' || t === '"') && /#\s*include\s*[<"]$/.test(c.getLine(c.getCursor().line).slice(0, c.getCursor().ch)))) update(c, lang, true);
+      if (LET.test(t) || t === '#' || (t === '/' && lang !== 'py') || t === '.' || (t === ':' && lang === 'cpp' && /\bios(?:_base)?\s*::$/.test(c.getLine(c.getCursor().line).slice(0, c.getCursor().ch))) || (t === '>' && /->$/.test(c.getLine(c.getCursor().line).slice(0, c.getCursor().ch))) || ((t === '<' || t === '"') && /#\s*include\s*[<"]$/.test(c.getLine(c.getCursor().line).slice(0, c.getCursor().ch)))) update(c, lang, true);
       else hide();
     });
     cm.on('change', (c, ch) => {
       if (state && state.cm === c && ch.origin === '+delete') update(c, getLang());
       // kompozicija na mobitelu: riječ se mijenja u mjestu (i brisanjem slova)
-      else if (ch.origin === '*compose' && c.hasFocus()) { const t = ch.text.join('\n'); if (!t.includes('\n') && (LET.test(t.slice(-1)) || /(\.|->)$/.test(t) || (state && state.cm === c))) update(c, getLang(), true); }
+      else if (ch.origin === '*compose' && c.hasFocus()) { const t = ch.text.join('\n'); if (!t.includes('\n') && (LET.test(t.slice(-1)) || /(\.|->|::)$/.test(t) || (state && state.cm === c))) update(c, getLang(), true); }
     });
     cm.on('cursorActivity', c => {
       if (!state || state.cm !== c) return;

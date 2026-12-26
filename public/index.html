@@ -31,18 +31,19 @@ header{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:14
 header label{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}
 header select,header input{background:var(--bg);border:1px solid var(--line);border-radius:8px;height:40px;padding:0 10px;font-size:16px;color:var(--ink)}
 header select{font-weight:500;padding-right:6px}
-/* datum ploče: ‹ datum › */
-.dnav{display:flex;align-items:center;gap:4px}
-.dnav{margin-left:auto}
-.dnav .ib{min-width:36px;padding:0}
-.dnav .ib:disabled{opacity:.3;cursor:default;background:transparent}
-.dpick{position:relative;height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:14px;white-space:nowrap;cursor:pointer}
-.dpick:hover{background:#1f2328}
-.dpick:focus-within{outline:2px solid var(--acc);outline-offset:2px}
-.dpick .dt{pointer-events:none}
-.dpick.now{color:#fff;border-color:var(--brand)}html.light .dpick.now{color:var(--ink)}
-#date{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0;color-scheme:dark}
-#date::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;cursor:pointer}
+/* naziv ploče: polje za odabir i filtriranje, olovka, popis ploča */
+.subj{position:relative;display:flex;align-items:center;gap:6px}.subj .ln2{color:var(--mut);font-size:14px;margin-right:2px}
+#bname{flex:1 1 auto;min-width:0;width:100%;font-weight:500;padding-right:30px;text-overflow:ellipsis;background:var(--bg) url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%238a939c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M6 9l6 6 6-6"/%3E%3C/svg%3E') no-repeat right 9px center/16px}
+#bname:focus{outline:2px solid var(--acc);outline-offset:0}#bname.ren{background-image:none;padding-right:10px;outline-color:var(--brand)}
+#bren{flex:none}
+#blist{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:65;min-width:min(320px,calc(100vw - 16px));overflow-y:auto;overscroll-behavior:contain;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px #0009}#blist[hidden]{display:none}
+#blist .bi{display:flex;align-items:center;min-height:42px;border-radius:7px;padding-left:11px;font-size:16px;cursor:pointer}
+#blist .bi.on{background:#8883}#blist .bi.cur .bt{color:var(--brandt);font-weight:700}
+#blist .bt{flex:1;min-width:0;padding:7px 6px 7px 0;overflow-wrap:anywhere;line-height:1.3}#blist mark{background:none;color:var(--acc);font-weight:700}
+#blist .bi button{flex:none;width:40px;height:40px;padding:0;border:0;border-radius:7px;background:none;color:var(--mut);display:grid;place-items:center}#blist .bi button:hover{background:#8883;color:var(--ink)}#blist .bi button.x:hover{color:var(--bad)}#blist svg{width:18px;height:18px}
+#blist .new{position:sticky;bottom:-5px;background:var(--panel)}#blist .bi.new.on{background:linear-gradient(#8883,#8883),var(--panel)}
+#blist .new .bt{color:var(--acc);font-weight:600}#blist .no{padding:10px 11px;color:var(--mut);font-size:15px}
+#blist input{flex:1;min-width:0;height:34px;margin:4px 6px 4px -6px}
 .tools{display:flex;gap:6px}
 .ib{height:40px;min-width:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:transparent;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px}
 .ib:hover{background:#1f2328}
@@ -207,7 +208,7 @@ body.kb .il.full{padding-bottom:calc(24px + var(--kb))}
 body.kb #toast{bottom:calc(12px + var(--kb))}body.kb #upd{bottom:calc(12px + var(--kb))}
 /* objašnjenje gumba pri dugom pritisku na dodirnom zaslonu */
 #ttip{position:fixed;z-index:100;max-width:min(320px,calc(100vw - 16px));padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:15px;line-height:1.35;box-shadow:0 8px 24px #0008;pointer-events:none}#ttip[hidden]{display:none}
-@media(any-pointer:coarse){button,a.logo,.dpick{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+@media(any-pointer:coarse){button,a.logo{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 /* označavanje koda dodirom: ručice i gumbi */
 @media(pointer:coarse){.CodeMirror-lines{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 #tsel{position:fixed;inset:0;z-index:55;pointer-events:none}#tsel[hidden]{display:none}
@@ -395,10 +396,10 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 }
 @media(max-width:700px){.cbh .kb{display:none}}
 @media(min-width:761px){body.nh #notes,body.nh #split{display:none}}
-/* zaglavlje je uvijek u jednom retku: kraći datum i bez riječi Predmet, zatim samo logo, a na mobitelu su gumbi u izborniku */
-header>*{flex:none}header .subj{flex:1 1 auto;min-width:0}#cls{flex:1 1 auto;min-width:0;max-width:100%}
-.dpick .ds,#more,body:not(.nh) #notesB{display:none}
-@media(max-width:1230px){.dpick .dl,.ln2{display:none}.dpick .ds{display:inline}}
+/* zaglavlje je uvijek u jednom retku: bez riječi Naziv, zatim samo logo, a na mobitelu su gumbi u izborniku */
+header>*{flex:none}header .subj{flex:1 1 auto;min-width:0}
+#more,body:not(.nh) #notesB{display:none}
+@media(max-width:1010px){.subj .ln2{display:none}}
 @media(max-width:1010px){header{gap:10px}.logo .ln{display:none}.logo{margin:0}.logo img{margin:0}.tools{gap:4px}.tools .ib{min-width:36px;padding:0 6px}}
 @media(max-width:760px){
 header{gap:8px;padding:8px 10px}
@@ -412,8 +413,9 @@ header{gap:8px;padding:8px 10px}
 body #notesB.ib{display:inline-flex}#notesB[aria-pressed=true]{color:var(--brandt)}
 body:not(.nb) #notes,body:not(.nb) #split{display:none}
 }
-@media(max-width:460px){header{gap:6px;padding:8px}.dnav{gap:2px}.dnav .ib,#more{min-width:32px}.dpick{padding:0 8px}.dpick .yr{display:none}}
-@media(max-width:350px){header{gap:4px;padding:8px 6px}.dnav{gap:0}.dnav .ib,#more{min-width:28px}.dpick{padding:0 6px}#cls{padding:0 2px 0 6px}}
+@media(max-width:460px){header{gap:6px;padding:8px}}
+@media(max-width:760px){header{position:relative}.subj{position:static}#blist{left:8px;right:8px;top:calc(100% + 4px)}}
+@media(max-width:350px){header{gap:4px;padding:8px 6px}}
 
 /* dialog + toast */
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:420px}
@@ -441,7 +443,7 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid #3a404
 html:not(.light) #theme .sun{display:none}html:not(.light) #theme .moon{display:block}
 html.light{--brandt:#1f7f5c;color-scheme:light;--bg:#f6f7f9;--panel:#ffffff;--line:#d5dae0;--ink:#1d2228;--mut:#5f6872;--acc:#1f6fd1;--bad:#d93838;
   --py:#2f74c0;--cpp:#d42c63;--c:#5b6f86;--java:#c76a00;--js:#a68e00;--ps:#16938a;--cs:#8a4fc9;--dijag:#b86e00}
-html.light .dpick:hover,html.light .ib:hover,html.light .ib2:hover{background:#e7eaee}
+html.light .ib:hover,html.light .ib2:hover{background:#e7eaee}
 html.light *{scrollbar-color:#b9c0c8 transparent}
 html.light ::-webkit-scrollbar-thumb{background:#c4cad1}html.light ::-webkit-scrollbar-thumb:hover{background:#a5adb6}
 html.light .tb::placeholder,html.light #notesTx::placeholder{color:#9aa2ab}
@@ -548,21 +550,11 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 <body>
 <header>
   <a class="logo" href="https://github.com/strukovnasamobor/educodeboard" target="_blank" rel="noopener" title="Izvorni kod na GitHubu" aria-label="EduCodeBoard: izvorni kod na GitHubu" draggable="false"><img src="icon-192.png" alt="" width="26" height="26" draggable="false"><span class="ln">Edu<b>Code</b>Board</span></a>
-  <label class="subj"><span class="ln2">Predmet</span>
-    <select id="cls" aria-label="Predmet">
-      <option>1Ga - PRO</option>
-      <option>1Gb - PRO</option>
-      <option>2Ga - PRO</option>
-      <option>2Gb - PRO</option>
-      <option>3G - NiOP</option>
-      <option>4G - NiOP</option>
-      <option>3G - UI</option>
-    </select>
-  </label>
-  <div class="dnav">
-    <button class="ib" id="dprev" title="Prethodna ploča" aria-label="Prethodna ploča"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <label class="dpick" title="Odaberi datum ploče"><span class="dt" id="today"></span><input type="date" id="date" aria-label="Datum ploče"></label>
-    <button class="ib" id="dnext" title="Sljedeća ploča" aria-label="Sljedeća ploča"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div class="subj">
+    <span class="ln2" aria-hidden="true">Naziv</span>
+    <input id="bname" type="text" role="combobox" aria-label="Naziv ploče" aria-autocomplete="list" aria-expanded="false" aria-controls="blist" placeholder="Naziv ploče" maxlength="80" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="go">
+    <button class="ib" id="bren" title="Preimenuj ploču" aria-label="Preimenuj ploču"></button>
+    <div id="blist" role="listbox" aria-label="Ploče" hidden></div>
   </div>
   <button class="ib" id="more" title="Izbornik" aria-label="Izbornik" aria-haspopup="true" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
   <div class="tools" id="tools">
@@ -608,11 +600,12 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 <script>
 {
 const $ = s => document.querySelector(s);
-const board = $('#board'), cls = $('#cls');
+const board = $('#board');
 let oldTopic = ''; // naslov iz starih zapisa ploče: ne prikazuje se, ali se čuva
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
 const FOCUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="o" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="i" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>';
 const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 3.5h4M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></svg>';
+const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 0 1 3 0l.5.5a2.100 2.100 0 0 1 0 3L8.500 19z"/><path d="M14.500 6l3.500 3.500"/></svg>';
 const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>';
 const STEP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 5.2v8.6l6.9-4.3z" fill="currentColor" stroke="none"/><path d="M13 9.5h8.6M13 17.5h5.2"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8l4.6 4.6L19.4 7"/></svg>';
@@ -2963,56 +2956,154 @@ function load(blocks) {
 function refresh() {
   for (const n of board.children) n._cm ? (layoutCode(n), n._cm.refresh()) : n._icm ? n._icm.refresh() : n.classList.contains('tb') && fit(n);
 }
-/* ---------- ploče po razredu i datumu ----------
-   b:<razred>:<YYYY-MM-DD>  sadržaj ploče
-   d:<razred>               popis datuma na kojima postoji ploča
-   cd:<razred>              datum ploče koja je zadnja bila otvorena */
-const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-const todayIso = () => iso(new Date());
-let curDate = '';
-const dates = c => store.get('d:' + c, []);
-function migrate(c) {
-  // stara ploča bez datuma postaje ploča za današnji dan
-  const old = store.get('b:' + c, null);
-  if (old && !dates(c).length) { store.set('b:' + c + ':' + todayIso(), old); store.set('d:' + c, [todayIso()]); }
-  if (old) try { localStorage.removeItem(KEY + 'b:' + c); } catch {}
+/* ---------- ploče po nazivu ----------
+   p:<naziv>  sadržaj ploče
+   pl         popis ploča [{ n: naziv, t: vrijeme zadnje promjene }]
+   pc         naziv zadnje otvorene ploče */
+const NOVA = 'Nova ploča';
+const cleanName = n => n.replace(/\s+/g, ' ').trim().slice(0, 80);
+const plain = n => n.toLocaleLowerCase('hr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'); // č = c, đ = d …
+const boards = () => store.get('pl', []).sort((a, b) => b.t - a.t);
+const findBoard = n => { const k = n.toLocaleLowerCase('hr'); return boards().find(x => x.n.toLocaleLowerCase('hr') === k); };
+const freeName = n => { if (!findBoard(n)) return n; for (let i = 2; ; i++) if (!findBoard(n + ' ' + i)) return n + ' ' + i; };
+const putList = (n, t) => store.set('pl', [...store.get('pl', []).filter(x => x.n !== n), { n, t }]);
+// ploče iz prijašnje verzije (razred i datum) dobivaju naziv „1Ga - PRO 26. 12. 2026.”; stari zapis briše se tek kad je novi spremljen
+function migrate() {
+  let keys = []; try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch { return; }
+  keys = keys.filter(k => k.startsWith(KEY + 'b:')).sort();
+  if (!keys.length) return;
+  const oc = store.get('cls', ''), od = store.get('cd:' + oc, ''), moved = new Set(); let left = false;
+  for (const k of keys) {
+    const id = k.slice((KEY + 'b:').length), m = /^(.*):(\d{4})-(\d\d)-(\d\d)$/.exec(id), c = m ? m[1] : id;
+    const n = freeName(cleanName(m ? c + ' ' + +m[4] + '. ' + +m[3] + '. ' + m[2] + '.' : c)), v = localStorage.getItem(k), t = m ? +new Date(+m[2], m[3] - 1, +m[4], 12) : Date.now();
+    try { localStorage.setItem(KEY + 'p:' + n, v); localStorage.removeItem(k); } catch {
+      // nema mjesta za dvije kopije: premještanje, a ako ne uspije, vraća se stari zapis
+      try { localStorage.removeItem(k); localStorage.setItem(KEY + 'p:' + n, v); } catch { try { localStorage.setItem(k, v); } catch {} left = true; continue; }
+    }
+    putList(n, t); moved.add(c); if (m && c === oc && id === oc + ':' + od) store.set('pc', n);
+  }
+  if (!left) try { for (const c of moved) for (const p of ['d:', 'cd:']) localStorage.removeItem(KEY + p + c); localStorage.removeItem(KEY + 'cls'); } catch {}
 }
-function openBoard(c, date) {
-  migrate(c);
-  const ds = dates(c);
-  let d = store.get('b:' + c + ':' + date, null);
-  if (!d) d = { blocks: [] };
+function openBoard(n) {
+  const d = store.get('p:' + n, null) || { blocks: [] };
+  clearTimeout(timer); lastUndo = null; undoFn = null; $('#toast').classList.remove('on');
   oldTopic = d.topic || '';
   notesTx.value = d.notes || '';
   load(d.blocks);
-  cur = c; curDate = date;
-  store.set('cls', c);
-  store.set('cd:' + c, date);
-  showDate();
+  cur = n; store.set('pc', n);
+  if (!findBoard(n)) { store.set('p:' + n, d); putList(n, Date.now()); }
+  bname.value = n; bname.title = n; board.scrollTop = 0;
 }
-function openClass(c) {
-  migrate(c);
-  openBoard(c, store.get('cd:' + c, null) || todayIso());
-}
-function goDate(date) {
-  if (!date || date === curDate) return showDate();
+function renameBoard(o, v) {
+  const n = cleanName(v); if (!n || n === o) return true;
+  const f = findBoard(n); if (f && f.n !== o) { toast('Ploča „' + f.n + '” već postoji'); return false; }
   flush();
-  openBoard(cur, date);
-  board.firstElementChild.focus();
+  const x = findBoard(o), d = store.get('p:' + o, null) || { blocks: [] };
+  try { localStorage.removeItem(KEY + 'p:' + o); } catch {}
+  store.set('p:' + n, d); store.set('pl', [...store.get('pl', []).filter(y => y.n !== o), { n, t: x ? x.t : Date.now() }]);
+  if (cur === o) { cur = n; store.set('pc', n); bname.value = n; bname.title = n; }
+  return true;
 }
-function showDate() {
-  const [y, m, dd] = curDate.split('-').map(Number), dt = new Date(y, m - 1, dd);
-  const wd = dt.toLocaleDateString('hr-HR', { weekday: 'long' });
-  $('#today').innerHTML = '<span class="dl">' + wd + ', ' + dt.toLocaleDateString('hr-HR', { day: 'numeric', month: 'long', year: 'numeric' }) + '</span><span class="ds">' + dd + '. ' + m + '.<span class="yr"> ' + y + '.</span></span>';
-  $('.dpick').classList.toggle('now', curDate === todayIso());
-  $('.dpick').title = curDate === todayIso() ? 'Današnja ploča · odaberi drugi datum' : 'Odaberi datum ploče';
-  $('#date').value = curDate;
-  const ds = dates(cur);
-  const prev = ds.filter(x => x < curDate).pop(), next = ds.find(x => x > curDate);
-  $('#dprev').disabled = !prev; $('#dnext').disabled = !next;
-  $('#dprev').title = prev ? 'Prethodna ploča: ' + prev.split('-').reverse().join('. ') + '.' : 'Nema ranije ploče';
-  $('#dnext').title = next ? 'Sljedeća ploča: ' + next.split('-').reverse().join('. ') + '.' : 'Nema kasnije ploče';
+function deleteBoard(n) {
+  flush();
+  const x = findBoard(n), d = store.get('p:' + n, null), was = cur === n;
+  try { localStorage.removeItem(KEY + 'p:' + n); } catch {}
+  store.set('pl', store.get('pl', []).filter(y => y.n !== n));
+  let fresh = '';
+  if (was) { cur = ''; const next = boards()[0]; if (!next) fresh = NOVA; openBoard(next ? next.n : NOVA); }
+  toast('Ploča „' + n + '” obrisana', () => {
+    flush();
+    // prazna ploča otvorena samo zato što je obrisana zadnja: više nije potrebna
+    if (fresh && cur === fresh && !notesTx.value.trim() && serialize().every(b => b.t === 't' && !b.v.trim())) { cur = ''; try { localStorage.removeItem(KEY + 'p:' + fresh); } catch {} store.set('pl', store.get('pl', []).filter(y => y.n !== fresh)); }
+    const m = freeName(n); store.set('p:' + m, d); putList(m, x ? x.t : Date.now()); if (was || !cur) openBoard(m); drawBoards();
+  });
 }
+/* polje s nazivom: klik otvara popis, upis ga filtrira, Enter otvara odabranu ili stvara novu ploču */
+const bname = $('#bname'), blist = $('#blist'), bwrap = $('.subj'), bren = $('#bren');
+let bq = '', bon = 0, brows = [], bmode = '', btouch = false; // bmode: '' | 'list' | 'ren'
+bren.innerHTML = PEN;
+function drawBoards() {
+  if (bmode !== 'list') return;
+  const q = plain(bq).split(/\s+/).filter(Boolean), all = boards(), hit = q.length ? all.filter(x => { const p = plain(x.n); return q.every(w => p.includes(w)); }) : all;
+  const nn = cleanName(bq), mk = !nn || !findBoard(nn);
+  brows = [...hit.map(x => ({ n: x.n })), ...(mk ? [{ add: nn }] : [])];
+  bon = Math.max(0, Math.min(brows.length - 1, bon));
+  const hl = n => { // istaknuti pronađeni dijelovi
+    const cs = [...n], on = cs.map(() => false), p = cs.map(c => plain(c) || c);
+    const flat = p.join(''), at = []; p.forEach((c, i) => { for (let k = 0; k < c.length; k++) at.push(i); });
+    for (const w of q) { const i = flat.indexOf(w); if (i >= 0) for (let k = i; k < i + w.length; k++) on[at[k]] = true; }
+    return cs.map((c, i) => (on[i] && !on[i - 1] ? '<mark>' : '') + esc(c) + (on[i] && !on[i + 1] ? '</mark>' : '')).join('');
+  };
+  blist.innerHTML = (hit.length ? '' : '<div class="no">Nema ploče s tim nazivom.</div>') + brows.map((r, i) => r.n === undefined
+    ? '<div class="bi new' + (i === bon ? ' on' : '') + '" role="option" id="bi' + i + '" data-i="' + i + '"><span class="bt">+ Nova ploča' + (r.add ? ' „' + esc(r.add) + '”' : '') + '</span></div>'
+    : '<div class="bi' + (i === bon ? ' on' : '') + (r.n === cur ? ' cur' : '') + '" role="option" id="bi' + i + '" aria-selected="' + (r.n === cur) + '" data-i="' + i + '"><span class="bt">' + hl(r.n) + '</span><button type="button" tabindex="-1" data-a="ren" title="Preimenuj" aria-label="Preimenuj ploču ' + esc(r.n) + '">' + PEN + '</button><button type="button" tabindex="-1" class="x" data-a="del" title="Obriši" aria-label="Obriši ploču ' + esc(r.n) + '">' + TRASH + '</button></div>').join('');
+  bname.setAttribute('aria-activedescendant', 'bi' + bon);
+  sizeBoards();
+}
+function sizeBoards() {
+  if (blist.hidden) return;
+  const v = window.visualViewport, end = v ? v.offsetTop + v.height : innerHeight;
+  blist.style.maxHeight = Math.max(140, Math.min(520, end - blist.getBoundingClientRect().top - 10)) + 'px';
+}
+if (window.visualViewport) visualViewport.addEventListener('resize', sizeBoards);
+function listOpen() {
+  if (bmode === 'list') return;
+  bmode = 'list'; bq = ''; blist.hidden = false; bname.setAttribute('aria-expanded', 'true');
+  bon = Math.max(0, boards().findIndex(x => x.n === cur)); drawBoards(); bname.select();
+  const o = blist.querySelector('.on'); blist.scrollTop = 0; if (o) o.scrollIntoView({ block: 'nearest' });
+}
+function listClose() {
+  bmode = ''; blist.hidden = true; blist.innerHTML = ''; bname.classList.remove('ren'); bname.value = cur;
+  bname.setAttribute('aria-expanded', 'false'); bname.removeAttribute('aria-activedescendant'); bname.setAttribute('aria-label', 'Naziv ploče');
+}
+function toBoard() { bname.blur(); if (!btouch) board.firstElementChild.focus({ preventScroll: true }); }
+function renStart() { listClose(); bmode = 'ren'; bname.classList.add('ren'); bname.setAttribute('aria-label', 'Novi naziv ploče'); bname.focus(); bname.select(); }
+function pick(i) {
+  const r = brows[i]; if (!r) return;
+  if (r.n !== undefined) { const n = r.n; listClose(); if (n !== cur) { flush(); openBoard(n); } toBoard(); return; }
+  flush(); const n = r.add || freeName(NOVA); openBoard(n);
+  if (r.add) { listClose(); toBoard(); } else renStart(); // bez upisanog naziva: odmah se može upisati
+}
+function rowRename(row, n) {
+  const inp = document.createElement('input'); inp.type = 'text'; inp.value = n; inp.maxLength = 80; inp.spellcheck = false; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Novi naziv ploče');
+  row.querySelector('.bt').replaceWith(inp); for (const b of row.querySelectorAll('button')) b.remove();
+  let done = false;
+  const end = ok => { if (done) return; if (ok && !renameBoard(n, inp.value)) { if (ok === 2) ok = 0; else { inp.focus(); return; } } done = true; if (bmode === 'list') { if (ok !== 2) { bname.focus(); } drawBoards(); } };
+  inp.addEventListener('keydown', e => { if (e.altKey) return; e.stopPropagation(); if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); end(1); } else if (e.key === 'Escape') { e.preventDefault(); end(0); } });
+  inp.addEventListener('blur', () => end(2));
+  inp.focus(); inp.select();
+}
+bwrap.addEventListener('pointerdown', e => { btouch = e.pointerType !== 'mouse'; }, true);
+bname.addEventListener('focus', () => { if (bmode !== 'ren') listOpen(); });
+bname.addEventListener('click', () => { if (bmode === '') listOpen(); });
+bname.addEventListener('input', () => { if (bmode === 'ren') return; if (bmode === '') listOpen(); bq = bname.value; bon = 0; drawBoards(); blist.scrollTop = 0;
+  // unaprijed je odabrana ploča čije riječi počinju upisanim; ako takve nema, odabrana je nova
+  const w = plain(bq).split(/\s+/).filter(Boolean), i = brows.findIndex(r => r.n === undefined || w.every(x => (' ' + plain(r.n)).includes(' ' + x)));
+  if (i > 0) { bon = i; drawBoards(); blist.querySelector('.on').scrollIntoView({ block: 'nearest' }); } });
+bname.addEventListener('keydown', e => {
+  if (e.altKey) return; e.stopPropagation(); if (e.isComposing) return;
+  if (bmode === 'ren') {
+    if (e.key === 'Enter') { e.preventDefault(); if (renameBoard(cur, bname.value)) { listClose(); btouch = small.matches; toBoard(); } }
+    else if (e.key === 'Escape') { e.preventDefault(); listClose(); toBoard(); }
+    return;
+  }
+  if (e.key === 'Escape') { e.preventDefault(); listClose(); toBoard(); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (bmode === '') return listOpen(); bon = (bon + (e.key === 'ArrowDown' ? 1 : -1) + brows.length) % brows.length; drawBoards(); const o = blist.querySelector('.on'); if (o) o.scrollIntoView({ block: 'nearest' }); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (bmode === '') return listOpen(); const x = bq && findBoard(cleanName(bq)), i = x ? brows.findIndex(r => r.n === x.n) : -1; pick(i >= 0 ? i : bon); }
+});
+blist.addEventListener('mousedown', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }); // polje zadržava fokus
+blist.addEventListener('click', e => {
+  const row = e.target.closest('.bi'), b = e.target.closest('button'); if (!row || e.target.tagName === 'INPUT') return;
+  const i = +row.dataset.i, r = brows[i]; if (!b) { if (!row.querySelector('input')) pick(i); return; }
+  if (b.dataset.a === 'ren') rowRename(row, r.n); else { deleteBoard(r.n); bname.value = bq || cur; drawBoards(); }
+});
+bwrap.addEventListener('focusout', () => setTimeout(() => {
+  if (bmode === '' || bwrap.contains(document.activeElement) || !document.hasFocus()) return;
+  if (bmode === 'ren') { const v = cleanName(bname.value), f = v && findBoard(v); if (v && !(f && f.n !== cur)) renameBoard(cur, v); }
+  listClose();
+}, 0));
+bren.addEventListener('mousedown', e => e.preventDefault());
+bren.addEventListener('click', () => { if (bmode === 'ren') { if (renameBoard(cur, bname.value)) { listClose(); bname.blur(); } } else renStart(); });
 
 /* ---------- header ---------- */
 { // izbornik s gumbima na uskom zaslonu
@@ -3022,26 +3113,14 @@ function showDate() {
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#tools,#more')) set(false); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && tools.classList.contains('open')) { set(false); more.focus(); } }, true);
 }
-cls.addEventListener('change', () => { flush(); openClass(cls.value); });
 function flush() {
   clearTimeout(timer);
-  if (!cur || !curDate) return;
-  const blocks = serialize(), key = 'b:' + cur + ':' + curDate;
-  const empty = !oldTopic.trim() && !notesTx.value.trim() && blocks.every(b => b.t === 't' && !b.v.trim());
-  let ds = dates(cur);
-  if (empty) {
-    // prazna ploča se ne pamti (i ne pojavljuje se među strelicama)
-    try { localStorage.removeItem(KEY + key); } catch {}
-    if (ds.includes(curDate)) store.set('d:' + cur, ds.filter(x => x !== curDate));
-  } else {
-    store.set(key, { ...(oldTopic ? { topic: oldTopic } : {}), notes: notesTx.value, blocks });
-    if (!ds.includes(curDate)) store.set('d:' + cur, [...ds, curDate].sort());
-  }
-  showDate();
+  if (!cur) return;
+  const d = { ...(oldTopic ? { topic: oldTopic } : {}), notes: notesTx.value, blocks: serialize() };
+  let same = false; try { same = localStorage.getItem(KEY + 'p:' + cur) === JSON.stringify(d); } catch {}
+  if (same) return;
+  store.set('p:' + cur, d); putList(cur, Date.now());
 }
-$('#date').addEventListener('change', e => goDate(e.target.value));
-$('#dprev').addEventListener('click', () => goDate(dates(cur).filter(x => x < curDate).pop()));
-$('#dnext').addEventListener('click', () => goDate(dates(cur).find(x => x > curDate)));
 /* bilješke nastavnika: zadano 10 % visine ploče; razdjelnik se povlači mišem, prstom ili strelicama */
 const notesTx = $('#notesTx'), notesEl = $('#notes'), split = $('#split');
 notesTx.addEventListener('input', save);
@@ -3073,7 +3152,7 @@ $('#notesB').addEventListener('click', () => {
   mk('hd', 'Sakrij bilješke', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5.3A9.6 9.6 0 0 1 12 5c6 0 9.5 7 9.5 7a16 16 0 0 1-2.6 3.4M6.3 6.6A15.600 15.600 0 0 0 2.500 12S6 19 12 19a9.500 9.500 0 0 0 5-1.500M9.900 9.900a3 3 0 0 0 4.200 4.200M3.500 3.500l17 17"/></svg>', () => { full(false); showNotes(false); });
   const f = mk('fx', 'Bilješke preko cijele stranice', FOCUS, () => full(!notesEl.classList.contains('full')));
   mk('cp', 'Kopiraj bilješke', COPY, b => copyText(notesTx.value, b));
-  mk('x', 'Obriši bilješke', TRASH, () => { const old = notesTx.value; if (!old) return; notesTx.value = ''; save(); const c = cur, d = curDate; toast('Bilješke obrisane', () => { if (cur === c && curDate === d) { notesTx.value = old + (notesTx.value ? '\n' + notesTx.value : ''); save(); } }); });
+  mk('x', 'Obriši bilješke', TRASH, () => { const old = notesTx.value; if (!old) return; notesTx.value = ''; save(); const c = cur; toast('Bilješke obrisane', () => { if (cur === c) { notesTx.value = old + (notesTx.value ? '\n' + notesTx.value : ''); save(); } }); });
   function full(on) {
     if (on === notesEl.classList.contains('full')) return;
     notesEl.classList.toggle('full', on); f.setAttribute('aria-pressed', on); f.title = on ? 'Vrati bilješke na dno' : 'Bilješke preko cijele stranice'; f.setAttribute('aria-label', f.title); notesTx.focus();
@@ -3281,7 +3360,7 @@ $('#theme').addEventListener('click', () => {
   store.set('theme', l ? 'light' : 'dark');
 });
 $('#clear').addEventListener('click', () => {
-  $('#dlgText').textContent = 'Obrisati sav sadržaj ploče za ' + cls.value + '? Bilješke nastavnika ostaju.';
+  $('#dlgText').textContent = 'Obrisati sav sadržaj ploče „' + cur + '”? Bilješke nastavnika ostaju.';
   try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
 });
 $('#dlgNo').addEventListener('click', () => dlg.close());
@@ -3575,9 +3654,9 @@ function putNotes(n) {
   if (n.trim() && !('\n' + old + '\n').includes('\n' + n + '\n')) notesTx.value = old.trim() ? old.replace(/\s+$/, '') + '\n' + n : n;
   save(); return () => { notesTx.value = old; save(); };
 }
-// preuzimanje ploče: EduCodeBoard (1Ga - PRO, 26.12.2026.).txt
+// preuzimanje ploče: EduCodeBoard (naziv ploče).txt
 function boardFile() {
-  return 'EduCodeBoard (' + cls.options[cls.selectedIndex].text.replace(/[\\/:*?"<>|]+/g, '-') + ', ' + curDate.split('-').reverse().join('.') + '.).txt';
+  return 'EduCodeBoard (' + cur.replace(/[\\/:*?"<>|]+/g, '-') + ').txt';
 }
 let dlNs; // undefined: još se ne zna, null: ovdje nije moguće
 const dlUse = window.claude && claude.use ? claude.use('downloads').then(d => { dlNs = d; if (!d) $('#dlAll').hidden = true; return d; }, () => { dlNs = null; $('#dlAll').hidden = true; return null; }) : null;
@@ -3894,28 +3973,8 @@ new ResizeObserver(fitAll).observe(board);
 window.addEventListener('beforeunload', flush);
 
 setFs(fs);
-// stari razredi (1.G - PRO …) prelaze u nove predmete; ploče i datumi se premještaju samo ako novi predmet još nema ploča
-{
-  const MOVE = { '1.G - PRO': '1Ga - PRO', '2.G - PRO': '2Ga - PRO', '3.G - NiOP': '3G - NiOP', '4.G - NiOP': '4G - NiOP' };
-  for (const [o, n] of Object.entries(MOVE)) {
-    const od = store.get('d:' + o, null), ob = store.get('b:' + o, null);
-    if ((!od || !od.length) && !ob) continue;
-    if (store.get('d:' + n, []).length || store.get('b:' + n, null)) continue;
-    try {
-      const keys = []; for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
-      for (const k of keys) {
-        for (const pre of ['b:', 'd:', 'cd:']) if (k === KEY + pre + o || k.startsWith(KEY + pre + o + ':')) {
-          localStorage.setItem(KEY + pre + n + k.slice((KEY + pre + o).length), localStorage.getItem(k));
-          localStorage.removeItem(k);
-        }
-      }
-    } catch {}
-    if (store.get('cls', '') === o) store.set('cls', n);
-  }
-}
-const last = store.get('cls', '1Ga - PRO');
-if ([...cls.options].some(o => o.value === last)) cls.value = last;
-openClass(cls.value);
+migrate();
+{ const l = store.get('pc', ''), f = (l && findBoard(l)) || boards()[0]; openBoard(f ? f.n : NOVA); }
 board.firstElementChild.focus();
 }
 /* ---------- krugovi sa znakovima dok je otvorena tipkovnica na zaslonu ---------- */
@@ -3924,7 +3983,7 @@ board.firstElementChild.focus();
   const N = { '`': 'kosi navodnik', '\\': 'obrnuta kosa crta', '|': 'okomita crta', '{': 'otvorena vitičasta zagrada', '+': 'plus', '-': 'minus', '*': 'zvjezdica', '/': 'kosa crta', "'": 'jednostruki navodnik', '"': 'dvostruki navodnik', ';': 'točka zarez' };
   for (const c in N) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.textContent = c; b.setAttribute('aria-label', N[c]); bar.append(b); }
   document.body.append(bar);
-  const field = () => { const a = document.activeElement; return a && !a.readOnly && !a.disabled && !a.closest('dialog') && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|)$/.test(a.type))) ? a : null; };
+  const field = () => { const a = document.activeElement; return a && !a.readOnly && !a.disabled && !a.closest('dialog,header') && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|)$/.test(a.type))) ? a : null; };
   const cmOf = a => { const w = a.closest('.CodeMirror'); return w && w.CodeMirror; };
   // tipkovnica je otvorena kad je vidljivi dio stranice osjetno niži od najvišeg pri istoj širini
   const top = {}, inFrame = window.self !== window.top;

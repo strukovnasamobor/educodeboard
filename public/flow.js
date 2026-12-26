@@ -1,0 +1,589 @@
+/* EduCodeBoard: dijagram toka (~dijag)
+   Model: { main: [čvorovi], fns: [{ head: 'zbroj(a, b)', body: [čvorovi], ret: 'x' }] }
+   Čvor: { t: 'decl' | 'in' | 'out' | 'op' | 'brk', x: tekst }
+         { t: 'if', x: uvjet, yes: [...], no: [...] }
+         { t: 'for' | 'while' | 'do', x: uvjet, body: [...] }
+   Crta se strukturirano odozgo prema dolje; "da" je uvijek lijevo, "ne" desno.
+   Klik na crtu: izbornik za dodavanje lika. Klik na lik: promjena teksta ili brisanje. */
+(() => {
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const KIND = {
+    decl: { name: 'Deklaracija varijabli', def: 'cijeli a' },
+    in: { name: 'Ulaz', def: 'a' },
+    out: { name: 'Izlaz', def: 'a' },
+    op: { name: 'Naredba (pridruživanje)', def: 'a = a + 1' },
+    if: { name: 'Grananje (ako)', def: 'a > 0' },
+    for: { name: 'Petlja za', def: 'i = 1 do n' },
+    while: { name: 'Petlja dok je', def: 'a > 0' },
+    do: { name: 'Petlja činiti … dok je', def: 'a > 0' },
+    brk: { name: 'Prekid petlje (break)', def: '' },
+    cnt: { name: 'Nastavak petlje (continue)', def: '' }
+  };
+  const ORDER = ['decl', 'in', 'out', 'op', 'if', 'for', 'while', 'do', 'brk', 'cnt'];
+  const ICON = {
+    decl: '<rect x="2" y="5" width="20" height="14"/><path d="M5 5v14"/>',
+    in: '<path d="M2 5h20l-4 14H6z"/>',
+    out: '<path d="M6 5h12l4 14H2z"/>',
+    op: '<rect x="2" y="5" width="20" height="14"/>',
+    if: '<path d="M12 3l10 9-10 9-10-9z"/>',
+    for: '<path d="M12 3l10 9-10 9-10-9z"/><path d="M7 12h10" />',
+    while: '<path d="M12 3l10 9-10 9-10-9z"/>',
+    do: '<path d="M12 3l10 9-10 9-10-9z"/>',
+    brk: '<circle cx="12" cy="12" r="8" fill="#e5484d" stroke="#e5484d"/>',
+    cnt: '<circle cx="12" cy="12" r="8" fill="#2f9e5b" stroke="#2f9e5b"/>'
+  };
+  const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const ctx2d = document.createElement('canvas').getContext('2d');
+  const FONT = '"JetBrains Mono", Consolas, monospace';
+  // ugrađene funkcije pseudokoda i ključne riječi: za njih se ne stvara nova funkcija
+  const BUILTIN = new Set(['promijeni', 'decimale', 'ponovi', 'otvori', 'zatvori', 'redak', 'ostatak', 'ima_redaka', 'ima_znakova', 'sljedeći_znak', 'postoji', 'sadržaj', 'obriši_datoteku', 'preimenuj', 'sqrt', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'rint', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'sqr', 'duljina', 'sortiraj', 'obrni', 'min', 'max', 'rand', 'korijen', 'apsolutno', 'zaokruži', 'cijeli', 'decimalni', 'realni', 'znak', 'znakovi', 'logički', 'par', 'ntorka', 'ako', 'dok', 'za', 'i', 'ili', 'ne', 'mod', 'div', 'PI', 'I', 'ILI', 'NE', 'MOD', 'DIV', 'istina', 'laž', 'ima_ulaza', 'veličinaod']);
+
+  // tekst u liku obojen kao pseudokod (iste boje kao u bloku koda)
+  function paint(t) {
+    if (!window.CodeMirror || !CodeMirror.runMode || !CodeMirror.modes.pseudo) return esc(t);
+    let h = '';
+    try { CodeMirror.runMode(t, 'pseudo', (s, st) => { h += st ? '<tspan class="' + st.split(' ').map(c => 'cm-' + c).join(' ') + '">' + esc(s) + '</tspan>' : esc(s); }); }
+    catch (e) { return esc(t); }
+    return h;
+  }
+  // zapis kao u pseudokodu: = za pridruživanje, I / ILI / NE / MOD, matematičke funkcije bez Math.
+  function norm(t) {
+    return String(t || '').split(/("(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?)/).map((x, k) => k % 2 ? x : x
+      .replace(/←|:=/g, '=')
+      .replace(/\s*&&\s*/g, ' I ').replace(/\s*\|\|\s*/g, ' ILI ')
+      .replace(/\s*%\s*/g, ' MOD ').replace(/!(?!=)\s*/g, 'NE ')
+      .replace(/\b(?:Math|math)\.(\w+)/g, (m, f) => f === 'PI' || f === 'pi' ? 'PI' : f)
+      .replace(/\btrue\b/g, 'istina').replace(/\bfalse\b/g, 'laž')
+      .replace(/  +/g, ' ')).join('').trim();
+  }
+  function normAll(arr) { for (const n of arr) { if (n.x) n.x = norm(n.x); for (const k of ['yes', 'no', 'body']) if (n[k]) normAll(n[k]); } }
+  // za i = 1 do n [korakom k] → { init: 'i = 1', cond: 'i <= n', step: 'i = i + 1' }
+  function forParts(x) {
+    const m = String(x || '').match(/^([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(.+?)\s+do\s+(.+?)(?:\s+korakom\s+(.+))?$/u);
+    if (!m) return null;
+    const v = m[1], k = (m[4] || '1').trim(), neg = /^-/.test(k), a = neg ? k.replace(/^-\s*/, '') : k;
+    return { init: v + ' = ' + m[2], cond: v + (neg ? ' >= ' : ' <= ') + m[3], step: v + ' = ' + v + (neg ? ' - ' : ' + ') + (/^[\p{L}\p{N}_.]+$/u.test(a) ? a : '(' + a + ')') };
+  }
+  let fsPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs')) || 22;
+  const tw = (t, u) => { ctx2d.font = u + 'px ' + FONT; return ctx2d.measureText(t).width; };
+
+  /* ---------- raspored ---------- */
+  // svaki raspored vraća { L, R, h, draw(cx, y, o) }: širina lijevo i desno od osi, visina i crtanje u niz o
+  function layout(fl, u) {
+    const H = u * 2.2, G = u * 1.5, PAD = u * 1.1, hs = [];
+    const reg = h => hs.push(h) - 1;
+    const line = (pts, o, arrow) => o.push('<polyline class="fln" points="' + pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ') + '"' + (arrow ? ' marker-end="url(#zfa)"' : '') + '/>');
+    const label = (x, y, t, o, anchor = 'middle') => o.push('<text class="flb" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + anchor + '">' + esc(t) + '</text>');
+    const txt = (x, y, t, o, cls = 'ftx') => o.push('<text class="' + cls + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="middle" dominant-baseline="central">' + (cls === 'ftx' ? paint(t) : esc(t)) + '</text>');
+    // crta na koju se klikom dodaje lik (arr, i): vidljiva crta i šira nevidljiva površina za klik
+    const gap = (cx, y1, y2, arr, i, o, arrow = true) => {
+      line([[cx, y1], [cx, y2]], o, arrow);
+      const k = reg({ ins: arr, i });
+      o.push('<line class="fhit" data-i="' + k + '" x1="' + cx.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + y2.toFixed(1) + '"/>');
+    };
+    function seq(arr) {
+      const ns = arr.map((n, i) => node(n, arr, i));
+      const L = Math.max(u, ...ns.map(n => n.L)), R = Math.max(u, ...ns.map(n => n.R));
+      const h = ns.reduce((s, n) => s + n.h, 0) + G * (ns.length + 1);
+      return { L, R, h, draw(cx, y, o) {
+        gap(cx, y, y + G, arr, 0, o); y += G;
+        ns.forEach((n, i) => { n.draw(cx, y, o); y += n.h; gap(cx, y, y + G, arr, i + 1, o); y += G; });
+      } };
+    }
+    function box(kind, text, h0, extra, part) {
+      const w = Math.max(u * 6, tw(text, u) + 2 * PAD + (kind === 'in' || kind === 'out' ? u * 1.6 : 0) + (kind === 'decl' ? u * 0.6 : 0));
+      return { L: w / 2, R: w / 2, h: H, draw(cx, y, o) {
+        const x0 = cx - w / 2, x1 = cx + w / 2, y1 = y + H, d = u * 0.8, k = h0 === null ? '' : ' data-s="' + h0 + '"' + (part !== undefined ? ' data-p="' + part + '"' : ''), tag = h0 !== null && hs[h0].tag;
+        let s;
+        if (kind === 'decl') s = '<rect class="fsh" x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + H + '"/><line class="fsh2" x1="' + (x0 + 5) + '" y1="' + y + '" x2="' + (x0 + 5) + '" y2="' + y1 + '"/>';
+        else if (kind === 'in') s = '<path class="fsh fin" d="M' + x0 + ' ' + y + 'H' + x1 + 'L' + (x1 - d) + ' ' + y1 + 'H' + (x0 + d) + 'Z"/>';
+        else if (kind === 'out') s = '<path class="fsh fout" d="M' + (x0 + d) + ' ' + y + 'H' + (x1 - d) + 'L' + x1 + ' ' + y1 + 'H' + x0 + 'Z"/>';
+        else if (kind === 'end') s = '<rect class="fsh fel" x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + H + '" rx="' + H / 2 + '"/>';
+        else s = '<rect class="fsh" x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + H + '"/>';
+        o.push('<g class="fnd' + (k && !tag ? ' zed' : '') + '"' + k + '>' + s);
+        txt(cx, y + H / 2, text, o);
+        if (extra) extra(cx, y, o);
+        o.push('</g>');
+      } };
+    }
+    function diamond(text, h0, part) {
+      const dw = Math.max(u * 3.2, tw(text, u) / 2 + u * 2.2), dh = H * 0.7;
+      return { dw, dh, draw(cx, y, o) {
+        o.push('<g class="fnd zed" data-s="' + h0 + '"' + (part !== undefined ? ' data-p="' + part + '"' : '') + '><path class="fsh fdm" d="M' + cx + ' ' + y + 'L' + (cx + dw) + ' ' + (y + dh) + 'L' + cx + ' ' + (y + 2 * dh) + 'L' + (cx - dw) + ' ' + (y + dh) + 'Z"/>');
+        txt(cx, y + dh, text, o);
+        o.push('</g>');
+      } };
+    }
+    function node(n, arr, i) {
+      const h0 = reg({ node: n, arr, i });
+      if (n.t === 'brk' || n.t === 'cnt') {
+        const c = n.t === 'cnt', r = Math.max(H * 0.42, tw(c ? 'continue' : 'break', u * 0.62) / 2 + u * 0.3);
+        return { L: r, R: r, h: 2 * r, draw(cx, y, o) {
+          o.push('<g class="fnd zed" data-s="' + h0 + '"><circle class="' + (c ? 'fcnt' : 'fbrk') + '" cx="' + cx + '" cy="' + (y + r) + '" r="' + r + '"/>');
+          txt(cx, y + r, c ? 'continue' : 'break', o, 'ftx fbt');
+          o.push('</g>');
+        } };
+      }
+      if (n.t === 'if') {
+        const d = diamond(n.x, h0), yes = seq(n.yes), no = seq(n.no);
+        const offL = Math.max(d.dw, yes.R + u * 0.8), offR = Math.max(d.dw, no.L + u * 0.8);
+        const body = Math.max(yes.h, no.h), h = Math.max(2 * d.dh, d.dh + body) + u * 0.8;
+        return { L: Math.max(d.dw, offL + yes.L), R: Math.max(d.dw, offR + no.R), h, draw(cx, y, o) {
+          d.draw(cx, y, o);
+          const ym = y + d.dh, xl = cx - offL, xr = cx + offR, yM = y + h;
+          line([[cx - d.dw, ym], [xl, ym]], o); label(cx - d.dw - u * 0.3, ym - u * 0.4, 'da', o, 'end');
+          line([[cx + d.dw, ym], [xr, ym]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, 'ne', o, 'start');
+          yes.draw(xl, ym, o); no.draw(xr, ym, o);
+          line([[xl, ym + yes.h], [xl, yM], [cx, yM]], o);
+          line([[xr, ym + no.h], [xr, yM], [cx, yM]], o);
+        } };
+      }
+      const fp = n.t === 'for' && forParts(n.x);
+      if (fp) {
+        // za i = a do b korakom k: početna vrijednost, uvjet u rombu, tijelo, pa korak na povratku
+        const ib = box('op', fp.init, h0, null, 0), d = diamond(fp.cond, h0, 1), b = seq(n.body), sb = box('op', fp.step, h0, null, 2);
+        // korak je na gornjoj vodoravnoj crti povratka, tik prije ulaska iznad romba
+        const offL = Math.max(d.dw, b.R + u * 0.8), back = u * 0.8, sw = sb.L + sb.R, gapS = u * 1.6;
+        const lx = Math.max(offL + b.L + back, gapS + sw + back);
+        const top = u * 0.5 + H + u * 0.7; // razmak između početne vrijednosti i romba (u njemu je korak)
+        const h = Math.max(ib.h + top + d.dh + b.h + back, ib.h + top + 2 * d.dh) + u * 1.2;
+        return { L: Math.max(ib.L, lx), R: Math.max(ib.R, d.dw + u * 1.2), h, draw(cx, y, o) {
+          ib.draw(cx, y, o);
+          const yj = y + ib.h + u * 0.5 + H / 2, yd = y + ib.h + top;
+          line([[cx, y + ib.h], [cx, yd]], o, true);
+          d.draw(cx, yd, o);
+          const ym = yd + d.dh, bx = cx - offL, yb = ym + b.h, xs = cx - gapS - sw / 2, xl = cx - lx, xr = cx + d.dw + u * 1.2, yE = y + h;
+          line([[cx - d.dw, ym], [bx, ym]], o); label(cx - d.dw - u * 0.3, ym - u * 0.4, 'da', o, 'end');
+          b.draw(bx, ym, o);
+          line([[bx, yb], [bx, yb + back * 0.6], [xl, yb + back * 0.6], [xl, yj], [xs - sw / 2, yj]], o, true);
+          sb.draw(xs, yj - H / 2, o);
+          line([[xs + sw / 2, yj], [cx, yj]], o, true);
+          line([[cx + d.dw, ym], [xr, ym], [xr, yE], [cx, yE]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, 'ne', o, 'start');
+        } };
+      }
+      if (n.t === 'for' || n.t === 'while') {
+        const d = diamond(n.t === 'for' ? 'za ' + n.x : n.x, h0), b = seq(n.body);
+        const offL = Math.max(d.dw, b.R + u * 0.8), back = u * 0.8;
+        const hIn = d.dh + b.h + back, h = Math.max(hIn, 2 * d.dh) + u * 1.2;
+        return { L: offL + b.L + back, R: d.dw + u * 1.2, h, draw(cx, y, o) {
+          d.draw(cx, y, o);
+          const ym = y + d.dh, bx = cx - offL, yb = ym + b.h, xl = bx - b.L - back, xr = cx + d.dw + u * 1.2, yE = y + h;
+          line([[cx - d.dw, ym], [bx, ym]], o); label(cx - d.dw - u * 0.3, ym - u * 0.4, 'da', o, 'end');
+          b.draw(bx, ym, o);
+          // povratak na uvjet
+          line([[bx, yb], [bx, yb + back * 0.6], [xl, yb + back * 0.6], [xl, y - u * 0.6], [cx, y - u * 0.6]], o, true);
+          line([[cx + d.dw, ym], [xr, ym], [xr, yE], [cx, yE]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, 'ne', o, 'start');
+        } };
+      }
+      if (n.t === 'do') {
+        const d = diamond(n.x, h0), b = seq(n.body), w = Math.max(d.dw, b.L) + u * 1.2;
+        const h = b.h + 2 * d.dh + u * 1.2;
+        return { L: w, R: Math.max(d.dw + u * 1.2, b.R), h, draw(cx, y, o) {
+          b.draw(cx, y, o);
+          const yd = y + b.h, ym = yd + d.dh, xl = cx - w, xr = cx + d.dw + u * 1.2, yE = y + h;
+          d.draw(cx, yd, o);
+          line([[cx - d.dw, ym], [xl, ym], [xl, y + G * 0.45], [cx, y + G * 0.45]], o, true); label(cx - d.dw - u * 0.3, ym - u * 0.4, 'da', o, 'end');
+          line([[cx + d.dw, ym], [xr, ym], [xr, yE], [cx, yE]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, 'ne', o, 'start');
+        } };
+      }
+      return box(n.t, n.x, h0);
+    }
+    // jedan dijagram: elipsa na početku, niz, elipsa na kraju
+    function chart(top, arr, bottom, hTop, hBot) {
+      const a = box('end', top, hTop), s = seq(arr), z = box('end', bottom, hBot);
+      const L = Math.max(a.L, s.L, z.L), R = Math.max(a.R, s.R, z.R);
+      return { L, R, h: a.h + s.h + z.h, draw(cx, y, o) { a.draw(cx, y, o); y += a.h; s.draw(cx, y, o); y += s.h; z.draw(cx, y, o); } };
+    }
+    // izvan funkcija: strukture (ime i članovi) i globalne varijable
+    function stBox(text, h0) {
+      const ls = String(text).split('\n').map(l => l.trim()).filter(l => l && l !== '{' && !/^\}\s*;?$/.test(l));
+      const head = ls[0] || 'struktura', fs = ls.slice(1).map(l => l.replace(/\{$/, '').replace(/;\s*$/, '').trim()).filter(Boolean), LH = u * 1.55;
+      const w = Math.max(u * 8, tw(head, u) + 2 * PAD, ...fs.map(f => tw(f, u) + 2 * PAD)), h = H + Math.max(1, fs.length) * LH + u * 0.5;
+      return { L: w / 2, R: w / 2, h, draw(cx, y, o) {
+        const x0 = cx - w / 2;
+        o.push('<g class="fnd zed fst" data-s="' + h0 + '"><rect class="fsh" x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + u * 0.3 + '"/>');
+        o.push('<line class="fsh2" x1="' + x0 + '" y1="' + (y + H) + '" x2="' + (x0 + w) + '" y2="' + (y + H) + '"/>');
+        // prvi redak (ime strukture) ima dvostruki lijevi obrub, kao deklaracija
+        o.push('<line class="fsh2" x1="' + (x0 + 5) + '" y1="' + y + '" x2="' + (x0 + 5) + '" y2="' + (y + H) + '"/>');
+        txt(cx, y + H / 2, head, o);
+        fs.forEach((f, i) => o.push('<text class="ftx" x="' + (x0 + PAD).toFixed(1) + '" y="' + (y + H + u * 0.25 + LH * (i + 0.5)).toFixed(1) + '" dominant-baseline="central">' + paint(f) + '</text>'));
+        o.push('</g>');
+      } };
+    }
+    const gls = [...(fl.structs || []).map((t, i) => stBox(t, reg({ st: i }))), ...(fl.globals || []).map((g, i) => box('decl', g, reg({ gvar: i })))];
+    // funkcije jedna ispod druge, iznad glavnog programa
+    const fcs = fl.fns.map(f => chart('funkcija ' + f.head, f.body, 'vrati' + (f.ret ? ' ' + f.ret : ''), reg({ fn: f, part: 'head' }), reg({ fn: f, part: 'ret' })));
+    const mc = chart('početak', fl.main, 'kraj', reg({ tag: 'start' }), reg({ tag: 'end' }));
+    const M = u * 1.2, SP = u * 3, top = M + u * 0.8;
+    const W = Math.max(mc.L + mc.R, u * 10, ...fcs.map(c => c.L + c.R), ...gls.map(c => c.L + c.R)), o = [];
+    let y = top;
+    if (gls.length) {
+      label(M, y + u * 0.2, 'izvan funkcija', o, 'start'); y += u * 1.2;
+      for (const c of gls) { c.draw(M + (W - (c.L + c.R)) / 2 + c.L, y, o); y += c.h + u * 0.9; }
+      y += SP - u * 0.9;
+      o.push('<line class="fsep" x1="' + M + '" x2="' + (M + W) + '" y1="' + (y - SP / 2) + '" y2="' + (y - SP / 2) + '"/>');
+    }
+    for (const c of fcs) {
+      c.draw(M + (W - (c.L + c.R)) / 2 + c.L, y, o); y += c.h + SP;
+      o.push('<line class="fsep" x1="' + M + '" x2="' + (M + W) + '" y1="' + (y - SP / 2) + '" y2="' + (y - SP / 2) + '"/>');
+    }
+    const y0 = y;
+    // glavni program: os na sredini (pomaknuta ako je lijevo ili desno šire)
+    mc.draw(M + (W - (mc.L + mc.R)) / 2 + mc.L, y0, o);
+    return { svg: o.join(''), w: W + 2 * M, h: y0 + mc.h + M, hs };
+  }
+
+  /* ---------- funkcije koje se koriste, a još ne postoje ---------- */
+  function texts(arr, out) {
+    for (const n of arr) {
+      if (n.x) out.push(n.x);
+      for (const k of ['yes', 'no', 'body']) if (n[k]) texts(n[k], out);
+    }
+    return out;
+  }
+  function ensureFns(fl) {
+    const all = texts(fl.main, []);
+    for (const f of fl.fns) { texts(f.body, all); if (f.ret) all.push(f.ret); }
+    const have = new Set(fl.fns.map(f => (f.head.match(/([\p{L}_][\p{L}\p{N}_]*)\s*\(/u) || f.head.match(/^\s*([\p{L}_][\p{L}\p{N}_]*)/u) || [])[1]));
+    let added = false;
+    for (const t of all) {
+      const s = t.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
+      for (const m of s.matchAll(/(^|[^\p{L}\p{N}_.])([\p{L}_][\p{L}\p{N}_]*)\s*\(([^()]*)\)/gu)) {
+        const name = m[2];
+        if (BUILTIN.has(name) || BUILTIN.has(name.toLowerCase()) || have.has(name) || /(?:^|[^\p{L}\p{N}_])novi\s*$|>\s*$/u.test(s.slice(0, m.index + m[1].length)) && (/novi\s*$/u.test(s.slice(0, m.index + m[1].length)) || /^[^<]*(?<![\p{L}\p{N}_])vektor\s*</u.test(s.slice(0, m.index + m[1].length)))) continue;
+        have.add(name);
+        const args = m[3].split(',').map(x => x.trim()).filter(Boolean);
+        const ps = args.map((x, i) => /^[\p{L}_][\p{L}\p{N}_]*$/u.test(x) ? x : 'p' + (i + 1));
+        fl.fns.push({ head: name + '(' + (ps.length ? ps.join(', ') : '...') + ')', body: [], ret: 'x' });
+        added = true;
+      }
+    }
+    return added;
+  }
+
+  /* ---------- izbornik i uređivanje ---------- */
+  let pop = null;
+  const closePop = () => { if (pop) { pop.remove(); pop = null; } };
+  addEventListener('mousedown', e => { if (pop && !pop.contains(e.target)) closePop(); }, true);
+  addEventListener('keydown', e => { if (pop && e.key === 'Escape') { e.stopPropagation(); closePop(); } }, true);
+  function popAt(x, y, html) {
+    closePop();
+    pop = document.createElement('div'); pop.className = 'zfp cm-s-zb'; pop.innerHTML = html;
+    document.body.append(pop);
+    const r = pop.getBoundingClientRect();
+    pop.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
+    pop.style.top = Math.max(6, y + r.height + 10 > innerHeight ? y - r.height - 10 : y + 10) + 'px';
+    return pop;
+  }
+  function addMenu(el, h, x, y) {
+    const p = popAt(x, y, '<div class="zft">Dodaj lik</div>' + ORDER.map(k => '<button data-k="' + k + '"><svg viewBox="0 0 24 24">' + ICON[k] + '</svg>' + KIND[k].name + '</button>').join(''));
+    p.addEventListener('click', e => {
+      const b = e.target.closest('[data-k]'); if (!b) return;
+      const k = b.dataset.k, n = { t: k, x: KIND[k].def };
+      if (k === 'if') { n.yes = []; n.no = []; }
+      if (k === 'for' || k === 'while' || k === 'do') n.body = [];
+      h.ins.splice(h.i, 0, n);
+      closePop(); change(el);
+      if (k !== 'brk' && k !== 'cnt') { const g = [...el.querySelectorAll('.fnd.zed')].find(g => el._fh[+g.dataset.s] && el._fh[+g.dataset.s].node === n); if (g) { const r = g.getBoundingClientRect(); editNode(el, el._fh[+g.dataset.s], r.left, r.bottom - 10, true); } }
+    });
+  }
+  function editGlob(el, h, x, y, fresh) {
+    const fl = el._flow, isSt = h.st !== undefined, arr = isSt ? (fl.structs = fl.structs || []) : (fl.globals = fl.globals || []), i = isSt ? h.st : h.gvar;
+    // struktura se uređuje bez točke-zareza iza članova (dodaje se u pseudokodu)
+    const val = isSt ? String(arr[i]).split('\n').map(l => l.replace(/;\s*$/, '')).join('\n') : arr[i];
+    const p = popAt(x, y, '<div class="zft">' + (isSt ? 'Struktura (ime i članovi)' : 'Globalna varijabla (deklaracija izvan funkcija)') + '</div>' +
+      (isSt ? '<textarea class="zfi" spellcheck="false" rows="' + Math.min(14, String(val).split('\n').length + 1) + '">' + esc(val) + '</textarea>' : '<input class="zfi" spellcheck="false" value="' + esc(val) + '">') +
+      '<div class="zfr"><button class="del">' + (isSt ? 'Obriši strukturu' : 'Obriši varijablu') + '</button><button class="ok">U redu</button></div>');
+    const inp = p.querySelector('.zfi');
+    const ok = () => {
+      let v = inp.value.trim();
+      if (isSt) {
+        if (!/^struktura\b/u.test(v)) v = 'struktura ' + v;
+        if (!/\{/.test(v)) v += '\n{\n}';
+        // članovi (retci između { i }) dobivaju točku-zarez
+        let inB = false;
+        v = v.split('\n').map(l => { const t = l.trim(); if (t === '{') { inB = true; return l; } if (/^\}/.test(t)) { inB = false; return l; } return inB && t && !/[;{}]$/.test(t) ? l.replace(/\s*$/, ';') : l; }).join('\n');
+        arr[i] = v;
+      }
+      else if (v) arr[i] = norm(v.replace(/;\s*$/, ''));
+      closePop(); change(el);
+    };
+    inp.focus(); if (fresh) { if (isSt) { const m = String(val).match(/^struktura\s+(\S+)/u); if (m) inp.setSelectionRange(10, 10 + m[1].length); } else inp.select(); }
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && (!isSt || e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } });
+    p.querySelector('.ok').addEventListener('click', ok);
+    p.querySelector('.del').addEventListener('click', () => {
+      const snap = JSON.stringify(el._flow);
+      arr.splice(i, 1);
+      closePop(); change(el);
+      if (typeof toast === 'function') toast(isSt ? 'Struktura obrisana' : 'Varijabla obrisana', () => { el._flow = JSON.parse(snap); render(el); syncCode(el); if (typeof save === 'function') save(); });
+    });
+  }
+  // desni klik: funkcija, globalna varijabla ili struktura (izvan glavnog programa)
+  function globMenu(el, x, y) {
+    const I = { fn: '<rect x="3" y="4" width="18" height="16" rx="8"/><path d="M8 12h8"/>', gv: '<rect x="2" y="5" width="20" height="14"/><path d="M5 5v14"/>', st: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/>' };
+    const p = popAt(x, y, '<div class="zft">Dodaj izvan glavnog programa</div>' +
+      '<button data-a="fn"><svg viewBox="0 0 24 24">' + I.fn + '</svg>Funkcija</button>' +
+      '<button data-a="gv"><svg viewBox="0 0 24 24">' + I.gv + '</svg>Globalna varijabla</button>' +
+      '<button data-a="st"><svg viewBox="0 0 24 24">' + I.st + '</svg>Struktura</button>');
+    p.addEventListener('click', e => {
+      const b = e.target.closest('[data-a]'); if (!b) return;
+      const fl = el._flow, a = b.dataset.a;
+      let want;
+      if (a === 'fn') { let k = 1; const has = n => fl.fns.some(f => f.head.trim().startsWith(n + '(')); while (has('funkcija' + k)) k++; const f = { head: 'funkcija' + k + '(cijeli a)', body: [], ret: 'a' }; fl.fns.push(f); want = h => h.fn === f && h.part === 'head'; }
+      else if (a === 'gv') { fl.globals = fl.globals || []; fl.globals.push('cijeli g = 0'); const i = fl.globals.length - 1; want = h => h.gvar === i; }
+      else { fl.structs = fl.structs || []; let k = 1; while (fl.structs.some(t => new RegExp('^struktura\\s+Nova' + k + '\\b', 'u').test(t))) k++; fl.structs.push('struktura Nova' + k + '\n{\n    cijeli a;\n}'); const i = fl.structs.length - 1; want = h => h.st === i; }
+      closePop(); change(el);
+      const g = [...el.querySelectorAll('.zfs [data-s]')].find(g => { const h = el._fh[+g.dataset.s]; return h && want(h); });
+      if (g) { g.scrollIntoView({ block: 'nearest' }); const r = g.getBoundingClientRect(); editNode(el, el._fh[+g.dataset.s], r.left, r.bottom - 10, true); }
+    });
+  }
+  function editNode(el, h, x, y, fresh) {
+    if (h.tag) return;
+    if (h.st !== undefined || h.gvar !== undefined) return editGlob(el, h, x, y, fresh);
+    const n = h.node, f = h.fn;
+    const kind = f ? (h.part === 'head' ? 'Funkcija (naziv i parametri)' : 'Povratna vrijednost') : KIND[n.t].name;
+    const val = f ? (h.part === 'head' ? f.head : f.ret) : n.x;
+    const canDel = !f || h.part === 'head';
+    const p = popAt(x, y, '<div class="zft">' + esc(kind) + '</div>' + (n && (n.t === 'brk' || n.t === 'cnt') ? '' : '<input class="zfi" spellcheck="false" value="' + esc(val) + '">') +
+      '<div class="zfr">' + (canDel ? '<button class="del">' + (f ? 'Obriši funkciju' : 'Obriši lik') + '</button>' : '') + (n && (n.t === 'brk' || n.t === 'cnt') ? '' : '<button class="ok">U redu</button>') + '</div>');
+    const inp = p.querySelector('.zfi');
+    const ok = () => {
+      if (!inp) return closePop();
+      const v = inp.value.trim();
+      if (f) { if (h.part === 'head') { if (v) f.head = v.replace(/^funkcija\s+/, ''); } else f.ret = norm(v.replace(/^vrati\s*/, '')); }
+      else n.x = norm(v);
+      closePop(); change(el);
+    };
+    if (inp) {
+      inp.focus(); if (fresh) inp.select(); else inp.setSelectionRange(inp.value.length, inp.value.length);
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+    }
+    p.querySelector('.ok') && p.querySelector('.ok').addEventListener('click', ok);
+    p.querySelector('.del') && p.querySelector('.del').addEventListener('click', () => {
+      const snap = JSON.stringify(el._flow);
+      if (f) el._flow.fns.splice(el._flow.fns.indexOf(f), 1); else h.arr.splice(h.arr.indexOf(n), 1);
+      closePop(); change(el);
+      if (typeof toast === 'function') toast(f ? 'Funkcija obrisana' : 'Lik obrisan', () => { el._flow = JSON.parse(snap); render(el); syncCode(el); if (typeof save === 'function') save(); });
+    });
+  }
+  function change(el) {
+    if (el._tr && typeof exitStep === 'function') exitStep(el);
+    ensureFns(el._flow); render(el); syncCode(el);
+    if (typeof save === 'function') save();
+  }
+  // pseudokod iza dijagrama (izvodi se, prevodi i kopira); retci → likovi za korak po korak
+  function syncCode(el) {
+    const t = toPseudoMap(el._flow); el._pm = t.lines;
+    if (el._cm && el._cm.getValue() !== t.text) el._cm.setValue(t.text);
+  }
+
+  /* ---------- crtanje ---------- */
+  function render(el) {
+    if (!el._flow) return;
+    const u = Math.round(fsPx() * 0.62);
+    const r = layout(el._flow, u);
+    el._fh = r.hs;
+    const svg = el.querySelector('svg.zfs');
+    svg.setAttribute('width', Math.ceil(r.w)); svg.setAttribute('height', Math.ceil(r.h));
+    svg.setAttribute('viewBox', '0 0 ' + Math.ceil(r.w) + ' ' + Math.ceil(r.h));
+    svg.style.fontSize = u + 'px';
+    svg.innerHTML = '<defs><marker id="zfa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fah"/></marker></defs>' + r.svg;
+    if (el._hl !== undefined && el._hl !== null) highlight(el, el._hl, true);
+  }
+  // korak po korak: lik retka L (0 = kraj programa) je istaknut i vidljiv
+  function highlight(el, L, quiet, part) {
+    if (quiet === undefined || typeof quiet === 'number') { part = quiet; quiet = false; }
+    el._hl = L; if (!quiet) el._hp = part;
+    part = el._hp;
+    for (const g of el.querySelectorAll('.zfs .fcur')) g.classList.remove('fcur');
+    if (L === null || L === undefined || !el._pm) return;
+    const t = L === 0 ? 'end' : el._pm.get(L);
+    if (!t) return;
+    const k = el._fh.findIndex(h => h && (t === 'start' || t === 'end' ? h.tag === t : t.gvar !== undefined ? h.gvar === t.gvar : t.fn ? h.fn === t.fn && h.part === t.part : h.node === t));
+    const g = k >= 0 && ((part !== undefined && part !== null && el.querySelector('.zfs [data-s="' + k + '"][data-p="' + part + '"]')) || el.querySelector('.zfs [data-s="' + k + '"]'));
+    if (!g) return;
+    g.classList.add('fcur');
+    if (quiet) return;
+    const v = el._fv, r = g.getBoundingClientRect(), vr = v.getBoundingClientRect();
+    if (r.top < vr.top + 10 || r.bottom > vr.bottom - 10) v.scrollTop += r.top - vr.top - v.clientHeight / 3;
+    if (r.left < vr.left || r.right > vr.right) v.scrollLeft += r.left - vr.left - v.clientWidth / 3;
+  }
+
+  /* ---------- pseudokod: kopiranje dijagrama kao teksta i lijepljenje natrag ---------- */
+  const IND = '    ';
+  function psSeq(arr, d, o, mp) {
+    const p = IND.repeat(d);
+    const blk = (b, end = '') => { o.push(p + '{'); psSeq(b, d + 1, o, mp); o.push(p + '}' + end); };
+    for (const n of arr) {
+      if (n.t !== 'do') mp.set(o.length + 1, n);
+      const x = (n.x || '').trim();
+      if (n.t === 'decl' || n.t === 'op') o.push(p + x + ';');
+      else if (n.t === 'in') o.push(p + 'ulaz ' + x + ';');
+      else if (n.t === 'out') o.push(p + (n.k === 'ispis' ? 'ispis' : 'izlaz') + (x ? ' ' + x : '') + ';');
+      else if (n.t === 'brk') o.push(p + 'break;');
+      else if (n.t === 'cnt') o.push(p + 'continue;');
+      else if (n.t === 'if') {
+        o.push(p + 'ako je ' + x + ' onda'); blk(n.yes);
+        if (n.no && n.no.length) { o.push(p + 'inače'); blk(n.no); }
+      }
+      else if (n.t === 'for') { o.push(p + 'za ' + x + ' činiti'); blk(n.body); }
+      else if (n.t === 'while') { o.push(p + 'dok je ' + x + ' činiti'); blk(n.body); }
+      else if (n.t === 'do') { mp.set(o.length + 1, n.body[0] || n); o.push(p + 'činiti'); blk(n.body, ' dok je ' + x + ';'); mp.set(o.length, n); }
+    }
+  }
+  function toPseudoMap(fl) {
+    const o = [], mp = new Map();
+    for (const st of fl.structs || []) o.push(...String(st).split('\n'), '');
+    (fl.globals || []).forEach((g, i) => { mp.set(o.length + 1, { gvar: i }); o.push(String(g).trim().replace(/;\s*$/, '') + ';'); });
+    if ((fl.globals || []).length) o.push('');
+    for (const f of fl.fns || []) {
+      const hd = { fn: f, part: 'head' };
+      mp.set(o.length + 1, hd); mp.set(o.length + 2, hd); // ulazak u funkciju je na retku {
+      o.push('funkcija ' + f.head.trim(), '{');
+      psSeq(f.body, 1, o, mp);
+      mp.set(o.length + 1, { fn: f, part: 'ret' });
+      if (f.ret && f.ret.trim()) o.push(IND + 'vrati ' + f.ret.trim() + ';');
+      o.push('}');
+    }
+    mp.set(o.length + 1, 'start'); o.push('početak');
+    psSeq(fl.main || [], 1, o, mp);
+    mp.set(o.length + 1, 'end'); o.push('kraj');
+    return { text: o.join('\n'), lines: mp };
+  }
+  const toPseudo = fl => toPseudoMap(fl).text;
+  const TYPES = /^(?:cijeli|decimalni|realni|znak|znakovi|logički|logicki|par|ntorka|vektor|datoteka)(?:\s|<|\[)/iu;
+  function fromPseudo(text) {
+    // retci i vitičaste zagrade (izvan navodnika) kao zasebni dijelovi
+    const tk = [], C = '(?:činiti|ciniti|čini|cini)';
+    // naredba u istom retku iza onda / činiti / inače postaje zaseban dio
+    const SPLIT = [new RegExp('^(ako\\s.+?\\sonda)\\s+(\\S.*)$', 'iu'), new RegExp('^((?:za|dok)\\s.+?\\s' + C + ')\\s+(\\S.*)$', 'iu'),
+      new RegExp('^(' + C + ')\\s+(\\S.*)$', 'iu'), /^(inače|inace)\s+(?!ako\b)(\S.*)$/iu, /^((?:početak|pocetak))\s+(\S.*)$/iu];
+    const push = t => {
+      t = t.trim();
+      for (const re of SPLIT) { const m = t.match(re); if (m && !/["']/.test(m[1])) { tk.push(m[1]); return push(m[2]); } }
+      tk.push(t);
+    };
+    // definicije struktura (struktura Ime { … }) nisu koraci algoritma
+    //   (čuvaju se u modelu i vraćaju u pseudokod na početku)
+    const structs = [];
+    text = String(text).replace(/^[ \t]*struktura[ \t]+([\p{L}_][\p{L}\p{N}_]*)\s*\{[^{}]*\}[ \t]*;?/gmu, (m, nm) => { structs.push({ name: nm, text: m.trim() }); return ''; });
+    const STN = new Set(structs.map(x => x.name));
+    for (const line of String(text).replace(/\r\n?/g, '\n').split('\n')) {
+      let cur = '', q = null, dz = 0;
+      for (let k = 0; k < line.length; k++) {
+        const c = line[k];
+        if (q) { cur += c; if (c === '\\') { cur += line[++k] || ''; } else if (c === q) q = null; continue; }
+        if (c === '"' || c === "'") { q = c; cur += c; continue; }
+        if (c === '/' && line[k + 1] === '/' && !cur.trim()) break; // komentar
+        // vitičaste zagrade u izrazu (npr. cijeli v[3] = {1, 2, 3}) ostaju dio naredbe
+        if (c === '{' && (dz || /[=,({]\s*$/.test(cur) || /(?:^|[^\p{L}\p{N}_])novi\s+[^=;]*[\])]\s*$/u.test(cur))) { dz++; cur += c; continue; }
+        if (c === '}' && dz) { dz--; cur += c; continue; }
+        if (dz) { cur += c; continue; }
+        if (c === '{' || c === '}') { if (cur.trim()) push(cur); tk.push(c); cur = ''; continue; }
+        if (c === ';') { if (cur.trim()) push(cur); cur = ''; continue; }
+        cur += c;
+      }
+      if (cur.trim()) push(cur);
+    }
+    let i = 0;
+    const strip = t => t.replace(/;\s*$/, '').trim();
+    const block = () => {
+      if (tk[i] === '{') { i++; const out = []; while (i < tk.length && tk[i] !== '}') { if (tk[i] === '{') { out.push(...block()); continue; } const n = stmt(); if (n) out.push(n); } i++; return out; }
+      if (i >= tk.length || tk[i] === '}') return [];
+      const n = stmt(); return n ? [n] : [];
+    };
+    function stmt() {
+      const raw = tk[i++], t = strip(raw);
+      let m;
+      if (!t) return null;
+      if ((m = t.match(/^ako\s+(?:je\s+)?(.+?)\s+onda$/iu))) {
+        const n = { t: 'if', x: m[1], yes: block(), no: [] };
+        const nx = tk[i] && strip(tk[i]);
+        if (nx && (m = nx.match(/^(?:inače|inace)\s+(ako\s+.+)$/iu))) { tk[i] = m[1]; n.no = [stmt()]; }
+        else if (nx && /^(?:inače|inace)$/iu.test(nx)) { i++; n.no = block(); }
+        return n;
+      }
+      if ((m = t.match(/^za\s+(.+?)\s+(?:činiti|ciniti|čini|cini)$/iu))) return { t: 'for', x: m[1], body: block() };
+      if ((m = t.match(/^dok\s+(?:je\s+)?(.+?)\s+(?:činiti|ciniti|čini|cini)$/iu))) return { t: 'while', x: m[1], body: block() };
+      if (/^(?:činiti|ciniti|čini|cini)$/iu.test(t)) {
+        const body = block(); let x = '';
+        const nx = tk[i] && strip(tk[i]);
+        if (nx && (m = nx.match(/^dok\s+(?:je\s+)?(.+)$/iu))) { x = m[1]; i++; }
+        return { t: 'do', x, body };
+      }
+      if ((m = t.match(/^ulaz(?:\s+(.*))?$/iu))) return { t: 'in', x: m[1] || '' };
+      if ((m = t.match(/^(izlaz|ispis)(?:\s+(.*))?$/iu))) return m[1].toLowerCase() === 'ispis' ? { t: 'out', x: m[2] || '', k: 'ispis' } : { t: 'out', x: m[2] || '' };
+      if (/^(?:break|prekid|prekini)$/iu.test(t)) return { t: 'brk', x: '' };
+      if (/^(?:continue|nastavi)$/iu.test(t)) return { t: 'cnt', x: '' };
+      return { t: TYPES.test(t) || STN.has((t.match(/^([\p{L}_][\p{L}\p{N}_]*)\s+\*?\s*[\p{L}_]/u) || [])[1]) ? 'decl' : 'op', x: t };
+    }
+    const fl = { main: [], fns: [] };
+    if (structs.length) fl.structs = structs.map(x => x.text);
+    let inMain = false;
+    while (i < tk.length) {
+      const t = strip(tk[i]); let m;
+      if ((m = t.match(/^(?:funkcija|potprogram)\s+(.+)$/iu))) {
+        i++;
+        const body = block(); let ret = '';
+        const last = body[body.length - 1];
+        if (last && last.t === 'op' && (m = last.x.match(/^vrati(?:\s+(.*))?$/iu))) { body.pop(); ret = m[1] || ''; }
+        fl.fns.push({ head: t.replace(/^(?:funkcija|potprogram)\s+/iu, ''), body, ret });
+      }
+      else if (/^(?:početak|pocetak)$/iu.test(t)) {
+        i++; inMain = true;
+        if (tk[i] === '{') fl.main.push(...block());
+        else while (i < tk.length && !/^kraj$/iu.test(strip(tk[i]))) { if (tk[i] === '{' || tk[i] === '}') { i++; continue; } const n = stmt(); if (n) fl.main.push(n); }
+        i++;
+      }
+      else {
+        if (tk[i] === '{' || tk[i] === '}') { i++; continue; }
+        const n = stmt();
+        // deklaracija izvan funkcija prije početka glavnog programa: globalna varijabla
+        if (n && n.t === 'decl' && !inMain && !fl.main.length) (fl.globals = fl.globals || []).push(n.x);
+        else if (n) fl.main.push(n);
+      }
+    }
+    return fl;
+  }
+  // dijagram kao prikaz bloka koda: pseudokod je u (skrivenom) uređivaču bloka
+  function attach(el, model) {
+    const fl = model && Array.isArray(model.main) ? model : { main: [], fns: [] };
+    if (!fl.fns) fl.fns = [];
+    normAll(fl.main); for (const f of fl.fns) { normAll(f.body); f.ret = norm(f.ret); }
+    ensureFns(fl);
+    el._flow = fl; el._hl = null; el.dataset.view = 'dijag';
+    let v = el.querySelector('.fdv');
+    if (!v) {
+      v = document.createElement('div'); v.className = 'fdv';
+      v.innerHTML = '<svg class="zfs cm-s-zb" xmlns="' + SVGNS + '"></svg>';
+      el.querySelector('.ed').prepend(v);
+      v.querySelector('svg').addEventListener('click', e => {
+        if (!el._flow) return;
+        const g = e.target.closest('[data-s]'), hit = e.target.closest('[data-i]');
+        // korak po korak: klik na lik izvodi program do tog lika
+        if (el._tr) {
+          if (!g) return;
+          const h = el._fh[+g.dataset.s];
+          for (const [L, t] of el._pm) if (t === h.node || t === h.tag || (t.fn && t.fn === h.fn && t.part === h.part) || (h.gvar !== undefined && t.gvar === h.gvar)) { if (typeof goLine === 'function') goLine(el, L); break; }
+          return;
+        }
+        if (g) { const h = el._fh[+g.dataset.s]; if (h) editNode(el, h, e.clientX, e.clientY); return; }
+        if (hit) { const h = el._fh[+hit.dataset.i]; if (h) addMenu(el, h, e.clientX, e.clientY); }
+      });
+      v.addEventListener('contextmenu', e => {
+        if (!el._flow || el._tr) return;
+        e.preventDefault();
+        globMenu(el, e.clientX, e.clientY);
+      });
+    }
+    el._fv = v;
+    render(el); syncCode(el);
+    return el;
+  }
+  function detach(el) {
+    const v = el.querySelector('.fdv'); if (v) v.remove();
+    delete el._flow; delete el._fv; delete el._pm; delete el.dataset.view;
+  }
+  function renderAll() { for (const el of document.querySelectorAll('.cb[data-view=dijag]')) render(el); }
+  window.ZFlow = { attach, detach, render, renderAll, highlight, ensureFns, toPseudo, fromPseudo };
+})();

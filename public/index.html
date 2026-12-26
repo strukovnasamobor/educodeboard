@@ -1791,7 +1791,7 @@ function toBytes(t) {
 }
 const fromBytes = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.slice(i, i + 8192)); return s; };
 // tipovi u HEX prikazu: [bajtova, čitanje, samo pozitivni]
-const HXT = { 'mali cijeli': [2, 'getInt16'], cijeli: [4, 'getInt32'], 'veliki cijeli': [8, 'getBigInt64'], realni: [4, 'getFloat32'], decimalni: [8, 'getFloat64'], 'pozitivni mali cijeli': [2, 'getUint16'], 'pozitivni cijeli': [4, 'getUint32'], 'pozitivni veliki cijeli': [8, 'getBigUint64'], 'pozitivni realni': [4, 'getFloat32', 1], 'pozitivni decimalni': [8, 'getFloat64', 1] };
+const HXT = { bajt: [1, 'getUint8'], 'mali cijeli': [2, 'getInt16'], cijeli: [4, 'getInt32'], 'veliki cijeli': [8, 'getBigInt64'], realni: [4, 'getFloat32'], decimalni: [8, 'getFloat64'], 'pozitivni mali cijeli': [2, 'getUint16'], 'pozitivni cijeli': [4, 'getUint32'], 'pozitivni veliki cijeli': [8, 'getBigUint64'], 'pozitivni realni': [4, 'getFloat32', 1], 'pozitivni decimalni': [8, 'getFloat64', 1] };
 function hexInit(el, p) {
   const d = document.createElement('div'); d.className = 'hx';
   d.innerHTML = '<div class="hxg"><div class="hxb"></div><div class="hxs"><span></span><span></span><select aria-label="Tip podatka">' + Object.keys(HXT).map(t => '<option>' + t + '</option>').join('') + '</select><span></span></div></div><input class="fe hxi" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">';

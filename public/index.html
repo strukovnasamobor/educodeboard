@@ -76,9 +76,14 @@ header select{font-weight:500;padding-right:6px}
 #split:hover::before,#split.drag::before,#split:focus-visible::before{background:var(--acc)}
 #split:hover::after,#split.drag::after,#split:focus-visible::after{background:var(--acc)}
 #split:focus-visible{outline:none}
-#notes{flex:none;height:10vh;min-height:44px;display:flex;flex-direction:column;background:var(--panel);padding:6px clamp(16px,4vw,56px) 8px}
+#notes{flex:none;height:10vh;min-height:44px;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto;column-gap:12px;background:var(--panel);padding:6px clamp(16px,4vw,56px) 8px}
 #notes label{flex:none;font:500 12px Roboto,sans-serif;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}
-#notesTx{flex:1;width:100%;border:0;background:transparent;resize:none;outline:none;padding:2px 0 0;font:400 calc(var(--fs)*.8)/1.45 Roboto,system-ui,sans-serif;color:var(--ink)}
+.ntb{grid-area:1/2/3/3;display:flex;align-items:flex-start}
+.ntb button{border:0;background:transparent;color:var(--mut);width:36px;height:32px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.ntb button:hover{background:#2a2f35;color:var(--ink)}html.light .ntb button:hover{background:#e3e7eb}
+.ntb svg{width:18px;height:18px}.ntb .i,#notes.full .ntb .o{display:none}#notes.full .ntb .i{display:inline}#notes.full .fx{color:var(--acc)}
+#notes.full{position:fixed;inset:0;z-index:30;height:100%!important;padding-top:12px}
+#notesTx{grid-area:2/1/3/2;width:100%;height:100%;border:0;background:transparent;resize:none;outline:none;padding:2px 0 0;font:400 calc(var(--fs)*.8)/1.45 Roboto,system-ui,sans-serif;color:var(--ink)}
 #notesTx::placeholder{color:#565e66}
 body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 /* klik između dva bloka stvara novi redak */
@@ -360,11 +365,12 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .cb.stepping .zt{grid-area:zt;margin:10px 6px 10px 0;align-self:start;position:sticky;top:32px;max-height:calc(100vh - 242px)}
 }
 @media(max-width:700px){.cbh .kb{display:none}}
+@media(min-width:761px){body.nh #notes,body.nh #split{display:none}}
 /* zaglavlje je uvijek u jednom retku: kraći datum i bez riječi Predmet, zatim samo logo, a na mobitelu su gumbi u izborniku */
 header>*{flex:none}header .subj{flex:1 1 auto;min-width:0}#cls{flex:1 1 auto;min-width:0;max-width:100%}
-.dpick .ds,#more,#notesB{display:none}
-@media(max-width:1180px){.dpick .dl,.ln2{display:none}.dpick .ds{display:inline}}
-@media(max-width:960px){header{gap:10px}.logo .ln{display:none}.logo{margin:0}.logo img{margin:0}.tools{gap:4px}.tools .ib{min-width:36px;padding:0 6px}}
+.dpick .ds,#more,body:not(.nh) #notesB{display:none}
+@media(max-width:1230px){.dpick .dl,.ln2{display:none}.dpick .ds{display:inline}}
+@media(max-width:1010px){header{gap:10px}.logo .ln{display:none}.logo{margin:0}.logo img{margin:0}.tools{gap:4px}.tools .ib{min-width:36px;padding:0 6px}}
 @media(max-width:760px){
 header{gap:8px;padding:8px 10px}
 #more{display:inline-flex;min-width:36px;padding:0}
@@ -373,8 +379,8 @@ header{gap:8px;padding:8px 10px}
 .tools .ib{border:0;justify-content:flex-start;gap:12px;padding:0 14px 0 10px;height:44px;flex:none;font-size:16px}
 .tools .ib::after{content:attr(aria-label)}
 #smaller,#bigger{gap:8px}
-/* bilješke su skrivene dok se ne uključe u izborniku */
-#notesB{display:inline-flex}#notesB[aria-pressed=true]{color:var(--brandt)}
+/* mali zaslon: bilješke su skrivene dok se ne uključe u izborniku */
+body #notesB.ib{display:inline-flex}#notesB[aria-pressed=true]{color:var(--brandt)}
 body:not(.nb) #notes,body:not(.nb) #split{display:none}
 }
 @media(max-width:460px){header{gap:6px;padding:8px}.dnav{gap:2px}.dnav .ib,#more{min-width:32px}.dpick{padding:0 8px}.dpick .yr{display:none}}
@@ -545,7 +551,7 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 
 <main id="board" aria-label="Ploča"></main>
 <div id="split" role="separator" aria-orientation="horizontal" aria-controls="notes" aria-label="Visina bilježaka" tabindex="0" title="Povuci za promjenu visine bilježaka · dvoklik vraća na 10 %"></div>
-<section id="notes" aria-label="Bilješke nastavnika"><label for="notesTx">Bilješke nastavnika</label><textarea id="notesTx" spellcheck="false" placeholder="Bilješke za ovu ploču…"></textarea></section>
+<section id="notes" aria-label="Bilješke nastavnika"><label for="notesTx">Bilješke nastavnika</label><textarea id="notesTx" spellcheck="false" placeholder="Bilješke za ovu ploču…"></textarea><div class="ntb"></div></section>
 
 <dialog id="dlg">
   <p id="dlgText"></p>
@@ -2965,11 +2971,32 @@ function setNotes(fr, keep) {
   if (!keep) store.set('nh', notesFr);
   if (typeof layoutSoon === 'function') layoutSoon();
 }
+// široki zaslon pamti skrivene bilješke; na malom su skrivene dok se ne uključe u izborniku
+const menuW = matchMedia('(max-width:760px)'), notesOn = () => (menuW.matches ? document.body.classList.contains('nb') : !document.body.classList.contains('nh'));
+function showNotes(on, init) {
+  const C = document.body.classList;
+  if (menuW.matches && !init) C.toggle('nb', on); else { C.toggle('nh', !on); if (!init) store.set('nhid', !on); }
+  $('#notesB').setAttribute('aria-pressed', notesOn()); if (typeof layoutSoon === 'function') layoutSoon();
+}
+showNotes(!store.get('nhid', false), true);
+menuW.addEventListener('change', () => $('#notesB').setAttribute('aria-pressed', notesOn()));
 $('#notesB').addEventListener('click', () => {
-  const on = document.body.classList.toggle('nb'); $('#notesB').setAttribute('aria-pressed', on);
-  if (on) { if (notesFr < .3) setNotes(.3, true); notesTx.focus(); }
-  layoutSoon();
+  const on = !notesOn(); showNotes(on);
+  if (on) { if (menuW.matches && notesFr < .3) setNotes(.3, true); notesTx.focus(); }
 });
+// gumbi bilježaka: sakrij, cijeli zaslon, kopiraj, obriši (isti redoslijed kao na bloku koda)
+{
+  const B = $('.ntb'), mk = (cls, t, svg, fn) => { const b = document.createElement('button'); b.className = cls; b.title = t; b.setAttribute('aria-label', t); b.innerHTML = svg; b.addEventListener('click', () => fn(b)); B.append(b); return b; };
+  mk('hd', 'Sakrij bilješke', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5.3A9.6 9.6 0 0 1 12 5c6 0 9.5 7 9.5 7a16 16 0 0 1-2.6 3.4M6.3 6.6A15.600 15.600 0 0 0 2.500 12S6 19 12 19a9.500 9.500 0 0 0 5-1.500M9.900 9.900a3 3 0 0 0 4.200 4.200M3.500 3.500l17 17"/></svg>', () => { full(false); showNotes(false); });
+  const f = mk('fx', 'Bilješke preko cijele stranice', FOCUS, () => full(!notesEl.classList.contains('full')));
+  mk('cp', 'Kopiraj bilješke', COPY, b => copyText(notesTx.value, b));
+  mk('x', 'Obriši bilješke', TRASH, () => { const old = notesTx.value; if (!old) return; notesTx.value = ''; save(); const c = cur, d = curDate; toast('Bilješke obrisane', () => { if (cur === c && curDate === d) { notesTx.value = old + (notesTx.value ? '\n' + notesTx.value : ''); save(); } }); });
+  function full(on) {
+    if (on === notesEl.classList.contains('full')) return;
+    notesEl.classList.toggle('full', on); f.setAttribute('aria-pressed', on); f.title = on ? 'Vrati bilješke na dno' : 'Bilješke preko cijele stranice'; f.setAttribute('aria-label', f.title); notesTx.focus();
+  }
+  notesEl.addEventListener('keydown', e => { if (e.key === 'Escape' && notesEl.classList.contains('full')) { e.preventDefault(); e.stopPropagation(); full(false); } });
+}
 split.setAttribute('aria-valuemin', 5); split.setAttribute('aria-valuemax', 70);
 split.addEventListener('pointerdown', e => {
   e.preventDefault(); split.setPointerCapture(e.pointerId);

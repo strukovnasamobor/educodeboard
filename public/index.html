@@ -2983,7 +2983,8 @@ function refresh() {
    p:<naziv>  sadržaj ploče
    pl         popis ploča [{ n: naziv, t: vrijeme zadnje promjene }]
    pc         naziv zadnje otvorene ploče */
-const NOVA = 'Nova ploča';
+// nova ploča bez upisanog naziva zove se po današnjem datumu: 2026-12-26, zatim 2026-12-26 2 …
+const newBoard = () => { const d = new Date(), z = x => String(x).padStart(2, '0'); return freeName(d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate())); };
 const cleanName = n => n.replace(/\s+/g, ' ').trim().slice(0, 80);
 const plain = n => n.toLocaleLowerCase('hr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'); // č = c, đ = d …
 const boards = () => store.get('pl', []).sort((a, b) => (b.n === cur) - (a.n === cur) || b.t - a.t); // otvorena je prva, zatim zadnje mijenjane
@@ -3033,7 +3034,7 @@ function deleteBoard(n) {
   try { localStorage.removeItem(KEY + 'p:' + n); } catch {}
   store.set('pl', store.get('pl', []).filter(y => y.n !== n));
   let fresh = '';
-  if (was) { cur = ''; const next = boards()[0]; if (!next) fresh = NOVA; openBoard(next ? next.n : NOVA); }
+  if (was) { cur = ''; const next = boards()[0]; if (!next) fresh = newBoard(); openBoard(next ? next.n : fresh); }
   const undo = () => {
     flush();
     // prazna ploča otvorena samo zato što je obrisana zadnja: više nije potrebna
@@ -3080,11 +3081,11 @@ function listClose() {
   bname.setAttribute('aria-expanded', 'false'); bname.removeAttribute('aria-activedescendant'); bname.setAttribute('aria-label', 'Naziv ploče');
 }
 function toBoard() { bname.blur(); if (!btouch) board.firstElementChild.focus({ preventScroll: true }); }
-function renStart() { listClose(); bmode = 'ren'; bname.classList.add('ren'); bname.setAttribute('aria-label', 'Naziv nove ploče'); bname.placeholder = 'Upiši naziv nove ploče'; bname.value = ''; bname.focus(); }
+function renStart() { listClose(); bmode = 'ren'; bname.classList.add('ren'); bname.setAttribute('aria-label', 'Naziv nove ploče'); bname.placeholder = 'Upiši naziv (' + cur + ')'; bname.value = ''; bname.focus(); }
 function pick(i) {
   const r = brows[i]; if (!r) return;
   if (r.n !== undefined) { const n = r.n; listClose(); if (n !== cur) { flush(); openBoard(n); } toBoard(); return; }
-  flush(); const n = r.add || freeName(NOVA); openBoard(n);
+  flush(); const n = r.add || newBoard(); openBoard(n);
   if (r.add) { listClose(); toBoard(); } else renStart(); // bez upisanog naziva: odmah se može upisati
 }
 function rowRename(row, n) {
@@ -4063,11 +4064,11 @@ async function openLink(s) {
   try { openBoard(n); } catch (e) {
     cur = ''; clearTimeout(timer);
     if (!has) { try { localStorage.removeItem(KEY + 'p:' + n); } catch {} store.set('pl', store.get('pl', []).filter(x => x.n !== n)); }
-    openBoard(old && findBoard(old) ? old : freeName(NOVA)); toast('Ploču iz linka nije moguće prikazati.', null, 10000); return false;
+    openBoard(old && findBoard(old) ? old : newBoard()); toast('Ploču iz linka nije moguće prikazati.', null, 10000); return false;
   }
   // prazna ploča stvorena samo zato što aplikacija prije nije korištena
   const L = store.get('pl', []);
-  if (old === NOVA && n !== NOVA && L.length === 2) { const d = store.get('p:' + NOVA, null); if (d && !(d.notes || '').trim() && !cleanBlocks(d.blocks).length) { try { localStorage.removeItem(KEY + 'p:' + NOVA); } catch {} store.set('pl', L.filter(x => x.n !== NOVA)); } }
+  if (/^(?:\d{4}-\d\d-\d\d|Nova ploča)$/.test(old) && n !== old && L.length === 2) { const d = store.get('p:' + old, null); if (d && !(d.notes || '').trim() && !cleanBlocks(d.blocks).length) { try { localStorage.removeItem(KEY + 'p:' + old); } catch {} store.set('pl', L.filter(x => x.n !== old)); } }
   lastLink = SITE + m[0]; dispatchEvent(new Event('zblink'));
   toast((has ? 'Otvorena ploča „' : 'Spremljena ploča „') + n + '”', null);
   return true;
@@ -4145,7 +4146,7 @@ bname.addEventListener('paste', e => { const t = (e.clipboardData && e.clipboard
   }
 }
 migrate();
-{ const l = store.get('pc', ''), f = (l && findBoard(l)) || boards()[0]; openBoard(f ? f.n : NOVA); }
+{ const l = store.get('pc', ''), f = (l && findBoard(l)) || boards()[0]; openBoard(f ? f.n : newBoard()); }
 board.firstElementChild.focus();
 hashLink();
 }

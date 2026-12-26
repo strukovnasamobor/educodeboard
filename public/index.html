@@ -287,6 +287,10 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .cbh .ib2.stp svg{width:20px;height:20px}
 .sc{display:none;gap:8px;flex-wrap:wrap}
 .cb.stepping .sc{display:flex}
+.sc .ib2.stop{background:var(--bad);border-color:var(--bad);color:#1a0505;font-weight:700}html.light .sc .ib2.stop{color:#fff}.sc .ib2.stop:hover{filter:brightness(1.1)}
+@media(max-width:700px){.sc{flex-wrap:nowrap}.sc .tx{display:none}.cbh .sc .ib2{width:44px;padding:0;justify-content:center}.cbh .sc .ib2 svg{width:18px;height:18px}}
+@media(max-width:440px){.cb.stepping .cbh{padding-left:8px;padding-right:8px}.cbh .sc{gap:4px}.cbh .sc .ib2{width:38px;min-width:0}.cb.stepping .cbh>button{width:30px;min-width:0;padding:0}}
+@media(max-width:350px){.cbh .sc .ib2{width:34px}}
 .cb.stepping .run,.cb.stepping .stp,.cb.stepping .cbh select{display:none}
 .cb.stepping .cbh .fx{margin-left:auto}
 .bar{flex-wrap:wrap;padding:6px 12px;min-height:0}
@@ -576,6 +580,8 @@ const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>';
 const STEP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 5.2v8.6l6.9-4.3z" fill="currentColor" stroke="none"/><path d="M13 9.5h8.6M13 17.5h5.2"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8l4.6 4.6L19.4 7"/></svg>';
+const SPREV = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 4.5v15L4 12z"/></svg>';
+const SEND = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4.5v15L16 12z"/><rect x="17" y="4.5" width="3" height="15" rx="1"/></svg>';
 const STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
 const LANGS = {
   ps:   { name: 'Pseudokod', mode: 'pseudo', tpl: 'početak;\n    \nkraj;', cur: [1, 4] },
@@ -1064,9 +1070,10 @@ function makeCode(lang, code, input = '') {
   el.innerHTML =
     '<div class="cbh">' + '<button class="run" title="Pokreni" aria-label="Pokreni">' + PLAY + '<span class="tx">Pokreni</span></button>' +
     '<button class="ib2 stp" title="Korak po korak: izvodi program redak po redak" aria-label="Korak po korak">' + STEP + '<span class="tx">Korak po korak</span></button>' +
-    '<span class="sc"><button class="ib2" data-s="prev" title="Prethodni korak (strelica lijevo, Alt+←); prvi korak: Alt+Home">◀ Natrag</button>' +
-    '<button class="ib2 pri" data-s="next" title="Sljedeći korak (strelica desno)">Korak ▶</button>' +
-    '<button class="ib2" data-s="end" title="Izvedi do kraja (Alt+End)">Do kraja</button><button class="ib2" data-s="exit" title="Prekini izvođenje (Alt+Pause)">Izađi</button></span>' +
+    '<span class="sc"><button class="ib2 stop" data-s="exit" title="Zaustavi izvođenje (Alt+Pause)" aria-label="Zaustavi">' + STOP + '<span class="tx">Zaustavi</span></button>' +
+    '<button class="ib2" data-s="prev" title="Prethodni korak (strelica lijevo, Alt+←); prvi korak: Alt+Home" aria-label="Natrag">' + SPREV + '<span class="tx">Natrag</span></button>' +
+    '<button class="ib2 pri" data-s="next" title="Sljedeći korak (strelica desno)" aria-label="Korak"><span class="tx">Korak</span>' + PLAY + '</button>' +
+    '<button class="ib2" data-s="end" title="Izvedi do kraja (Alt+End)" aria-label="Do kraja"><span class="tx">Do kraja</span>' + SEND + '</button></span>' +
     '<select aria-label="Programski jezik">' +
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>' + (k === 'ps' ? '<option value="dijag">Dijagram toka</option>' : '')).join('') +
     '</select><span class="kb"></span>' +

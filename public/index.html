@@ -199,7 +199,7 @@ html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 /* krugovi sa znakovima iznad tipkovnice na zaslonu; --kb: visina tipkovnice i trake */
 #kbar{position:fixed;z-index:50;display:flex;justify-content:center;align-items:center;gap:clamp(3px,1vw,12px);height:48px;padding:0 4px;background:var(--panel);border-top:1px solid var(--line);touch-action:manipulation}#kbar[hidden]{display:none}
 #kbar button{position:relative;flex:0 1 40px;min-width:0;aspect-ratio:1;padding:0;-webkit-tap-highlight-color:transparent;border:1px solid var(--line);border-radius:50%;background:var(--bg);color:var(--ink);font:600 19px/1 "JetBrains Mono",Consolas,monospace;display:grid;place-items:center;touch-action:manipulation}
-#kbar button::after{content:"";position:absolute;inset:-9px -2px}
+#kbar button svg{width:58%;height:58%}#kbar button::after{content:"";position:absolute;inset:-9px -2px}
 #kbar button:active{background:var(--acc);border-color:var(--acc);color:#06121f}
 body.kb #board::after{content:"";flex:none;height:var(--kb)}
 body.kb #notes:focus-within:not(.full){margin-bottom:48px}body.kb #notes.full{height:calc(100% - var(--kb))!important}
@@ -3977,8 +3977,9 @@ board.firstElementChild.focus();
 /* ---------- krugovi sa znakovima dok je otvorena tipkovnica na zaslonu ---------- */
 (() => {
   const VV = window.visualViewport, bar = document.createElement('div'); bar.id = 'kbar'; bar.hidden = true; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Znakovi');
-  const N = { '`': 'kosi navodnik', '\\': 'obrnuta kosa crta', '|': 'okomita crta', '{': 'otvorena vitičasta zagrada', '+': 'plus', '-': 'minus', '*': 'zvjezdica', '/': 'kosa crta', "'": 'jednostruki navodnik', '"': 'dvostruki navodnik', ';': 'točka zarez' };
-  for (const c in N) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.textContent = c; b.setAttribute('aria-label', N[c]); bar.append(b); }
+  const N = { '\t': 'Tab: prihvati prijedlog ili uvuci', '@': 'et', '%': 'postotak', '`': 'kosi navodnik', '~': 'tilda', '\\': 'obrnuta kosa crta', '|': 'okomita crta', '{': 'otvorena vitičasta zagrada', '}': 'zatvorena vitičasta zagrada', ';': 'točka zarez' };
+  const TABI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h14M11.500 6.500L17 12l-5.500 5.500M21 5.500v13"/></svg>';
+  for (const c in N) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.c = c; if (c === '\t') b.innerHTML = TABI; else b.textContent = c; b.setAttribute('aria-label', N[c]); bar.append(b); }
   document.body.append(bar);
   const field = () => { const a = document.activeElement; return a && !a.readOnly && !a.disabled && !a.closest('dialog,header') && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|)$/.test(a.type))) ? a : null; };
   const cmOf = a => { const w = a.closest('.CodeMirror'); return w && w.CodeMirror; };
@@ -4024,7 +4025,13 @@ board.firstElementChild.focus();
   bar.addEventListener('contextmenu', e => e.preventDefault());
   bar.addEventListener('click', e => {
     const b = e.target.closest('button'), a = field(); if (!b || !a) return;
-    const c = b.textContent, cm = cmOf(a); let done = false;
+    const c = b.dataset.c, cm = cmOf(a); let done = false;
+    if (c === '\t') { // tipka Tab: prijedlog, sljedeće mjesto ? ili uvlaka; gdje Tab nema posla, četiri razmaka
+      const ev = new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true, cancelable: true });
+      for (const k of ['keyCode', 'which']) Object.defineProperty(ev, k, { get: () => 9 });
+      a.dispatchEvent(ev); if (!ev.defaultPrevented) typeText(a, '    ');
+      see(); return;
+    }
     // isto kao tipka na tipkovnici: parovi zagrada i navodnika, preskakanje zatvorenog
     if (cm) cm.triggerOnKeyPress({ type: 'keypress', target: cm.getInputField(), charCode: c.charCodeAt(0), keyCode: c.charCodeAt(0), preventDefault() { done = true; }, stopPropagation() {} });
     else if (a.classList.contains('tb')) done = pairKey({ key: c, preventDefault() {} }, a);

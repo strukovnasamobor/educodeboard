@@ -31,11 +31,10 @@ header{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:14
 header label{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}
 header select,header input{background:var(--bg);border:1px solid var(--line);border-radius:8px;height:40px;padding:0 10px;font-size:16px;color:var(--ink)}
 header select{font-weight:500;padding-right:6px}
-/* naziv ploče: polje za odabir i filtriranje, olovka, popis ploča */
+/* naziv ploče: polje za odabir i filtriranje, popis ploča */
 .subj{position:relative;display:flex;align-items:center;gap:6px}.subj .ln2{color:var(--mut);font-size:14px;margin-right:2px}
 #bname{flex:1 1 auto;min-width:0;width:100%;font-weight:500;padding-right:30px;text-overflow:ellipsis;background:var(--bg) url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%238a939c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M6 9l6 6 6-6"/%3E%3C/svg%3E') no-repeat right 9px center/16px}
 #bname:focus{outline:2px solid var(--acc);outline-offset:0}#bname.ren{background-image:none;padding-right:10px;outline-color:var(--brand)}
-#bren{flex:none}
 #blist{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:65;min-width:min(320px,calc(100vw - 16px));overflow-y:auto;overscroll-behavior:contain;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px #0009}#blist[hidden]{display:none}
 #blist .bi{display:flex;align-items:center;min-height:42px;border-radius:7px;padding-left:11px;font-size:16px;cursor:pointer}
 #blist .bi.on{background:#8883}#blist .bi.cur .bt{color:var(--brandt);font-weight:700}
@@ -553,7 +552,6 @@ html.light .zfp .zfr button{border-color:#d0d7de}
   <div class="subj">
     <span class="ln2" aria-hidden="true">Naziv</span>
     <input id="bname" type="text" role="combobox" aria-label="Naziv ploče" aria-autocomplete="list" aria-expanded="false" aria-controls="blist" placeholder="Naziv ploče" maxlength="80" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="go">
-    <button class="ib" id="bren" title="Preimenuj ploču" aria-label="Preimenuj ploču"></button>
     <div id="blist" role="listbox" aria-label="Ploče" hidden></div>
   </div>
   <button class="ib" id="more" title="Izbornik" aria-label="Izbornik" aria-haspopup="true" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
@@ -3019,9 +3017,8 @@ function deleteBoard(n) {
   });
 }
 /* polje s nazivom: klik otvara popis, upis ga filtrira, Enter otvara odabranu ili stvara novu ploču */
-const bname = $('#bname'), blist = $('#blist'), bwrap = $('.subj'), bren = $('#bren');
+const bname = $('#bname'), blist = $('#blist'), bwrap = $('.subj'), bnPh = bname.placeholder;
 let bq = '', bon = 0, brows = [], bmode = '', btouch = false; // bmode: '' | 'list' | 'ren'
-bren.innerHTML = PEN;
 function drawBoards() {
   if (bmode !== 'list') return;
   const q = plain(bq).split(/\s+/).filter(Boolean), all = boards(), hit = q.length ? all.filter(x => { const p = plain(x.n); return q.every(w => p.includes(w)); }) : all;
@@ -3049,15 +3046,15 @@ if (window.visualViewport) visualViewport.addEventListener('resize', sizeBoards)
 function listOpen() {
   if (bmode === 'list') return;
   bmode = 'list'; bq = ''; blist.hidden = false; bname.setAttribute('aria-expanded', 'true');
-  bon = Math.max(0, boards().findIndex(x => x.n === cur)); drawBoards(); bname.select();
+  bon = Math.max(0, boards().findIndex(x => x.n === cur)); drawBoards(); bname.value = ''; bname.placeholder = 'Upiši naziv'; // otvorena ploča označena je u popisu
   const o = blist.querySelector('.on'); blist.scrollTop = 0; if (o) o.scrollIntoView({ block: 'nearest' });
 }
 function listClose() {
-  bmode = ''; blist.hidden = true; blist.innerHTML = ''; bname.classList.remove('ren'); bname.value = cur;
+  bmode = ''; blist.hidden = true; blist.innerHTML = ''; bname.classList.remove('ren'); bname.value = cur; bname.placeholder = bnPh;
   bname.setAttribute('aria-expanded', 'false'); bname.removeAttribute('aria-activedescendant'); bname.setAttribute('aria-label', 'Naziv ploče');
 }
 function toBoard() { bname.blur(); if (!btouch) board.firstElementChild.focus({ preventScroll: true }); }
-function renStart() { listClose(); bmode = 'ren'; bname.classList.add('ren'); bname.setAttribute('aria-label', 'Novi naziv ploče'); bname.focus(); bname.select(); }
+function renStart() { listClose(); bmode = 'ren'; bname.classList.add('ren'); bname.setAttribute('aria-label', 'Naziv nove ploče'); bname.placeholder = 'Upiši naziv nove ploče'; bname.value = ''; bname.focus(); }
 function pick(i) {
   const r = brows[i]; if (!r) return;
   if (r.n !== undefined) { const n = r.n; listClose(); if (n !== cur) { flush(); openBoard(n); } toBoard(); return; }
@@ -3068,10 +3065,10 @@ function rowRename(row, n) {
   const inp = document.createElement('input'); inp.type = 'text'; inp.value = n; inp.maxLength = 80; inp.spellcheck = false; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Novi naziv ploče');
   row.querySelector('.bt').replaceWith(inp); for (const b of row.querySelectorAll('button')) b.remove();
   let done = false;
-  const end = ok => { if (done) return; if (ok && !renameBoard(n, inp.value)) { if (ok === 2) ok = 0; else { inp.focus(); return; } } done = true; if (bmode === 'list') { if (ok !== 2) { bname.focus(); } drawBoards(); } };
+  const end = ok => { if (done) return; if (ok && !renameBoard(n, inp.value)) { if (ok === 2) ok = 0; else { inp.focus(); return; } } done = true; if (bmode === 'list') { bname.value = bq; if (ok !== 2) bname.focus(); drawBoards(); } };
   inp.addEventListener('keydown', e => { if (e.altKey) return; e.stopPropagation(); if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); end(1); } else if (e.key === 'Escape') { e.preventDefault(); end(0); } });
   inp.addEventListener('blur', () => end(2));
-  inp.focus(); inp.select();
+  inp.focus(); if (btouch) inp.setSelectionRange(n.length, n.length); else inp.select(); // na dodir samo pokazivač na kraju
 }
 bwrap.addEventListener('pointerdown', e => { btouch = e.pointerType !== 'mouse'; }, true);
 bname.addEventListener('focus', () => { if (bmode !== 'ren') listOpen(); });
@@ -3095,15 +3092,13 @@ blist.addEventListener('mousedown', e => { if (e.target.tagName !== 'INPUT') e.p
 blist.addEventListener('click', e => {
   const row = e.target.closest('.bi'), b = e.target.closest('button'); if (!row || e.target.tagName === 'INPUT') return;
   const i = +row.dataset.i, r = brows[i]; if (!b) { if (!row.querySelector('input')) pick(i); return; }
-  if (b.dataset.a === 'ren') rowRename(row, r.n); else { deleteBoard(r.n); bname.value = bq || cur; drawBoards(); }
+  if (b.dataset.a === 'ren') rowRename(row, r.n); else { deleteBoard(r.n); bname.value = bq; drawBoards(); }
 });
 bwrap.addEventListener('focusout', () => setTimeout(() => {
   if (bmode === '' || bwrap.contains(document.activeElement) || !document.hasFocus()) return;
   if (bmode === 'ren') { const v = cleanName(bname.value), f = v && findBoard(v); if (v && !(f && f.n !== cur)) renameBoard(cur, v); }
   listClose();
 }, 0));
-bren.addEventListener('mousedown', e => e.preventDefault());
-bren.addEventListener('click', () => { if (bmode === 'ren') { if (renameBoard(cur, bname.value)) { listClose(); bname.blur(); } } else renStart(); });
 
 /* ---------- header ---------- */
 { // izbornik s gumbima na uskom zaslonu

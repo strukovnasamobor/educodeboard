@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<meta name="claude:search" content="EduCodeBoard is a dark, full-window digital whiteboard for teaching programming. The teacher picks a class and subject (e.g. 1Ga - PRO) and types a title in the header; each subject keeps a separate board per date, with a date picker and arrows to the previous and next saved board, writes notes in Roboto on a blank board, and types @ps, @c, @cpp, @cs, @java, @js or @py to drop in a syntax-highlighted code block with input and output boxes, a Run button and a step-by-step mode that fills a variable trace table, showing each variable's previous value in grey next to the new one. Also runs Croatian school pseudocode (početak, ulaz, izlaz, za … do … činiti, dok je … činiti, ako je … onda). Switching a block to another language translates the code. Like a blackboard combined with an online code runner.">
+<meta name="claude:search" content="EduCodeBoard is a dark, full-window digital whiteboard for teaching programming. The teacher picks a class and subject (e.g. 1Ga - PRO) in the header; each subject keeps a separate board per date, with a date picker and arrows to the previous and next saved board, writes notes in Roboto on a blank board, and types @ps, @c, @cpp, @cs, @java, @js or @py to drop in a syntax-highlighted code block with input and output boxes, a Run button and a step-by-step mode that fills a variable trace table, showing each variable's previous value in grey next to the new one. Also runs Croatian school pseudocode (početak, ulaz, izlaz, za … do … činiti, dok je … činiti, ako je … onda). Switching a block to another language translates the code. Like a blackboard combined with an online code runner.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -32,10 +32,9 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 1
 header label{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}
 header select,header input{background:var(--bg);border:1px solid var(--line);border-radius:8px;height:40px;padding:0 10px;font-size:16px;color:var(--ink)}
 header select{font-weight:500;padding-right:6px}
-.topic{flex:1 1 240px}
-#topic{width:100%;font-weight:500}
 /* datum ploče: ‹ datum › */
 .dnav{display:flex;align-items:center;gap:4px}
+@media(min-width:900px){.dnav{margin-left:auto}}
 .dnav .ib{min-width:36px;padding:0}
 .dnav .ib:disabled{opacity:.3;cursor:default;background:transparent}
 .dpick{position:relative;height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:14px;white-space:nowrap;cursor:pointer}
@@ -500,9 +499,6 @@ html.light .zfp .zfr button{border-color:#d0d7de}
       <option>3G - UI</option>
     </select>
   </label>
-  <label class="topic">Naslov
-    <input id="topic" type="text" placeholder="Upiši naslov" autocomplete="off">
-  </label>
   <div class="dnav">
     <button class="ib" id="dprev" title="Prethodna ploča" aria-label="Prethodna ploča"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <label class="dpick" title="Odaberi datum ploče"><span class="dt" id="today"></span><input type="date" id="date" aria-label="Datum ploče"></label>
@@ -556,7 +552,8 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 <script>
 {
 const $ = s => document.querySelector(s);
-const board = $('#board'), cls = $('#cls'), topic = $('#topic');
+const board = $('#board'), cls = $('#cls');
+let oldTopic = ''; // naslov iz starih zapisa ploče: ne prikazuje se, ali se čuva
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
 const FOCUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="o" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="i" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>';
 const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 3.5h4M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></svg>';
@@ -2834,8 +2831,8 @@ function openBoard(c, date) {
   migrate(c);
   const ds = dates(c);
   let d = store.get('b:' + c + ':' + date, null);
-  if (!d) d = { topic: '', blocks: [] };
-  topic.value = d.topic || '';
+  if (!d) d = { blocks: [] };
+  oldTopic = d.topic || '';
   notesTx.value = d.notes || '';
   load(d.blocks);
   cur = c; curDate = date;
@@ -2873,14 +2870,14 @@ function flush() {
   clearTimeout(timer);
   if (!cur || !curDate) return;
   const blocks = serialize(), key = 'b:' + cur + ':' + curDate;
-  const empty = !topic.value.trim() && !notesTx.value.trim() && blocks.every(b => b.t === 't' && !b.v.trim());
+  const empty = !oldTopic.trim() && !notesTx.value.trim() && blocks.every(b => b.t === 't' && !b.v.trim());
   let ds = dates(cur);
   if (empty) {
     // prazna ploča se ne pamti (i ne pojavljuje se među strelicama)
     try { localStorage.removeItem(KEY + key); } catch {}
     if (ds.includes(curDate)) store.set('d:' + cur, ds.filter(x => x !== curDate));
   } else {
-    store.set(key, { topic: topic.value, notes: notesTx.value, blocks });
+    store.set(key, { ...(oldTopic ? { topic: oldTopic } : {}), notes: notesTx.value, blocks });
     if (!ds.includes(curDate)) store.set('d:' + cur, [...ds, curDate].sort());
   }
   showDate();
@@ -2977,8 +2974,6 @@ function snapLine(cur, k, lh) {
   return Math.round(Math.abs(ok[0] - want) <= lh / 2 ? ok[0] : Math.max(0, Math.min(max, want)));
 }
 setNotes(notesFr, true); requestAnimationFrame(() => setNotes(notesFr, true));
-topic.addEventListener('input', save);
-topic.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); board.firstElementChild.focus(); } });
 
 let fs = store.get('fs', 22);
 function setFs(v) {
@@ -3103,7 +3098,7 @@ $('#theme').addEventListener('click', () => {
   store.set('theme', l ? 'light' : 'dark');
 });
 $('#clear').addEventListener('click', () => {
-  $('#dlgText').textContent = 'Obrisati sav sadržaj ploče za ' + cls.value + '? Predmet i naslov ostaju.';
+  $('#dlgText').textContent = 'Obrisati sav sadržaj ploče za ' + cls.value + '? Bilješke nastavnika ostaju.';
   try { dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
 });
 $('#dlgNo').addEventListener('click', () => dlg.close());
@@ -3286,15 +3281,38 @@ const gapBefore = n => { const p = n.previousElementSibling; return p && p._icm 
 function boardText() {
   return [...board.children].map(n => { const t = nodeText(n); return t === null ? gapBefore(n) + n.value : t; }).join('\n').replace(/\n+$/, '') + '\n';
 }
-// preuzimanje ploče: naslov ploče.txt
+// datoteka ploče: iza retka *** su bilješke nastavnika (zadnji takav redak izvan blokova koda; u bilješkama je \\***)
+const NMARK = /^\s*\*\*\*\s*$/;
+function boardSave() {
+  const t = boardText(), n = notesTx.value.replace(/\s+$/, '');
+  if (!n.trim() && !t.split('\n').some(l => NMARK.test(l))) return t;
+  return (t.trim() ? t : '') + '***\n' + (n ? n.split('\n').map(l => l.replace(/^(\s*)(\\*\*\*\*\s*)$/, '$1\\$2')).join('\n') + '\n' : '');
+}
+// zalijepljeni tekst → { t: ploča, n: bilješke } ili null
+function splitNotes(t) {
+  const ls = t.replace(/\r\n?/g, '\n').split('\n'); let at = -1;
+  for (let i = 0; i < ls.length; i++) {
+    if (NMARK.test(ls[i])) { at = i; continue; }
+    const m = /^\s*([@%])\s*(\S+)\s*$/.exec(ls[i]); if (!m || !langKey(m[2])) continue;
+    let j = i + 1; while (j < ls.length && ls[j].trim() !== m[1]) j++; if (j < ls.length) i = j;
+  }
+  if (at < 0) return null;
+  return { t: ls.slice(0, at).join('\n'), n: ls.slice(at + 1).map(l => l.replace(/^(\s*)\\(\\*\*\*\*\s*)$/, '$1$2')).join('\n').replace(/\s+$/, '') };
+}
+// bilješke iz zalijepljene ploče: u prazno polje, inače ispod postojećih; vraća povratak na staro
+function putNotes(n) {
+  const old = notesTx.value;
+  if (n.trim() && !('\n' + old + '\n').includes('\n' + n + '\n')) notesTx.value = old.trim() ? old.replace(/\s+$/, '') + '\n' + n : n;
+  save(); return () => { notesTx.value = old; save(); };
+}
+// preuzimanje ploče: EduCodeBoard (1Ga - PRO, 26.12.2026.).txt
 function boardFile() {
-  const n = topic.value.replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
-  return (n || 'EduCodeBoard ' + cls.options[cls.selectedIndex].text + ' ' + curDate) + '.txt';
+  return 'EduCodeBoard (' + cls.options[cls.selectedIndex].text.replace(/[\\/:*?"<>|]+/g, '-') + ', ' + curDate.split('-').reverse().join('.') + '.).txt';
 }
 let dlNs; // undefined: još se ne zna, null: ovdje nije moguće
 const dlUse = window.claude && claude.use ? claude.use('downloads').then(d => { dlNs = d; if (!d) $('#dlAll').hidden = true; return d; }, () => { dlNs = null; $('#dlAll').hidden = true; return null; }) : null;
 $('#dlAll').addEventListener('click', async () => {
-  const data = boardText();
+  const data = boardSave();
   if (!data.trim()) { toast('Ploča je prazna'); return; }
   saveText(boardFile(), data, $('#dlAll'));
 });
@@ -3421,23 +3439,26 @@ board.addEventListener('paste', e => {
   const cd = e.clipboardData || window.clipboardData, html = cd.getData('text/html');
   let raw = (cd.getData('text/plain') || cd.getData('text') || '').replace(/\r\n?/g, '\n'), MB = [], MU = [];
   if (html) { const h = htmlMarks(html); if (h.b.length || h.u.length) { raw = h.t; MB = h.b; MU = h.u; } }
+  const N = splitNotes(raw), full = raw; let back = null;
+  if (N) { raw = N.t; back = putNotes(N.n); }
   const parts = pasteParts(raw);
   boldSync(ta);
   const a0 = ta.selectionStart, a1 = ta.selectionEnd;
   if (!parts) {
     // običan tekst s podebljanim / podcrtanim dijelovima
-    if (!MB.length && !MU.length) return;
+    if (!MB.length && !MU.length && !N) return;
     e.preventDefault();
+    if (N) { toast('Učitane bilješke nastavnika', back); if (!raw) return; MB = sliceMarks(MB, 0, raw.length, 0); MU = sliceMarks(MU, 0, raw.length, 0); }
     typeText(ta, raw); boldSync(ta);
     for (const [k, M] of [['_b', MB], ['_u', MU]]) ta[k] = boldNorm([...sliceMarks(ta[k], 0, a0, 0), ...sliceMarks(ta[k], a0 + raw.length, 1e9, 0), ...M.map(([x, y]) => [x + a0, y + a0])]);
     fit(ta); paintSoon(); save();
     return;
   }
   e.preventDefault();
-  applyParts(ta, parts, raw, MB, MU, a0, a1);
+  applyParts(ta, parts, raw, MB, MU, a0, a1, back, full);
 });
 // tekst s oznakama @jezik … @ i %jezik … % umjesto dijela [a0, a1) retka ta: tekst, blokovi koda i kod u tekstu
-function applyParts(ta, parts, raw, MB, MU, a0, a1) {
+function applyParts(ta, parts, raw, MB, MU, a0, a1, back, full = raw) {
   const snap = serialize(), v = ta.value, idx = [...board.children].indexOf(ta);
   const before = v.slice(0, a0), after = v.slice(a1), oldB = ta._b, oldU = ta._u;
   for (const p of parts) if (p.t === 't') { p.b = sliceMarks(MB, p.o, p.o + p.v.length, -p.o); p.u = sliceMarks(MU, p.o, p.o + p.v.length, -p.o); }
@@ -3467,12 +3488,12 @@ function applyParts(ta, parts, raw, MB, MU, a0, a1) {
   requestAnimationFrame(refresh); fitAll(); updatePH(); save(); paintSoon();
   const names = [...new Set(parts.filter(x => x.t !== 't').map(x => x.l === 'dijag' ? 'dijagram toka' : LANGS[x.l].name + (x.t === 'c' ? ' blok' : ' u tekstu')))].join(', ');
   // Vrati / Ctrl+Z: zalijepljeno ostaje kao običan tekst
-  toast('Zalijepljeni kod: ' + names, () => {
-    load(snap);
+  toast('Zalijepljeni kod: ' + names + (back ? ' · bilješke' : ''), () => {
+    load(snap); if (back) back();
     const n = board.children[idx];
     if (n && n.classList.contains('tb')) {
-      n.value = before + raw + after; n._pv = n.value; n._noConv = true; fit(n);
-      requestAnimationFrame(() => { n.focus(); n.setSelectionRange(before.length + raw.length, before.length + raw.length); });
+      n.value = before + full + after; n._pv = n.value; n._noConv = true; fit(n);
+      requestAnimationFrame(() => { n.focus(); n.setSelectionRange(before.length + full.length, before.length + full.length); });
     }
     save();
   });
@@ -3481,10 +3502,10 @@ function applyParts(ta, parts, raw, MB, MU, a0, a1) {
 // čim tekst sadrži cijeli @jezik … @ ili %jezik … %, pretvara se kao kod lijepljenja
 function convertMarked(ta) {
   if (ta._noConv || !/^\s*[@%]\s*\S+\s*$/m.test(ta.value) || !ta.isConnected) return;
-  const parts = pasteParts(ta.value, false); if (!parts) return;
+  const v0 = ta.value, N = splitNotes(v0), parts = pasteParts(N ? N.t : v0, false); if (!parts) return;
   boldSync(ta);
-  const v = ta.value;
-  closeMenu(); applyParts(ta, parts, v, ta._b || [], ta._u || [], 0, v.length);
+  const v = N ? N.t : v0, back = N ? putNotes(N.n) : null;
+  closeMenu(); applyParts(ta, parts, v, ta._b || [], ta._u || [], 0, v0.length, back, v0);
 }
 function toast(msg, undo) {
   $('#toastText').textContent = msg; undoFn = undo; $('#toastUndo').hidden = !undo; if (undo) setUndo(undo);

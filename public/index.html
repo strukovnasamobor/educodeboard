@@ -2944,7 +2944,7 @@ function showStep(el, k, quiet) {
   }
   el.querySelector('[data-s=prev]').disabled = k === 0;
   el.querySelector('[data-s=next]').disabled = k === n - 1 && !T.need;
-  if (waits(el)) { status(el, 'Program čeka ulaz: upiši podatak u Ulaz, zatim Korak (redak ' + s.l + ')'); if (!quiet) askInput(el); }
+  if (waits(el)) { status(el, 'Program čeka ulaz: upiši podatak u Ulaz.'); if (!quiet) askInput(el); }
   if (el._flow) ZFlow.highlight(el, s.l, s.p);
 }
 

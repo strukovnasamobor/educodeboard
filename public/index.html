@@ -119,7 +119,7 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .ilt button{height:30px;min-width:30px;border:1px solid var(--line);border-radius:7px;background:#16191ccc;color:var(--ink);font-size:16px;line-height:1;padding:0 6px}
 .ilt button:hover{background:#2a3037}
 /* inline kod: gumb za izvođenje u lijevom kutu, kod počinje desno od njega */
-.irun{position:absolute;top:6px;left:7px;z-index:5;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:var(--brand);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.irun{position:absolute;top:6px;left:7px;z-index:5;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:var(--acc);color:#06121f;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}html.light .irun{color:#fff}
 .irun:hover{filter:brightness(1.1)}.irun.on{background:var(--bad)}
 .irun:focus-visible{outline:2px solid var(--lc);outline-offset:2px}
 .irun svg{width:14px;height:14px;margin:0}.irun .s,.irun.on .p{display:none}.irun .p,.irun.on .s{display:inline-flex}
@@ -194,7 +194,7 @@ html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 .cm-s-zb .cm-builtin{color:#4ec9b0}.cm-s-zb .cm-atom{color:#569cd6}.cm-s-zb .cm-property{color:#dcdcaa}
 .cm-s-zb .cm-operator{color:#d4d4d4}.cm-s-zb .cm-qualifier{color:#4ec9b0}.cm-s-zb .cm-tag{color:#569cd6}
 .bar{display:flex;align-items:center;gap:12px;padding:8px 12px;border-top:1px solid var(--line)}
-.run{height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-weight:700;font-size:16px;display:inline-flex;align-items:center;gap:8px}
+.run{height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--acc);color:#06121f;font-weight:700;font-size:16px;display:inline-flex;align-items:center;gap:8px}
 .run:hover{filter:brightness(1.1)}
 .run.stop{background:var(--bad);color:#1a0505}
 .run svg{width:16px;height:16px}
@@ -281,7 +281,7 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .ib2:disabled{opacity:.35;cursor:default;background:transparent}
 .ib2 svg{width:16px;height:16px}
 .ib2.pri{border-color:#ffd23c;color:#ffd23c}
-.ib2.stp{border-color:var(--brand)}.ib2.stp svg{color:var(--brandt)}
+.ib2.stp{border-color:var(--acc)}.ib2.stp svg{color:var(--acc)}
 .okm svg{color:var(--brandt)!important}
 @media(max-width:700px){.cbh .run .tx,.cbh .stp .tx{display:none}.cbh .run,.cbh .stp{width:44px;padding:0;justify-content:center}.cbh .run svg{width:18px;height:18px}.cbh .stp svg{width:22px;height:22px}.cbh{gap:4px}.cbh .run{margin-right:4px}.cbh select{flex:1 1 0;min-width:92px;margin-left:0;text-align:right;text-align-last:right}}
 .cbh .ib2.stp svg{width:20px;height:20px}
@@ -354,7 +354,7 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 }
 @media(max-width:700px){.cbh .kb{display:none}}
 /* zaglavlje je uvijek u jednom retku: kraći datum i bez riječi Predmet, zatim samo logo, a na mobitelu su gumbi u izborniku */
-header>*{flex:none}header .subj{flex:0 1 auto;min-width:0}#cls{min-width:0;max-width:100%}
+header>*{flex:none}header .subj{flex:1 1 auto;min-width:0}#cls{flex:1 1 auto;min-width:0;max-width:100%}
 .dpick .ds,#more{display:none}
 @media(max-width:1180px){.dpick .dl,.ln2{display:none}.dpick .ds{display:inline}}
 @media(max-width:960px){header{gap:10px}.logo .ln{display:none}.logo{margin:0}.logo img{margin:0}.tools{gap:4px}.tools .ib{min-width:36px;padding:0 6px}}

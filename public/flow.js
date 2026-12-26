@@ -292,7 +292,7 @@
     // struktura se uređuje bez točke-zareza iza članova (dodaje se u pseudokodu)
     const val = isSt ? String(arr[i]).split('\n').map(l => l.replace(/;\s*$/, '')).join('\n') : arr[i];
     const p = popAt(x, y, '<div class="zft">' + (isSt ? 'Struktura (ime i članovi)' : 'Globalna varijabla (deklaracija izvan funkcija)') + '</div>' +
-      (isSt ? '<textarea class="zfi" spellcheck="false" rows="' + Math.min(14, String(val).split('\n').length + 1) + '">' + esc(val) + '</textarea>' : '<input class="zfi" spellcheck="false" value="' + esc(val) + '">') +
+      (isSt ? '<textarea class="zfi" spellcheck="false" rows="' + Math.min(14, String(val).split('\n').length + 1) + '">' + esc(val) + '</textarea>' : '<textarea class="zfi one" rows="1" enterkeyhint="done" autocomplete="off" spellcheck="false">' + esc(val) + '</textarea>') +
       '<div class="zfr"><button class="del">' + (isSt ? 'Obriši strukturu' : 'Obriši varijablu') + '</button><button class="ok">U redu</button></div>');
     const inp = p.querySelector('.zfi');
     const ok = () => {
@@ -344,7 +344,7 @@
     const kind = f ? (h.part === 'head' ? 'Funkcija (naziv i parametri)' : 'Povratna vrijednost') : KIND[n.t].name;
     const val = f ? (h.part === 'head' ? f.head : f.ret) : n.x;
     const canDel = !f || h.part === 'head';
-    const p = popAt(x, y, '<div class="zft">' + esc(kind) + '</div>' + (n && (n.t === 'brk' || n.t === 'cnt') ? '' : '<input class="zfi" spellcheck="false" value="' + esc(val) + '">') +
+    const p = popAt(x, y, '<div class="zft">' + esc(kind) + '</div>' + (n && (n.t === 'brk' || n.t === 'cnt') ? '' : '<textarea class="zfi one" rows="1" enterkeyhint="done" autocomplete="off" spellcheck="false">' + esc(val) + '</textarea>') +
       '<div class="zfr">' + (canDel ? '<button class="del">' + (f ? 'Obriši funkciju' : 'Obriši lik') + '</button>' : '') + (n && (n.t === 'brk' || n.t === 'cnt') ? '' : '<button class="ok">U redu</button>') + '</div>');
     const inp = p.querySelector('.zfi');
     const ok = () => {

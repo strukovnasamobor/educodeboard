@@ -33,8 +33,11 @@ header select,header input{background:var(--bg);border:1px solid var(--line);bor
 header select{font-weight:500;padding-right:6px}
 /* naziv ploče: polje za odabir i filtriranje, popis ploča */
 .subj{position:relative;display:flex;align-items:center;gap:6px}.subj .ln2{color:var(--mut);font-size:14px;margin-right:2px}
-#bname{flex:1 1 auto;min-width:0;width:100%;font-weight:500;padding-right:30px;text-overflow:ellipsis;background:var(--bg) url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%238a939c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M6 9l6 6 6-6"/%3E%3C/svg%3E') no-repeat right 9px center/16px}
-#bname:focus{outline:2px solid var(--acc);outline-offset:0}#bname.ren{background-image:none;padding-right:10px;outline-color:var(--brand)}
+#bname,#blist textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;height:40px;line-height:38px;padding:0 10px;font-family:inherit;font-size:16px;color:var(--ink)}
+.bnw{position:relative;flex:1 1 auto;min-width:0;display:flex}#bname{flex:1 1 auto;min-width:0;width:100%;font-weight:500;padding-right:34px}
+/* strelica s podlogom: dugačak naziv nestaje ispod nje */
+.bnc{position:absolute;right:1px;top:1px;bottom:1px;width:44px;border-radius:0 7px 7px 0;pointer-events:none;background:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%238a939c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M6 9l6 6 6-6"/%3E%3C/svg%3E') no-repeat right 8px center/16px,linear-gradient(90deg,transparent,var(--bg) 14px)}#bname.ren+.bnc{display:none}
+#bname:focus{outline:2px solid var(--acc);outline-offset:0}#bname.ren{padding-right:10px;outline-color:var(--brand)}
 #blist{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:65;min-width:min(320px,calc(100vw - 16px));overflow-y:auto;overscroll-behavior:contain;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px #0009}#blist[hidden]{display:none}
 #blist .bi{display:flex;align-items:center;min-height:42px;border-radius:7px;padding-left:11px;font-size:16px;cursor:pointer}
 #blist .bi.on{background:#8883}#blist .bi.cur .bt{color:var(--brandt);font-weight:700}
@@ -42,7 +45,7 @@ header select{font-weight:500;padding-right:6px}
 #blist .bi button{flex:none;width:40px;height:40px;padding:0;border:0;border-radius:7px;background:none;color:var(--mut);display:grid;place-items:center}#blist .bi button:hover{background:#8883;color:var(--ink)}#blist .bi button.x:hover{color:var(--bad)}#blist svg{width:18px;height:18px}
 #blist .new{position:sticky;bottom:-5px;background:var(--panel)}#blist .bi.new.on{background:linear-gradient(#8883,#8883),var(--panel)}
 #blist .new .bt{color:var(--acc);font-weight:600}#blist .no{padding:10px 11px;color:var(--mut);font-size:15px}
-#blist input{flex:1;min-width:0;height:34px;margin:4px 6px 4px -6px}
+#blist textarea{flex:1;min-width:0;height:34px;line-height:32px;margin:4px 6px 4px -6px}
 .tools{display:flex;gap:6px}
 .ib{height:40px;min-width:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:transparent;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px}
 .ib:hover{background:#1f2328}
@@ -583,7 +586,7 @@ html.light .zfp .zfr button{border-color:#d0d7de}
   <a class="logo" href="https://github.com/strukovnasamobor/educodeboard" target="_blank" rel="noopener" title="Izvorni kod na GitHubu" aria-label="EduCodeBoard: izvorni kod na GitHubu" draggable="false"><img src="icon-192.png" alt="" width="26" height="26" draggable="false"><span class="ln">Edu<b>Code</b>Board</span></a>
   <div class="subj">
     <span class="ln2" aria-hidden="true">Naziv</span>
-    <input id="bname" type="text" role="combobox" aria-label="Naziv ploče" aria-autocomplete="list" aria-expanded="false" aria-controls="blist" placeholder="Naziv ploče" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="go">
+    <span class="bnw"><textarea id="bname" class="one" rows="1" role="combobox" aria-label="Naziv ploče" aria-autocomplete="list" aria-expanded="false" aria-controls="blist" placeholder="Naziv ploče" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="go"></textarea><span class="bnc"></span></span>
     <div id="blist" role="listbox" aria-label="Ploče" hidden></div>
   </div>
   <button class="ib" id="more" title="Izbornik" aria-label="Izbornik" aria-haspopup="true" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
@@ -3077,6 +3080,7 @@ function deleteBoard(n) {
   undo.keep = true; toast('Ploča „' + n + '” obrisana', undo, 10000);
 }
 /* polje s nazivom: klik otvara popis, upis ga filtrira, Enter otvara odabranu ili stvara novu ploču */
+$('#bname').addEventListener('blur', e => { e.target.scrollLeft = 0; });
 const bname = $('#bname'), blist = $('#blist'), bwrap = $('.subj'), bnPh = bname.placeholder;
 let bq = '', bon = 0, brows = [], bmode = '', btouch = false; // bmode: '' | 'list' | 'ren'
 function drawBoards() {
@@ -3122,7 +3126,7 @@ function pick(i) {
   if (r.add) { listClose(); toBoard(); } else renStart(); // bez upisanog naziva: odmah se može upisati
 }
 function rowRename(row, n) {
-  const inp = document.createElement('input'); inp.type = 'text'; inp.value = n; inp.maxLength = 80; inp.spellcheck = false; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Novi naziv ploče');
+  const inp = lineField('rni'); inp.value = n; inp.maxLength = 80; inp.spellcheck = false; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Novi naziv ploče');
   row.querySelector('.bt').replaceWith(inp); for (const b of row.querySelectorAll('button')) b.remove();
   let done = false;
   const end = ok => { if (done) return; if (ok && !renameBoard(n, inp.value)) { if (ok === 2) ok = 0; else { inp.focus(); return; } } done = true; if (bmode === 'list') { bname.value = bq; if (ok !== 2) bname.focus(); drawBoards(); } };
@@ -3148,9 +3152,9 @@ bname.addEventListener('keydown', e => {
   else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (bmode === '') return listOpen(); bon = (bon + (e.key === 'ArrowDown' ? 1 : -1) + brows.length) % brows.length; drawBoards(); const o = blist.querySelector('.on'); if (o) o.scrollIntoView({ block: 'nearest' }); }
   else if (e.key === 'Enter') { e.preventDefault(); if (bmode === '') return listOpen(); const x = bq && findBoard(cleanName(bq)), i = x ? brows.findIndex(r => r.n === x.n) : -1; pick(i >= 0 ? i : bon); }
 });
-blist.addEventListener('mousedown', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }); // polje zadržava fokus
+blist.addEventListener('mousedown', e => { if (e.target.tagName !== 'TEXTAREA') e.preventDefault(); }); // polje zadržava fokus
 blist.addEventListener('click', e => {
-  const row = e.target.closest('.bi'), b = e.target.closest('button'); if (!row || e.target.tagName === 'INPUT') return;
+  const row = e.target.closest('.bi'), b = e.target.closest('button'); if (!row || e.target.tagName === 'TEXTAREA') return;
   const i = +row.dataset.i, r = brows[i]; if (!b) { if (!row.querySelector('input')) pick(i); return; }
   if (b.dataset.a === 'ren') rowRename(row, r.n); else { deleteBoard(r.n); bname.value = bq; drawBoards(); }
 });

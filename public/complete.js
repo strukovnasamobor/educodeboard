@@ -870,7 +870,7 @@
       return CodeMirror.Pass;
     };
     cm.addKeyMap({
-      "'\"'": pairKey, "'\''": pairKey, "'('": pairKey, "'['": pairKey, "'{'": pairKey,
+      "'\"'": pairKey, "'\''": pairKey, "'`'": pairKey, "'('": pairKey, "'['": pairKey, "'{'": pairKey,
       Tab: c => {
         if (state && state.cm === c && !box.hidden) {
           const it = state.items[state.sel];

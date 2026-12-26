@@ -984,8 +984,8 @@ lm.addEventListener('mousedown', e => {
   e.preventDefault(); insertCode(menu.ta, d.dataset.k);
 });
 
-// zagrade i navodnici se u tekstu zatvaraju sami: ( [ { " '
-const PAIRS = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
+// zagrade i navodnici se u tekstu zatvaraju sami: ( [ { " ' `
+const PAIRS = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' };
 function typeText(ta, t) { if (!document.execCommand('insertText', false, t)) ta.setRangeText(t, ta.selectionStart, ta.selectionEnd, 'end'); }
 function pairKey(e, ta) {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return false;
@@ -999,7 +999,8 @@ function pairKey(e, ta) {
   if (a !== b) { e.preventDefault(); const sel = v.slice(a, b); typeText(ta, k + sel + PAIRS[k]); ta.setSelectionRange(a + 1, b + 1); return true; }
   const prev = v[a - 1] || ' ', next = v[a] || ' ';
   if ((k === "'" || k === '"') && /[\p{L}\p{N}]/u.test(prev)) return false; // apostrof u riječi
-  if (!/[\s)\]}.,;:!?'"]/.test(next)) return false;
+  if (k === '`' && prev === k) return false; // ``` ostaje kako je upisano
+  if (!/[\s)\]}.,;:!?'"`]/.test(next)) return false;
   e.preventDefault(); typeText(ta, k + PAIRS[k]); ta.setSelectionRange(a + 1, a + 1);
   return true;
 }
@@ -1010,10 +1011,10 @@ function pairInput(e, ta) {
   if (v[a] !== k) return;
   if (Object.values(PAIRS).includes(k) && v[a + 1] === k && !PAIRS[k]) { ta.setRangeText('', a + 1, a + 2, 'start'); save(); return; }
   if (!PAIRS[k]) return;
-  if ((k === '"' || k === "'") && v[a + 1] === k) { ta.setRangeText('', a + 1, a + 2, 'start'); save(); return; }
+  if (PAIRS[k] === k && v[a + 1] === k) { ta.setRangeText('', a + 1, a + 2, 'start'); save(); return; }
   const prev = v[a - 1] || ' ', next = v[a + 1] || ' ';
-  if ((k === "'" || k === '"') && /[\p{L}\p{N}]/u.test(prev)) return;
-  if (!/[\s)\]}.,;:!?'"]/.test(next)) return;
+  if (((k === "'" || k === '"') && /[\p{L}\p{N}]/u.test(prev)) || (k === '`' && prev === k)) return;
+  if (!/[\s)\]}.,;:!?'"`]/.test(next)) return;
   ta.setRangeText(PAIRS[k], a + 1, a + 1, 'start'); save();
 }
 function textKey(e, ta) {
@@ -2961,7 +2962,7 @@ function refresh() {
 const NOVA = 'Nova ploča';
 const cleanName = n => n.replace(/\s+/g, ' ').trim().slice(0, 80);
 const plain = n => n.toLocaleLowerCase('hr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'); // č = c, đ = d …
-const boards = () => store.get('pl', []).sort((a, b) => b.t - a.t);
+const boards = () => store.get('pl', []).sort((a, b) => (b.n === cur) - (a.n === cur) || b.t - a.t); // otvorena je prva, zatim zadnje mijenjane
 const findBoard = n => { const k = n.toLocaleLowerCase('hr'); return boards().find(x => x.n.toLocaleLowerCase('hr') === k); };
 const freeName = n => { if (!findBoard(n)) return n; for (let i = 2; ; i++) if (!findBoard(n + ' ' + i)) return n + ' ' + i; };
 const putList = (n, t) => store.set('pl', [...store.get('pl', []).filter(x => x.n !== n), { n, t }]);
@@ -3379,9 +3380,10 @@ $('#dlgYes').addEventListener('click', () => {
 });
 
 // Enter: vitičaste zagrade (C/C++ i pseudokod u novom retku, JS/Java u istom) i uvlačenje za Python
-// zatvaranje zagrada i navodnika: ( [ { " ' uvijek dobivaju par (i ispred teksta);
+// zatvaranje zagrada i navodnika: ( [ { " ' ` uvijek dobivaju par (i ispred teksta);
 // < samo gdje je to zagrada tipa (#include <, vector<, List<, template<, par<), ne usporedba (i<n)
-const ACB = { pairs: '()[]{}\'\'""', closeBefore: Array.from({ length: 94 }, (x, i) => String.fromCharCode(33 + i)).join('') + 'čćžšđČĆŽŠĐ', explode: '[]{}' };
+const ACB = { pairs: '()[]{}\'\'""``', closeBefore: Array.from({ length: 94 }, (x, i) => String.fromCharCode(33 + i)).join('') + 'čćžšđČĆŽŠĐ', explode: '[]{}' };
+CodeMirror.extendMode('python', { closeBrackets: { ...ACB, triples: '\'"' } }); // Python ima svoje postavke zagrada
 const LT_TYPES = /(?:^\s*#\s*include\s*|\b(?:template|vector|pair|tuple|map|set|multiset|multimap|list|queue|stack|deque|priority_queue|unordered_map|unordered_set|array|function|less|greater|static_cast|dynamic_cast|reinterpret_cast|const_cast|numeric_limits|make_pair|get|List|ArrayList|LinkedList|Dictionary|HashMap|TreeMap|HashSet|TreeSet|Map|Set|Queue|Stack|Deque|PriorityQueue|Comparator|Func|Action|Tuple|KeyValuePair|SortedDictionary|SortedSet|Iterator|IEnumerable|Optional|par|ntorka|n-torka))$/;
 /* označavanje koda na mobitelu: dugo držanje označi riječ, povlačenje širi oznaku, ručice je mijenjaju,
    a gumbi režu, kopiraju i lijepe (CodeMirror to na dodir sam ne podržava) */
@@ -3497,7 +3499,7 @@ function closeKeys(cm, langOf) {
     },
     // > ispred automatski dodanog > samo prelazi preko njega
     "'>'": c => { if (!c.somethingSelected() && at(c, 0) === '>' && c.state.__zbLt) { c.state.__zbLt--; const p = c.getCursor(); c.setCursor({ line: p.line, ch: p.ch + 1 }); return; } return CodeMirror.Pass; },
-    "'\"'": quote('"'), "'''": quote("'")
+    "'\"'": quote('"'), "'''": quote("'"), "'`'": quote('`')
   });
   // mobitel: tipkovnica ne šalje tipku nego gotov znak (keyCode 229), pa par dodajemo nakon upisa.
   // Na računalu ovdje dolaze samo znakovi koje tipke iznad nisu obradile, a za njih uvjeti ispod ne vrijede.
@@ -3510,7 +3512,7 @@ function closeKeys(cm, langOf) {
     const skip = () => c.replaceRange('', p, { line: p.line, ch: p.ch + 1 }, '+input');
     if ('([{'.includes(k)) return put({ '(': ')', '[': ']', '{': '}' }[k]);
     if (')]}'.includes(k)) { if (next === k) skip(); return; }
-    if (k === '"' || k === "'") {
+    if (k === '"' || k === "'" || k === '`') {
       if (/(?:^|[^\\])(?:\\\\)*\\$/.test(before)) return;
       if (next === k && (before.replace(/\\./g, '').split(k).length - 1) % 2 === 1) return skip();
       if ((W(next) && !W(prev)) || (!W(next) && prev !== k && !W(prev)) || (/(?:^|[^\w$@])(?:[fFrRbBuU]{1,2}|\$@?|@\$?)$/.test(before) && !W(next))) put(k);

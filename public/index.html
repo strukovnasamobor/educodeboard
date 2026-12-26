@@ -3928,15 +3928,26 @@ board.firstElementChild.focus();
   const cmOf = a => { const w = a.closest('.CodeMirror'); return w && w.CodeMirror; };
   // tipkovnica je otvorena kad je vidljivi dio stranice osjetno niži od najvišeg pri istoj širini
   const top = {}, inFrame = window.self !== window.top;
+  // u okviru druge stranice (claude.ai) visualViewport ne vidi tipkovnicu: vidljivi dio okvira javlja IntersectionObserver
+  let seen = inFrame ? null : Infinity;
+  if (inFrame && window.IntersectionObserver) {
+    let rt = 0;
+    const io = new IntersectionObserver(E => {
+      const v = E[E.length - 1].intersectionRect.bottom; if (seen !== null && Math.abs(v - seen) < 1) return;
+      seen = v; upd(); clearTimeout(rt); rt = setTimeout(again, 200);
+    }, { threshold: Array.from({ length: 51 }, (_, i) => i / 50) });
+    const again = () => { io.unobserve(document.documentElement); io.observe(document.documentElement); }; // točna visina na kraju animacije
+    setTimeout(again, 0); addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(again, 200); });
+  }
   let last = '', touch = false; // samo nakon dodira: na računalu se prozor smije smanjiti
   addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; }, { capture: true, passive: true });
   const upd = () => {
-    if (!VV) return;
-    const h = VV.height * VV.scale, w = innerWidth, a = field(); top[w] = Math.max(top[w] || 0, h, a ? 0 : innerHeight);
-    const on = !!a && touch && (top[w] - h > 120 || inFrame);
-    if (on) { bar.hidden = false; bar.style.left = VV.offsetLeft + 'px'; bar.style.width = VV.width + 'px'; bar.style.top = VV.offsetTop + VV.height - 48 + 'px'; }
+    if (!VV || seen === null) return;
+    const end = Math.min(VV.offsetTop + VV.height, seen), h = Math.min(VV.height * VV.scale, seen), w = innerWidth, a = field(); top[w] = Math.max(top[w] || 0, h, a || inFrame ? 0 : innerHeight);
+    const on = !!a && touch && top[w] - h > 120;
+    if (on) { bar.hidden = false; bar.style.left = VV.offsetLeft + 'px'; bar.style.width = VV.width + 'px'; bar.style.top = end - 48 + 'px'; }
     else bar.hidden = true;
-    const kb = on ? Math.max(0, Math.round(innerHeight - VV.height)) + 48 : 0;
+    const kb = on ? Math.max(0, Math.round(innerHeight - Math.min(VV.height, seen))) + 48 : 0;
     if (kb !== window.zbKb) { window.zbKb = kb; document.body.classList.toggle('kb', on); document.documentElement.style.setProperty('--kb', kb + 'px'); layoutSoon(); }
     const key = on ? kb + ' ' + w : ''; if (on && key !== last) setTimeout(see, 120); last = key;
   };

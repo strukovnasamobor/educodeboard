@@ -888,6 +888,15 @@
       Esc: c => { if (!state || state.cm !== c || box.hidden) return CodeMirror.Pass; hide(); },
       Enter: c => { if (state && state.cm === c) hide(); return CodeMirror.Pass; }
     });
+    // upis tik ispred mjesta predloška (?) ili tik iza njega: mjesto se zamjenjuje upisanim
+    cm.on('beforeChange', (c, ch) => {
+      if (ch.canceled || !ch.update || !/^(\+input|\*compose|paste)$/.test(ch.origin || '') || CodeMirror.cmpPos(ch.from, ch.to) || !(c._zph || []).length) return;
+      const t = ch.text.join('\n'), before = /^[\p{L}\p{N}_"'(\[{!&*~<.#+-]/u.test(t), aft = /^[\p{L}\p{N}_"'(]/u.test(t); if (!before) return;
+      for (const m of c._zph) {
+        const r = m.find(); if (!r || r.from.line !== ch.from.line || c.getRange(r.from, r.to) !== (m.zph || '?')) continue;
+        if (r.from.ch === ch.from.ch || (aft && (m.zph || '?') === '?' && r.to.ch === ch.from.ch)) { ch.update(r.from, r.to, ch.text); return; }
+      }
+    });
     cm.on('inputRead', (c, ch) => {
       const t = ch.text.join('\n');
       if (/;$/.test(t) && !t.includes('\n') && (ch.origin === '+input' || ch.origin === '*compose')) { hide(); if (ch.origin === '+input') semiFormat(c, getLang()); else setTimeout(() => semiFormat(c, getLang()), 0); return; }

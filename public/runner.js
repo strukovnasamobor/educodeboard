@@ -148,7 +148,7 @@ onmessage = async e => {
   }
   if (OPENW.size) { const w = filesEnd(); if (w && ok) err(w); }
   FS.post();
-  postMessage({ t: 'done', ok, ms: Math.round(performance.now() - t0) });
+  postMessage({ t: 'done', ok, i: inPos, ms: Math.round(performance.now() - t0) });
 };
 
 /* ---------- Python (Pyodide) ---------- */
@@ -2289,9 +2289,23 @@ function declTypes(code) {
   return t;
 }
 
+// program sam čita do kraja ulaza (while (cin >> x), hasNext, EOF …): kraj ulaza je tada dio programa
+function readsToEnd(lang, code) {
+  const s = code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
+  if (lang === 'c' || lang === 'cpp') return /\b(?:while|if|for)\s*\((?:[^;(){}]*;)?\s*[!(\s]*(?:std\s*::\s*)?(?:cin\b|getline\s*\(\s*(?:std\s*::\s*)?cin|fgets\s*\([^;{}]*stdin)|\bEOF\b|\bfeof\s*\(\s*stdin|\bcin\s*\.\s*(?:eof|fail|good|bad)\b|\bscanf\s*\([^;{}]*\)\s*[=!<>]/.test(s);
+  if (lang === 'java') return /\.\s*hasNext|\.\s*ready\s*\(|\bNoSuchElement/.test(s) || (/\breadLine\s*\(/.test(s) && /\bnull\b/.test(s));
+  if (lang === 'cs') return /\bReadToEnd\b|\.\s*Peek\s*\(/.test(s) || (/\bRead(?:Line)?\s*\(/.test(s) && /\bnull\b|\?\?|\?\./.test(s));
+  if (lang === 'js') return /\breadFileSync\b|\.\s*on\s*\(/.test(s) || (/\b(?:prompt|input|readline)\s*\(/.test(s) && /\b(?:null|undefined)\b/.test(s));
+  if (lang === 'py') return /\bEOFError\b|\bsys\s*\.\s*stdin\b/.test(s);
+  return /\bima_ulaza\s*\(\s*\)|\bima_ulaza\b(?!\s*\()/.test(s);
+}
 function trace(lang, code, input, edits, seed) {
   const steps = [];
-  let err = null;
+  let err = null, need = false;
+  // nema više ulaza: program stane na naredbi koja čita i čeka da korisnik nešto upiše
+  self.__zbNeed = readsToEnd(lang, code) && /\S/.test(input) ? null : { __need: true };
+  // Enter iza zadnjeg podatka: gdje se čita znak po znak on je dio ulaza, a gdje se čita redak po redak nije novi (prazan) redak
+  if (self.__zbNeed) input = /^(c|cpp)$/.test(lang) || (lang === 'java' && /\bScanner\b/.test(code)) ? (input && !/\n$/.test(input) ? input + '\n' : input) : input.replace(/\r?\n$/, '');
   FS.ed = (edits || []).filter(e => e.file !== undefined); FS.k = 0; edits = (edits || []).filter(e => e.file === undefined);
   EDITS = (edits || []).map(e => ({ ...e, ...(ENC ? { n: encIds(e.n), f: e.f && encIds(e.f) } : {}), done: false })); editErr = null;
   sink = []; sinkLen = 0; inPos = 0; self.__zbScanf = null; self.__zbRet = null;
@@ -2307,18 +2321,19 @@ function trace(lang, code, input, edits, seed) {
     }
     if (ENC) { const j = JSON.stringify(steps); if (/_u[0-9a-f]/.test(j)) steps.splice(0, steps.length, ...JSON.parse(decIds(j))); if (typeof err === 'string') err = decIds(err); if (typeof editErr === 'string') editErr = decIds(editErr); }
     if (typeof err === 'string') err = hrRun(err, lang, ENC ? decIds(code) : code);
-    if (OPENW.size) { const w = filesEnd(); if (w) { if (!err) err = w.trim(); if (steps.length) steps[steps.length - 1].f = FS.log.length; } }
-    postMessage({ t: 'trace', steps, out: o, err, ee: editErr, ...(FS.used ? { fl: FS.log, bin: [...FS.bin] } : {}) });
+    if (OPENW.size) { const w = filesEnd(); if (w && !need) { if (!err) err = w.trim(); if (steps.length) steps[steps.length - 1].f = FS.log.length; } }
+    postMessage({ t: 'trace', steps, out: o, err, need, ee: editErr, ...(FS.used ? { fl: FS.log, bin: [...FS.bin] } : {}) });
     postMessage({ t: 'done', ok: !err, ms: 0 });
   };
   const fail = x => {
     if (x && x.__stop) err = 'Zaustavljeno nakon ' + MAXSTEPS + ' koraka (možda beskonačna petlja?).';
     else if (x && x.__exit !== undefined) err = null;
+    else if (x && x.__need) { need = true; err = null; }
     else err = x && x.message ? x.message : String(x);
   };
   if (lang === 'py') {
     postMessage({ t: 'start' });
-    return tracePy(code, input, seed).then(r => { steps.push(...r.steps); sink.push(r.out); err = r.err; if (r.ee) editErr = r.ee; EDITS.forEach(e => { e.done = true; }); done(); }, x => { fail(x); done(); });
+    return tracePy(code, input, seed).then(r => { steps.push(...r.steps); sink.push(r.out); err = r.err; if (self.__zbNeed && /\bEOFError\b/.test(err || '')) { need = true; err = null; while (steps.length > 1 && !steps[steps.length - 1].l) steps.pop(); } if (r.ee) editErr = r.ee; EDITS.forEach(e => { e.done = true; }); done(); }, x => { fail(x); done(); });
   }
   postMessage({ t: 'start' });
   try {
@@ -2607,6 +2622,7 @@ function traceJs(lang, code, input, steps) {
       new Function('console', 'prompt', 'input', 'readline', 'process', '__st', '__enter', '__leave', '__rv', ...JSN, ins)(con, rd, rd, rd, proc, __st, __enter, __leave, __rv, jsRequire(input, rd), {}, {}); jsDrain();
     }
   } catch (x) {
+    if (x && x.__need) throw x;
     if (x && (x.__stop || x.__exit !== undefined)) throw x;
     if (pseudo) throw new Error(pseudoErr(x, src));
     if (cs) throw new Error(csErr(x));

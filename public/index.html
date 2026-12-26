@@ -163,7 +163,9 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 #lm i{width:10px;height:10px;border-radius:50%;flex:none}
 #lm code{margin-left:auto;color:var(--mut);font:13px "JetBrains Mono",monospace}
 #lm p{margin:4px 6px 2px;color:var(--mut);font-size:12px}
-.cbh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--lc) 10%,#121418);position:sticky;top:-24px;z-index:6;border-radius:10px 10px 0 0}
+.cbh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--lc) 10%,#121418);position:sticky;top:-22px;z-index:6;border-radius:10px 10px 0 0}
+/* kad se kod pomiče, uz zaglavlje ostaje vidljiv i gornji obrub */
+.cbh::before{content:"";position:absolute;left:0;right:0;top:-2px;height:2px;background:var(--lc)}
 .cbh .run,.cbh .ib2{height:34px;font-size:14px;padding:0 12px;gap:6px}
 .cbh .run svg,.cbh .ib2 svg{width:16px;height:16px}
 .cbh .sc{gap:6px}
@@ -191,6 +193,16 @@ html.light .zb-tip{background:#fff5f5;color:#82071e;border-color:#cf222e}
 html.light .ed .zb-err{text-decoration-color:#cf222e}
 html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 .ed .CodeMirror-linenumber:hover{color:#ffd23c}
+.io textarea.trk::selection{background:#2257b8;color:var(--ink)}html.light .io textarea.trk::selection{background:#b9d4fb}
+/* označavanje koda dodirom: ručice i gumbi */
+@media(pointer:coarse){.CodeMirror-lines{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+#tsel{position:fixed;inset:0;z-index:55;pointer-events:none}#tsel[hidden]{display:none}
+#tsel i{position:absolute;width:44px;height:40px;margin-left:-22px;pointer-events:auto;touch-action:none}
+#tsel i::before{content:"";position:absolute;top:0;width:20px;height:20px;background:var(--acc)}
+#tsel i.a::before{right:22px;border-radius:50% 0 50% 50%}#tsel i.b::before{left:22px;border-radius:0 50% 50% 50%}
+#tsel div{position:absolute;display:flex;pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0008;overflow:hidden}
+#tsel button{touch-action:manipulation;border:0;background:transparent;color:var(--ink);font:500 14px Roboto,system-ui,sans-serif;height:42px;padding:0 13px;white-space:nowrap}
+#tsel button:active{background:color-mix(in srgb,var(--acc) 25%,transparent)}
 .ed .CodeMirror-cursor,.ilc .CodeMirror-cursor{border-left:2px solid #fff}
 .ed .CodeMirror-selected,.ed .CodeMirror-focused .CodeMirror-selected{background:#264f78}
 .ed .CodeMirror-matchingbracket{color:#fff!important;outline:1px solid #888}
@@ -364,7 +376,7 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .cb.stepping{display:grid;grid-template-columns:minmax(0,1fr) 12px var(--ztw,minmax(min(280px,42%),34%));grid-template-areas:"h h h" "ed vs zt" "hs hs hs" "bar bar bar" "io io io"}
 .cb.stepping .cbh{grid-area:h}.cb.stepping .ed{grid-area:ed}.cb.stepping .bar{grid-area:bar}.cb.stepping .io{grid-area:io}.cb.stepping .hs{grid-area:hs}
 .cb.stepping .vs{grid-area:vs;display:block}
-.cb.stepping .zt{grid-area:zt;margin:10px 6px 10px 0;align-self:start;position:sticky;top:32px;max-height:calc(100vh - 242px)}
+.cb.stepping .zt{grid-area:zt;margin:10px 6px 10px 0;align-self:start;position:sticky;top:34px;max-height:calc(100vh - 242px)}
 }
 @media(max-width:700px){.cbh .kb{display:none}}
 @media(min-width:761px){body.nh #notes,body.nh #split{display:none}}
@@ -1134,7 +1146,7 @@ function makeCode(lang, code, input = '') {
       }
     }
   });
-  el._cm = cm; closeKeys(cm, () => el.dataset.lang);
+  el._cm = cm; touchSel(cm); closeKeys(cm, () => el.dataset.lang);
   if (window.ZComplete) ZComplete.attach(cm, () => el.dataset.lang);
   cm.on('changes', (c, chs) => { el._lastEdit = Date.now(); schedCheck(el); save(); if (el._tr) markDirty(el, chs); if (el._tr && chs.some(x => x.origin !== 'setValue')) { el._tr.codeChanged = true; retrace(el); } else if (!el._tr) { clearTimeout(el._gt); el._gt = setTimeout(() => markGo(el), 200); } });
   setTimeout(() => markGo(el), 0);
@@ -1533,7 +1545,7 @@ function makeInline(lang, code, st) {
       Backspace: c => { if (backUp(el, c)) return; if (c.getValue() === '') { const p = el.previousElementSibling; removeInline(el, true); if (p && p.classList.contains('tb')) { p.focus(); p.setSelectionRange(p.value.length, p.value.length); } return; } return CodeMirror.Pass; }
     }
   });
-  el._icm = cm; closeKeys(cm, () => el.dataset.lang);
+  el._icm = cm; touchSel(cm); closeKeys(cm, () => el.dataset.lang);
   if (window.ZComplete) ZComplete.attach(cm, () => el.dataset.lang);
   cm.on('changes', () => { el._code = cm.getValue(); save(); tallSoon(); });
   // prvi redak koda seže do gumba (ili se prelama): okvir dobiva redak više
@@ -1762,8 +1774,7 @@ function run(el, trace) {
     const m = e.data;
     if (m.t === 'loading') status(el, 'Učitavam Python (samo prvi put, nekoliko sekundi)…');
     else if (m.t === 'start') { status(el, 'Izvodi se…'); r.timer = setTimeout(() => stop(el, 'Prekinuto nakon 10 s — možda beskonačna petlja?'), LIMIT); }
-    else if (m.t === 'out') print(el, m.s);
-    else if (m.t === 'err') print(el, m.s, true);
+    else if (m.t === 'out' || m.t === 'err') { if (!r.trace && !r.shown) { r.shown = true; if (curF(el) !== '') showFile(el, ''); } print(el, m.s, m.t === 'err'); }
     else if (m.t === 'files') { r.files = m.files; r.bin = m.bin; r.wr = m.wr; }
     else if (m.t === 'trace') { el._pending = m; m.f0 = f0; if (m.bin) setBin(el, m.bin); }
     else if (m.t === 'done') {
@@ -1771,6 +1782,8 @@ function run(el, trace) {
       if (r.py) pyBusy = null; else w.terminate();
       if (r.files) { setBin(el, r.bin, r.wr); setFiles(el, r.files, f0); }
       save();
+      // bez ispisa: kartica datoteke u koju je program zadnje pisao, inače Ulaz ako se iz njega čitalo
+      if (!r.trace && !r.shown && m.ok) { const w = r.files ? Object.keys(r.files).filter(f => (r.wr ? [...r.wr].includes(f) : f0[f] !== r.files[f])).pop() : undefined; if (w !== undefined) showFile(el, w); else if (m.i || (el.querySelector('.in').value && /\b(cin|scanf|getchar|f?gets|getline|input|Scanner|BufferedReader|Read(Line|Key)?|prompt|ulaz|redak)\b/.test(el._cm.getValue()))) showFile(el, ':in'); }
       if (r.trace && el._pending) { const t = el._pending; el._pending = null; return enterStep(el, t); }
       status(el, m.ok ? 'Gotovo · ' + m.ms + ' ms' + (lang === 'java' ? ' · pojednostavljena Java u pregledniku' : lang === 'cs' ? ' · pojednostavljeni C# u pregledniku' : '') : 'Greška', !m.ok);
     }
@@ -1978,10 +1991,26 @@ function filesStep(el, k) {
   el._fnew = new Set(n > n0 ? T.fl.slice(n0, n).map(x => x[1]).filter(f => !own.has(f)) : []);
   if (Object.keys(F).length) el._files = { ...F }; else delete el._files;
   fdraw(el); paintFe(el, true);
-  // tek otvorena datoteka: pokaži njezinu karticu da se kursor odmah vidi
-  const s = T.steps[k], q = T.pk < k && k < T.steps.length - 1 ? T.steps[T.pk] : k ? T.steps[k - 1] : null, has = (x, f) => x && (x.fr && f in x.fr || x.fw && f in x.fw);
-  const op = s && Object.keys({ ...s.fr, ...s.fw }).filter(f => f in F && !has(q, f)).pop(), ae = document.activeElement; T.pk = k;
-  if (op !== undefined && !(ae && ae.classList.contains('fe') && el.contains(ae))) showFile(el, op);
+}
+// što je korak j upravo napravio: ':in' (čitao Ulaz), '' (pisao na Izlaz), naziv datoteke (otvorio, čitao ili pisao) ili null
+function stepIO(T, j) {
+  const a = T.steps[j - 1], b = T.steps[j]; if (!a || !b) return null;
+  if (b.o > a.o || (j === T.steps.length - 1 && T.err)) return '';
+  if (T.fl && (b.f || 0) > (a.f || 0)) { const f = T.fl.slice(a.f || 0, b.f).filter(x => x[0] !== 'd').map(x => x[1]).pop(); if (f !== undefined) return f; }
+  const P = { ...a.fw, ...a.fr }, N = { ...b.fw, ...b.fr }, f = Object.keys(N).filter(n => !(n in P) || (b.fr && n in b.fr && N[n] !== P[n])).pop();
+  if (f !== undefined) return f;
+  return (b.i || 0) > (a.i || 0) ? ':in' : null;
+}
+// korak po korak: otvara karticu na kojoj se upravo nešto dogodilo; na malom se zaslonu zatim vraća na Varijable
+function autoTab(el, k, quiet) {
+  const T = el._tr, p = T.ik || 0; T.ik = k;
+  const ae = document.activeElement;
+  if (quiet || p === k || (ae && el.contains(ae) && (ae.classList.contains('in') || ae.classList.contains('fe')))) return;
+  let f = null;
+  if (k > p) for (let j = k; j > p && f === null; j--) f = stepIO(T, j); else if (p - k === 1) f = stepIO(T, p);
+  if (f && f !== ':in' && !(el._files && f in el._files)) f = null;
+  if (f !== null) { if (el._tz) el._auto = true; showFile(el, f); }
+  else if (el._auto) { el._auto = false; showFile(el, ':zt'); }
 }
 // naziv nove datoteke: prvi koji program spominje, a još ne postoji
 function newName(el) {
@@ -2051,7 +2080,7 @@ function filesInit(el) {
   B.addEventListener('contextmenu', e => { const b = e.target.closest('.fp .ph'); if (!b || e.target.closest('.fnm') || el._tr || runs.has(el)) return; e.preventDefault(); e.stopPropagation(); fileMenu(el, b.parentElement.dataset.f, e.clientX, e.clientY); });
   L.addEventListener('click', e => {
     if (e.target.closest('.fmn')) { const r = e.target.getBoundingClientRect(); if ($('#fmenu')) fmClose(); else fileMenu(el, curF(el), r.left, r.bottom + 4); return; }
-    const b = e.target.closest('.ft'); if (b) showFile(el, b.dataset.f);
+    const b = e.target.closest('.ft'); if (b) { el._auto = false; showFile(el, b.dataset.f); }
   });
   L.addEventListener('dblclick', e => { const b = e.target.closest('.ft'); if (b && b.dataset.f && !/^:/.test(b.dataset.f)) nameFile(el, b.dataset.f); });
   L.addEventListener('contextmenu', e => { const b = e.target.closest('.ft'); if (!b || !b.dataset.f || /^:/.test(b.dataset.f) || el._tr || runs.has(el)) return; e.preventDefault(); e.stopPropagation(); showFile(el, b.dataset.f); fileMenu(el, b.dataset.f, e.clientX, e.clientY); });
@@ -2070,16 +2099,28 @@ function filesInit(el) {
 const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 function enterStep(el, t) {
   if (!t.steps.length) { status(el, t.err || 'Nema koraka za prikaz.', true); if (t.err) print(el, t.err + '\n', true); return; }
-  el._tr = { steps: t.steps, out: t.out, err: t.err, k: 0, hl: null, fns: t.steps.some(s => s.v.some(x => x[2])) || hasFns(el.dataset.lang, el._cm.getValue()), input: el.querySelector('.in').value, inPos: 0, seed: el._seed, edits: [], fl: t.fl || null, f0: t.f0 || {} };
+  el._tr = { steps: t.steps, out: t.out, err: t.err, need: !!t.need, k: 0, hl: null, fns: t.steps.some(s => s.v.some(x => x[2])) || hasFns(el.dataset.lang, el._cm.getValue()), input: el.querySelector('.in').value, inPos: 0, seed: el._seed, edits: [], fl: t.fl || null, f0: t.f0 || {} };
   const inp = el.querySelector('.in'); inp.classList.add('trk'); inp._good = inp.value;
-  el.classList.add('stepping'); el._tz = true; fdraw(el);
+  el.classList.add('stepping'); el._tz = true; el._auto = false; fdraw(el);
   requestAnimationFrame(() => { layoutCode(el); toView(el); });
   el._cm.refresh();
   el.querySelector('.zt').hidden = false;
   showStep(el, 0);
   const gl = el._goLine; el._goLine = 0;
   if (gl && el._tr.steps[0].l !== gl) goLine(el, gl); // prvi korak je već na tom retku
-  el.querySelector('[data-s=next]').focus({ preventScroll: true });
+  if (!waits(el)) el.querySelector('[data-s=next]').focus({ preventScroll: true });
+}
+// program je stao jer nema više ulaza
+const waits = el => !!(el._tr && el._tr.need && el._tr.k === el._tr.steps.length - 1);
+function askInput(el) {
+  const ta = el.querySelector('.in'), ae = document.activeElement;
+  if (ae && el.contains(ae) && ae.classList.contains('fe')) return;
+  if (curF(el) !== ':in' || el._tz) { if (el._tz) el._auto = true; showFile(el, ':in'); }
+  if (ae === ta) return;
+  // novi podatak ide u novi redak
+  if (ta.value && !/\s$/.test(ta.value)) { ta.value += '\n'; ta._good = ta.value; save(); paintIn(el); retrace(el, true); }
+  ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
+  ta.scrollTop = ta.scrollHeight;
 }
 // izvođenje korak po korak do retka L (klik na broj retka); u koracima: do sljedećeg izvođenja tog retka
 // broj retka je klikabilan (kursor ruka) samo ako se taj redak može još izvesti:
@@ -2177,6 +2218,7 @@ function goLine(el, L) {
   }
   if (stepWait(el, () => goLine(el, L))) return;
   let k = T.steps.findIndex((s, i) => i > T.k && s.l === L);
+  if (k < 0 && T.need && !waits(el)) k = T.steps.length - 1; // do mjesta na kojem program čeka ulaz
   if (k < 0) {
     const ever = T.steps.some(s => s.l === L);
     showStep(el, T.k, true); // bez pomicanja koda
@@ -2496,7 +2538,7 @@ function retrace(el, now, then) {
           T.hl = null; T.rl = null; T.codeChanged = false; T.quiet = true;
         }
         if (got.bin) setBin(el, got.bin);
-        Object.assign(T, { steps: got.steps, out: got.out, err: got.err, input, fl: got.fl || null });
+        Object.assign(T, { steps: got.steps, out: got.out, err: got.err, need: !!got.need, input, fl: got.fl || null });
         if (got.ee) T.edits = T.edits.filter(x => !(x.k === got.ee.k && x.n === got.ee.n && x.f === got.ee.f));
         // nakon promjene koda prikaz i kursor ostaju gdje jesu (bez skoka na trenutni redak)
         const q = T.quiet; T.quiet = false;
@@ -2716,6 +2758,10 @@ function stepOver(el, cm, dir) {
   return true;
 }
 function showStep(el, k, quiet) {
+  // upravo upisani ulaz: koraci se odmah izračunaju, pa program nastavlja
+  if (!quiet && waits(el) && k >= el._tr.steps.length - 1 && el.querySelector('.in').value !== el._tr.input && !el._tr.codeChanged) {
+    const end = k < el._tr.steps.length; retrace(el, true, () => { const T = el._tr; if (T && !waits(el)) showStep(el, end ? T.steps.length - 1 : T.k + 1); }); return;
+  }
   if (!quiet && el._tr.dirty) {
     // više pritisaka dok se čeka novo izvođenje: koraci se zbrajaju
     const T = el._tr, d = k >= T.steps.length - 1 && T.k < k - 1 ? Infinity : k - T.k;
@@ -2779,7 +2825,7 @@ function showStep(el, k, quiet) {
   pre.textContent = T.out.slice(0, s.o);
   if (k === n - 1 && T.err) print(el, (pre.textContent ? '\n' : '') + T.err + '\n', true);
   pre.scrollTop = pre.scrollHeight;
-  filesStep(el, k);
+  filesStep(el, k); autoTab(el, k, quiet);
   status(el, s.l ? 'Korak ' + (k + 1) + ' / ' + n + ' · redak ' + s.l + (partName ? ' · ' + partName : '') + ' (sljedeće za izvođenje)' : 'Kraj programa · ' + n + ' koraka', k === n - 1 && !!T.err);
   // retci po funkciji kojoj varijabla pripada; prazna oznaka je glavni program (main)
   const H = new Map(), chg = new Set(), now = new Set(), key = (n, f) => (f || '') + '\u0000' + n;
@@ -2850,7 +2896,8 @@ function showStep(el, k, quiet) {
     if (r && z.scrollHeight > z.clientHeight + 1) { const a = z.getBoundingClientRect(), b = r.getBoundingClientRect(), t = a.top + z.querySelector('thead').offsetHeight; if (b.top < t) z.scrollTop -= t - b.top; else if (b.bottom > a.bottom) z.scrollTop += Math.min(b.bottom - a.bottom + 2, b.top - t); }
   }
   el.querySelector('[data-s=prev]').disabled = k === 0;
-  el.querySelector('[data-s=next]').disabled = k === n - 1;
+  el.querySelector('[data-s=next]').disabled = k === n - 1 && !T.need;
+  if (waits(el)) { status(el, 'Program čeka ulaz: upiši podatak u Ulaz, zatim Korak (redak ' + s.l + ')'); if (!quiet) askInput(el); }
   if (el._flow) ZFlow.highlight(el, s.l, s.p);
 }
 
@@ -3231,6 +3278,81 @@ $('#dlgYes').addEventListener('click', () => {
 // < samo gdje je to zagrada tipa (#include <, vector<, List<, template<, par<), ne usporedba (i<n)
 const ACB = { pairs: '()[]{}\'\'""', closeBefore: Array.from({ length: 94 }, (x, i) => String.fromCharCode(33 + i)).join('') + 'čćžšđČĆŽŠĐ', explode: '[]{}' };
 const LT_TYPES = /(?:^\s*#\s*include\s*|\b(?:template|vector|pair|tuple|map|set|multiset|multimap|list|queue|stack|deque|priority_queue|unordered_map|unordered_set|array|function|less|greater|static_cast|dynamic_cast|reinterpret_cast|const_cast|numeric_limits|make_pair|get|List|ArrayList|LinkedList|Dictionary|HashMap|TreeMap|HashSet|TreeSet|Map|Set|Queue|Stack|Deque|PriorityQueue|Comparator|Func|Action|Tuple|KeyValuePair|SortedDictionary|SortedSet|Iterator|IEnumerable|Optional|par|ntorka|n-torka))$/;
+/* označavanje koda na mobitelu: dugo držanje označi riječ, povlačenje širi oznaku, ručice je mijenjaju,
+   a gumbi režu, kopiraju i lijepe (CodeMirror to na dodir sam ne podržava) */
+const TS = (() => {
+  const L = document.createElement('div'); L.id = 'tsel'; L.hidden = true;
+  const A = document.createElement('i'), B = document.createElement('i'), M = document.createElement('div'); A.className = 'a'; B.className = 'b'; L.append(A, B, M); document.body.append(L);
+  let cm = null, raf = 0;
+  const hide = () => { cm = null; L.hidden = true; };
+  const place = () => {
+    raf = 0; if (!cm) return;
+    const w = cm.getWrapperElement(); if (!w.isConnected) return hide();
+    const r = w.getBoundingClientRect(), full = w.closest('.full'), br = board.getBoundingClientRect(), hd = !full && w.closest('.cb') ? w.closest('.cb').querySelector('.cbh').getBoundingClientRect().bottom : 0;
+    const top = Math.max(r.top, full ? 0 : br.top, hd), bot = Math.min(r.bottom, full ? innerHeight : br.bottom), some = cm.somethingSelected();
+    const a = cm.charCoords(cm.getCursor('from'), 'window'), b = cm.charCoords(cm.getCursor('to'), 'window');
+    for (const [h, c] of [[A, a], [B, b]]) { h.hidden = !some || c.bottom < top || c.bottom > bot + 4 || c.left < r.left - 2 || c.left > r.right + 2; h.style.display = h.hidden ? 'none' : ''; h.style.left = c.left + 'px'; h.style.top = c.bottom + 'px'; }
+    for (const x of M.children) x.hidden = !some && x.dataset.s === '1';
+    const vis = b.bottom > top && a.top < bot; M.style.display = vis ? '' : 'none'; if (!vis) return;
+    const mw = M.offsetWidth, mh = M.offsetHeight, x = a.top === b.top ? (a.left + b.left) / 2 : (r.left + r.right) / 2;
+    let y = Math.max(a.top, top) - mh - 8; if (y < (full ? 4 : br.top)) y = Math.min(b.bottom + 34, innerHeight - mh - 6);
+    M.style.left = Math.max(6, Math.min(innerWidth - mw - 6, x - mw / 2)) + 'px'; M.style.top = y + 'px';
+  };
+  const soon = () => { if (cm && !raf) raf = requestAnimationFrame(place); };
+  const show = c => { cm = c; L.hidden = false; place(); };
+  const btn = (t, s, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dataset.s = s; b.addEventListener('click', () => { const c = cm; if (c) fn(c); }); M.append(b); };
+  btn('Izreži', '1', c => { copyText(c.getSelection()); c.replaceSelection('', 'end', 'cut'); c.focus(); hide(); });
+  btn('Kopiraj', '1', c => { copyText(c.getSelection()); c.focus(); hide(); toast('Kopirano', null); });
+  btn('Zalijepi', '', c => {
+    const no = () => toast('Preglednik ovdje ne dopušta lijepljenje gumbom. Zalijepi s tipkovnice (međuspremnik).', null);
+    c.focus(); hide();
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(t => { if (t) c.replaceSelection(t.replace(/\r\n?/g, '\n'), 'end', 'paste'); }, no); else no();
+  });
+  btn('Označi sve', '', c => { c.execCommand('selectAll'); c.focus(); show(c); });
+  M.addEventListener('mousedown', e => e.preventDefault()); // fokus ostaje u kodu
+  for (const h of [A, B]) h.addEventListener('pointerdown', e => {
+    if (!cm) return; e.preventDefault(); h.setPointerCapture(e.pointerId);
+    const c = cm, fix = c.getCursor(h === A ? 'to' : 'from'), p0 = c.charCoords(c.getCursor(h === A ? 'from' : 'to'), 'window'), dx = p0.left - e.clientX, dy = (p0.top + p0.bottom) / 2 - e.clientY;
+    const mv = u => { const q = c.coordsChar({ left: u.clientX + dx, top: u.clientY + dy }, 'window'); if (CodeMirror.cmpPos(q, fix)) { c.setSelection(fix, q, { scroll: false }); c.scrollIntoView(q); } };
+    const up = () => { h.removeEventListener('pointermove', mv); soon(); };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up, { once: true }); h.addEventListener('pointercancel', up, { once: true });
+  });
+  document.addEventListener('pointerdown', e => { if (cm && !L.contains(e.target) && !cm.getWrapperElement().contains(e.target)) hide(); }, true);
+  document.addEventListener('scroll', soon, true); addEventListener('resize', soon);
+  return { show, hide, soon, is: c => cm === c };
+})();
+function touchSel(cm) {
+  const w = cm.getWrapperElement(); let t = 0, x = 0, y = 0, on = null;
+  const at = (l, r) => cm.coordsChar({ left: l, top: r }, 'window');
+  w.addEventListener('touchstart', e => {
+    clearTimeout(t); on = null;
+    if (e.touches.length !== 1 || !e.target.closest('.CodeMirror-lines,.CodeMirror-scroll') || e.touches[0].clientX < cm.getGutterElement().getBoundingClientRect().right) return;
+    x = e.touches[0].clientX; y = e.touches[0].clientY;
+    t = setTimeout(() => {
+      const p = at(x, y), s = cm.findWordAt(p), blank = !cm.getRange(s.anchor, s.head).trim();
+      on = blank ? { anchor: p, head: p } : { anchor: s.from(), head: s.to() };
+      cm.focus(); cm.setSelection(on.anchor, on.head, { scroll: false }); TS.show(cm);
+      if (navigator.vibrate) navigator.vibrate(12);
+    }, 420);
+  }, { passive: true });
+  w.addEventListener('touchmove', e => {
+    const q = e.touches[0];
+    if (!on) { if (Math.hypot(q.clientX - x, q.clientY - y) > 8) clearTimeout(t); return; }
+    if (e.cancelable) e.preventDefault();
+    if (Math.hypot(q.clientX - x, q.clientY - y) < 8) return;
+    const p = at(q.clientX, q.clientY), back = CodeMirror.cmpPos(p, on.anchor) < 0;
+    cm.setSelection(back ? on.head : on.anchor, !back && CodeMirror.cmpPos(p, on.head) < 0 ? on.head : p, { scroll: false }); cm.scrollIntoView(p); TS.soon();
+  }, { passive: false });
+  const end = e => {
+    clearTimeout(t);
+    if (on) { on = null; if (e.cancelable) e.preventDefault(); TS.show(cm); return; } // bez naknadnog klika koji bi poništio oznaku
+    setTimeout(() => { if (cm.somethingSelected()) TS.show(cm); else if (TS.is(cm)) TS.hide(); }, 30); // dvostruki dodir
+  };
+  w.addEventListener('touchend', end); w.addEventListener('touchcancel', end);
+  w.addEventListener('contextmenu', e => { if (lastPt === 'touch') { e.preventDefault(); e.stopPropagation(); } }, true);
+  cm.on('changes', () => { if (TS.is(cm)) TS.hide(); });
+  cm.on('cursorActivity', () => { if (TS.is(cm)) TS.soon(); });
+}
 function closeKeys(cm, langOf) {
   const at = (c, d) => { const p = c.getCursor(); return c.getLine(p.line).charAt(p.ch + d); };
   const pair = (c, a, b) => { if (c.somethingSelected()) return CodeMirror.Pass; c.replaceSelection(a + b); const p = c.getCursor(); c.setCursor({ line: p.line, ch: p.ch - b.length }); };
@@ -3682,7 +3804,10 @@ document.addEventListener('keydown', e => {
   if (!c || !c._tr) return;
   e.preventDefault(); showStep(c, c._tr.k + (e.key === 'ArrowRight' ? 1 : -1));
 });
+let lastPt = 'mouse';
+for (const t of ['pointerdown', 'pointermove']) addEventListener(t, e => { lastPt = e.pointerType || 'mouse'; }, { capture: true, passive: true });
 board.addEventListener('mousemove', e => {
+  if (lastPt !== 'mouse') { lgap = null; insL.hidden = true; return; }
   lgap = e.target.classList && e.target.classList.contains('tb') && !e.buttons ? lineGap(e.target, e.clientY) : null;
   if (lgap) {
     Object.assign(insL.style, { left: lgap.left + 'px', width: lgap.width + 'px', top: (lgap.y - 1) + 'px' });
@@ -3699,14 +3824,15 @@ board.addEventListener('mouseleave', () => { insL.hidden = true; board.classList
 board.addEventListener('scroll', () => { insL.hidden = true; }, { passive: true });
 board.addEventListener('mousedown', e => {
   // klik na granicu između dva retka teksta: novi prazan redak između njih
-  if (lgap && e.target === lgap.ta && e.button === 0 && !e.shiftKey) {
-    const g = lineGap(e.target, e.clientY);
-    if (g) {
-      e.preventDefault(); insL.hidden = true; lgap = null;
+  // (tek kad se tipka otpusti na istom mjestu, da se odavde može i označavati; dodir samo postavlja kursor)
+  if (lgap && e.target === lgap.ta && e.button === 0 && !e.shiftKey && lastPt === 'mouse' && e.detail === 1) {
+    const g = lineGap(e.target, e.clientY), x0 = e.clientX, y0 = e.clientY; insL.hidden = true; lgap = null;
+    if (g) addEventListener('mouseup', u => {
+      if (Math.hypot(u.clientX - x0, u.clientY - y0) > 3 || g.ta.selectionStart !== g.ta.selectionEnd) return;
       g.ta.focus(); g.ta.setSelectionRange(g.pos, g.pos); typeText(g.ta, '\n'); g.ta.setSelectionRange(g.pos, g.pos);
       fit(g.ta); save();
-      return;
-    }
+    }, { once: true });
+    return;
   }
   if (e.target !== board) return;
   const g = gapAt(e.clientY);

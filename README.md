@@ -1,12 +1,13 @@
 # EduCodeBoard
 
-Ploča za učenje programiranja: pisanje, pokretanje i izvođenje programa korak po korak te prijevod
-između pseudokoda, dijagrama toka, C-a, C++-a, C#-a, Jave, JavaScripta i Pythona.
+<a href="https://educodeboard.web.app" target="_blank">
+  <img src="public/images/header.png" height="240" alt="EduCodeBoard"/>
+</a>
 
-Aplikacija je u mapi `public` i radi u pregledniku, bez poslužiteljskog dijela.
+Web App:<br>https://educodeboard.web.app<br><br>
 
-## Postavljanje na Firebase Hosting
+## License
 
-    npm install -g firebase-tools
-    firebase login
-    firebase deploy --only hosting
+[![CC BY-NC-SA 4.0](https://licensebuttons.net/l/by-nc-sa/4.0/88x31.png)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+
+This project is licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).

@@ -2412,15 +2412,18 @@ function doneLines(T) { const s = new Set(); for (let i = 0; i < T.k; i++) if (T
 // i pomiče brojeve redaka u koracima dok ne stigne novo izvođenje
 function shiftSteps(el, c, ch, done) {
   const T = el._tr, a = ch.from.line, b = ch.to.line, norm = s => (el.dataset.lang === 'py' ? s.trimEnd() : s.trim());
+  // uređivanje: dokle je program bio došao i koji su retci bili izvedeni (vrijedi do sljedećeg koraka)
+  if (!T.ses) T.ses = { k: T.k, was: new Set(done) };
   const nw = ch.text.slice(); nw[0] = c.getLine(a).slice(0, ch.from.ch) + nw[0]; nw[nw.length - 1] += c.getLine(b).slice(ch.to.ch);
-  const mp = new Map(); let p = 0;
+  const mp = new Map(), gone = new Set(); let p = 0;
   for (let l = a; l <= b; l++) {
     const t = norm(c.getLine(l)); let j = p; while (j < nw.length && norm(nw[j]) !== t) j++;
     if (j < nw.length) { mp.set(l + 1, a + j + 1); p = j + 1; }
     else if (done.has(l + 1)) return l + 1;
-    else mp.set(l + 1, Math.min(l, a + nw.length - 1) + 1);
+    else gone.add(l + 1), mp.set(l + 1, Math.min(l, a + nw.length - 1) + 1);
   }
   const d = nw.length - 1 - (b - a), f = l => (l <= a ? l : l > b + 1 ? l + d : mp.get(l));
+  T.ses.was = new Set([...T.ses.was].filter(l => !gone.has(l)).map(f));
   if (d || [...mp].some(([x, y]) => x !== y)) {
     T.steps = T.steps.map(s => (s.l > a ? { ...s, l: f(s.l) } : s));
     if (T.hl !== null) { c.removeLineClass(T.hl, 'background', 'zb-cur'); c.removeLineClass(T.hl, 'gutter', 'zb-curg'); T.hl = null; }
@@ -2479,25 +2482,24 @@ function retrace(el, now, then) {
       else if (m.t === 'done') {
         end();
         if (el._tr !== T || T.gen !== gen) return;
-        if (!got || !got.steps.length) { delete T.pend; if (T.codeChanged) status(el, 'Kod se ne može izvesti: ' + String((got && got.err) || 'greška').split('\n')[0].slice(0, 160), true); return; }
+        const stay = () => { const l = T.steps[T.k].l - 1; if (T.hl === null && l >= 0 && l < el._cm.lineCount()) { T.hl = l; el._cm.addLineClass(l, 'background', 'zb-cur'); el._cm.addLineClass(l, 'gutter', 'zb-curg'); } };
+        if (!got || !got.steps.length) { stay(); delete T.pend; if (T.codeChanged) status(el, 'Kod se ne može izvesti: ' + String((got && got.err) || 'greška').split('\n')[0].slice(0, 160), true); return; }
+        // novi redci koji su se trebali izvesti do mjesta na kojem je program bio
+        const ses = T.codeChanged && T.ses, far = ses ? ses.k : T.k, L = new Set(ses && T.added ? [...T.added].map(h => el._cm.getLineNumber(h)).filter(l => l !== null && !ses.was.has(l + 1)).map(l => l + 1) : []), jn = got.steps.findIndex(s => L.has(s.l));
+        // redak se još piše: program ne dolazi ni do njega ni do dosadašnjeg koraka, pa ostaje dosadašnji prikaz
+        if (ses && got.err && (jn < 0 || jn > far) && got.steps.length - 1 < far) { stay(); delete T.pend; status(el, 'Kod se ne može izvesti: ' + String(got.err).split('\n')[0].slice(0, 160), true); return; }
         if (T.codeChanged) {
           // retci su se pomaknuli: oznake trenutnog retka se brišu i crtaju iznova
           const cm = el._cm; cm.operation(() => cm.eachLine(h => { cm.removeLineClass(h, 'background', 'zb-cur'); cm.removeLineClass(h, 'gutter', 'zb-curg'); cm.removeLineClass(h, 'background', 'zb-ret'); }));
           T.hl = null; T.rl = null; T.codeChanged = false; T.quiet = true;
         }
         if (got.bin) setBin(el, got.bin);
-        T.was = doneLines(T);
         Object.assign(T, { steps: got.steps, out: got.out, err: got.err, input, fl: got.fl || null });
         if (got.ee) T.edits = T.edits.filter(x => !(x.k === got.ee.k && x.n === got.ee.n && x.f === got.ee.f));
         // nakon promjene koda prikaz i kursor ostaju gdje jesu (bez skoka na trenutni redak)
         const q = T.quiet; T.quiet = false;
         // novi redak koji se trebao izvesti prije trenutnog koraka: program se izvodi ispočetka do tog retka
-        let k1 = Math.min(T.k, got.steps.length - 1);
-        if (q && T.added) {
-          const L = new Set([...T.added].map(h => el._cm.getLineNumber(h)).filter(l => l !== null && !T.was.has(l + 1)).map(l => l + 1)), j = got.steps.findIndex(s => L.has(s.l));
-          if (j >= 0 && j < k1) k1 = j;
-          T.added.clear();
-        }
+        const k1 = jn >= 0 && jn <= far ? jn : Math.min(far, got.steps.length - 1);
         showStep(el, k1, q);
         if (got.ee) status(el, 'Vrijednost varijable ' + got.ee.n + ' nije promijenjena: ' + got.ee.msg, true);
         if (then) then();
@@ -2720,6 +2722,7 @@ function showStep(el, k, quiet) {
   }
   const T = el._tr, cm = el._cm, n = T.steps.length;
   k = Math.max(0, Math.min(n - 1, k)); T.k = k;
+  if (!quiet) { T.ses = null; if (T.added) T.added.clear(); }
   // povratak prije koraka u kojem je vrijednost promijenjena u tablici: promjena se zaboravlja,
   // naredbe se nakon toga ponovno izvode (npr. cin zaista učitava brojeve)
   if (T.edits.some(e => e.k > k)) { T.edits = T.edits.filter(e => e.k <= k); retrace(el, true); }

@@ -21,11 +21,12 @@
       pair: list('first:K; second:V'),
       cin: list('ignore(); ignore(n, znak); getline(char*, n); get():char; peek():int; eof():bool; fail():bool; good():bool; clear()'),
       cout: list('precision(n); width(n); fill(znak); flush()'),
-      fin: list('is_open():bool; close(); open(naziv); eof():bool; fail():bool; good():bool; get():char; get(znak):bool; getline(char*, n); peek():int; ignore(); ignore(n, znak); clear(); seekg(položaj); tellg():int'),
-      fout: list('is_open():bool; close(); open(naziv); open(naziv, ios::app); fail():bool; good():bool; put(znak); flush(); clear(); seekp(položaj); tellp():int'),
-      fio: list('is_open():bool; close(); open(naziv, način); eof():bool; fail():bool; good():bool; get():char; peek():int; ignore(); clear(); seekg(položaj); seekp(položaj); tellg():int; tellp():int')
+      fin: list('is_open():bool; close(); open(naziv); eof():bool; fail():bool; good():bool; get():char; get(znak):bool; getline(char*, n); peek():int; ignore(); ignore(n, znak); clear(); seekg(položaj); tellg():int; read(char*, n) => read((char *)&?, sizeof(?)); gcount():int'),
+      fout: list('is_open():bool; close(); open(naziv); open(naziv, ios::app); fail():bool; good():bool; put(znak); flush(); clear(); seekp(položaj); tellp():int; write(char*, n) => write((char *)&?, sizeof(?))'),
+      fio: list('is_open():bool; close(); open(naziv, način); eof():bool; fail():bool; good():bool; get():char; peek():int; ignore(); clear(); seekg(položaj); seekp(položaj); tellg():int; tellp():int; read(char*, n) => read((char *)&?, sizeof(?)); write(char*, n) => write((char *)&?, sizeof(?))')
     },
     ps: {
+      dat: list('ulaz(x); ispis(x); izlaz(x); ulaz_binarno(x); ispis_binarno(x); pomakni(položaj); pomakni_na_kraj(); položaj():cijeli'),
       vec: list('dodaj(T); makniZadnji(); umetni(i, T); umetniSve(i, vektor); izbaci(i); izbaciOdDo(od, do); isprazni(); promijeniDuljinu(n)'),
       pair: list('prvi:K; drugi:V')
     },
@@ -300,6 +301,7 @@
       if (/^(HashMap|Map|TreeMap|dict)$/.test(h)) return [F0.map, { K: A[0], V: A[1] }];
       if (/^(HashSet|Set|set)$/.test(h)) return [F0.set, { T: A[0] }];
       if (/^(pair|par|Pair|Map\.Entry|Entry|SimpleEntry)$/.test(h)) return [F0.pair, { K: A[0], V: A[1] }];
+      if (h === 'datoteka') return [F0.dat, {}];
       if (h === 'Scanner') return [F0.scanner, {}]; if (h === 'istream') return [F0.cin, {}]; if (h === 'ostream') return [F0.cout, {}];
       if (lang === 'cpp' && /^[io]?fstream$/.test(h)) return [h === 'ifstream' ? F0.fin : h === 'ofstream' ? F0.fout : F0.fio, {}];
       if (h === 'file' && lang === 'py') return [F0.file, {}];

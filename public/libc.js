@@ -6,7 +6,7 @@ self.ZLib = (function () {
     cctype: 'isalpha isdigit isalnum isspace isblank isupper islower ispunct isxdigit iscntrl isgraph isprint toupper tolower',
     cstring: 'strlen strcpy strncpy strcat strncat strcmp strncmp strchr strrchr strstr strspn strcspn strpbrk strtok memset memcpy memmove memcmp',
     cstdlib: 'abs labs llabs atoi atof atol atoll strtol strtoll strtod rand srand qsort malloc calloc realloc free exit system RAND_MAX EXIT_SUCCESS EXIT_FAILURE',
-    cstdio: 'printf scanf puts gets putchar getchar sprintf snprintf sscanf fopen fclose fprintf fscanf fgets fputs fgetc fputc feof ferror rewind fseek ftell remove rename perror FILE EOF stdin stdout stderr',
+    cstdio: 'printf scanf puts gets putchar getchar sprintf snprintf sscanf fopen fclose fread fwrite fprintf fscanf fgets fputs fgetc fputc feof ferror rewind fseek ftell remove rename perror FILE EOF stdin stdout stderr',
     ctime: 'time clock CLOCKS_PER_SEC time_t clock_t',
     climits: 'INT_MAX INT_MIN UINT_MAX LONG_MAX LONG_MIN LLONG_MAX LLONG_MIN CHAR_MAX CHAR_MIN SHRT_MAX SHRT_MIN CHAR_BIT',
     cfloat: 'DBL_MAX DBL_MIN DBL_EPSILON FLT_MAX FLT_MIN FLT_EPSILON DBL_DIG FLT_DIG',

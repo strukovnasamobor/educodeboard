@@ -2522,26 +2522,27 @@ function oneTpl(P, res) {
 
 /* ---------- datoteke u pseudokodu s vektorima i dinamičkom memorijom: naredbe C++-a (za izvođenje; retci ostaju isti) ---------- */
 function psf2cpp(code, own) {
+  code = self.psFNorm(code);
   const ID = '[\\p{L}_][\\p{L}\\p{N}_]*', NB = '(?<![\\p{L}\\p{N}_.])', NA = '(?![\\p{L}\\p{N}_])', X = (s, f = 'gu') => new RegExp(s, f), strs = [], comm = [];
   let L = code.replace(/\r/g, '').split('\n').map(l => { l = l.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, m => { strs.push(m); return '\u0005' + (strs.length - 1) + '\u0005'; }); const c = typeof pComment === 'function' ? pComment(l) : l.indexOf('//'); if (c >= 0) { comm.push(l.slice(c)); l = l.slice(0, c) + '\u0006' + (comm.length - 1) + '\u0006'; } return l; });
   const all = L.join('\n'), H = new Set([...all.matchAll(X(NB + 'datoteka\\s+([^;)\\n]*)'))].flatMap(m => splitC(m[1]).map(p => (X('^&?\\s*(' + ID + ')', 'u').exec(p) || [])[1]).filter(Boolean)));
   for (const m of all.matchAll(X('(' + ID + ')\\s*=\\s*otvori\\s*\\('))) if (!own.has('otvori')) H.add(m[1]);
   const block = i => { let d = 0, s = ''; for (let k = i; k < L.length; k++) { s += L[k] + '\n'; for (const c of L[k]) if (c === '{') d++; else if (c === '}') d--; if (k > i && d <= 0 && s.includes('{')) break; } return s; };
-  const mode = s => { const m = /^\s*(čitanje|citanje|čitaj|pisanje|piši|dodavanje)\s*$/iu.exec(s || ''); return !m || /^[čc]it/iu.test(m[1]) ? 'r' : /^dod/iu.test(m[1]) ? 'a' : 'w'; };
+  const mode = s => self.pfMode(s) || 'r', KD = k => (/^p/.test(k) ? 2 : /^r/.test(k) ? 0 : 1);
   // vrsta toka: prema otvaranju ili uporabi
-  const kind = (n, txt) => { const o = X(NB + n + '\\s*=\\s*otvori\\s*\\([^;\\n]*?(?:,([^,;\\n]*))?\\)\\s*(?:;|$)', 'mu').exec(txt); if (o) return mode(o[1]) === 'r' ? 0 : 1; return X(NB + '(?:ispis|izlaz)\\s+' + n + NA, 'iu').test(txt) ? 1 : 0; }, T = ['ifstream', 'ofstream'];
-  const FN = { ima_ulaza: 'has', ima_redaka: 'hal', ima_znakova: 'hal', redak: 'red', ostatak: 'ost', 'sljedeći_znak': 'znk', sljedeci_znak: 'znk', postoji: 'pos', 'sadržaj': 'sad', sadrzaj: 'sad', 'obriši_datoteku': 'del', obrisi_datoteku: 'del', preimenuj: 'ren' };
-  const op = (a, k) => { const v = splitC(a); return '__zps_n(' + v[0] + ', ' + (k ? 1 : 0) + ')' + (mode(v[1]) === 'a' ? ', ios::app' : ''); };
+  const kind = (n, txt) => { const o = X(NB + n + '\\s*=\\s*otvori\\s*\\([^;\\n]*?(?:,([^,;\\n]*))?\\)\\s*(?:;|$)', 'mu').exec(txt); if (o) return KD(mode(o[1])); const w = X(NB + '(?:(?:ispis|izlaz)\\s+|_zp_isb\\(\\s*)' + n + NA, 'iu').test(txt); return w && X(NB + '(?:ulaz\\s+|(?!zatvori|_zp_)' + ID + '\\(\\s*|_zp_ulb\\(\\s*)' + n + NA, 'iu').test(txt) ? 2 : w ? 1 : 0; }, T = ['ifstream', 'ofstream', 'fstream'];
+  const FN = { _zp_ulb: 'ulb', _zp_isb: 'isb', _zp_pom: 'pom', _zp_kra: 'kra', _zp_pol: 'pol', ima_ulaza: 'has', ima_redaka: 'hal', ima_znakova: 'hal', redak: 'red', ostatak: 'ost', 'sljedeći_znak': 'znk', sljedeci_znak: 'znk', postoji: 'pos', 'sadržaj': 'sad', sadrzaj: 'sad', 'obriši_datoteku': 'del', obrisi_datoteku: 'del', preimenuj: 'ren' };
+  const op = (a, k) => { const v = splitC(a); const q = mode(v[1]), z = [...q.replace(/^[rwp]/, '')].map(c => (c === 'a' ? 'ios::app' : 'ios::binary')); return '__zps_n(' + v[0] + ', ' + (k === 1 || q.includes('a') ? 1 : 0) + ')' + (z.length ? ', ' + (k === 2 ? 'ios::in | ios::out | ' : '') + z.join(' | ') : ''); };
   let decl = new Set();
   L = L.map((l, i) => {
     const m0 = /^(\s*(?:\}\s*)?)([\s\S]*?)(\s*(?:\u0006\d+\u0006)?\s*)$/.exec(l), ind = m0[1], tail = m0[3]; let t = m0[2], m;
-    if (/^(?:funkcija|potprogram)(?![\p{L}\p{N}_])/iu.test(t)) { const b = block(i); decl = new Set(); t = t.replace(X(NB + 'datoteka\\s+&?\\s*(' + ID + ')'), (m, n) => { decl.add(n); return T[kind(n, b)] + ' &' + n; }); return ind + t + tail; }
+    if (/^(?:funkcija|potprogram)(?![\p{L}\p{N}_])/iu.test(t)) { const b = block(i); decl = new Set(); t = t.replace(X(NB + 'datoteka\\s+&?\\s*(' + ID + ')'), (m, n) => { decl.add(n); const hd = X('^\\S+\\s+(?:\\S+\\s+)?(' + ID + ')\\s*\\((.*)\\)', 'u').exec(t) || [], pi = splitC(hd[2] || '').findIndex(p => X('(?:^|[\\s&])' + n + '$', 'u').test(p.trim())), p2 = hd[1] && [...all.matchAll(X(NB + hd[1] + '\\s*\\(([^()\\n]*(?:\\([^()\\n]*\\)[^()\\n]*)*)\\)'))].some(c => { const a = (splitC(c[1])[pi] || '').trim(); return X('^' + ID + '$', 'u').test(a) && a !== n && X(NB + a + '\\s*=\\s*otvori').test(all) && kind(a, all) === 2; }); return T[p2 ? 2 : kind(n, b)] + ' &' + n; }); return ind + t + tail; }
     if (/^(?:početak|pocetak)(?![\p{L}\p{N}_])/iu.test(t)) decl = new Set();
     const semi = /;\s*$/.test(t) ? ';' : ';', b = t.replace(/;\s*$/, '');
     if ((m = X('^datoteka\\s+(.+)$', 'iu').exec(b))) {
-      t = splitC(m[1]).map(p => { const q = X('^(' + ID + ')\\s*(?:=\\s*otvori\\s*\\((.*)\\))?$', 'u').exec(p.trim()); if (!q) return p; decl.add(q[1]); const k = q[2] !== undefined ? (mode(splitC(q[2])[1]) === 'r' ? 0 : 1) : kind(q[1], L.slice(i).join('\n')); return T[k] + ' ' + q[1] + (q[2] !== undefined ? '(' + op(q[2], k) + ')' : ''); }).join('; ') + semi;
+      t = splitC(m[1]).map(p => { const q = X('^(' + ID + ')\\s*(?:=\\s*otvori\\s*\\((.*)\\))?$', 'u').exec(p.trim()); if (!q) return p; decl.add(q[1]); const k = q[2] !== undefined ? KD(mode(splitC(q[2])[1])) : kind(q[1], L.slice(i).join('\n')); return T[k] + ' ' + q[1] + (q[2] !== undefined ? '(' + op(q[2], k) + ')' : ''); }).join('; ') + semi;
     } else if ((m = X('^(' + ID + ')\\s*=\\s*otvori\\s*\\((.*)\\)$', 'u').exec(b)) && !own.has('otvori')) {
-      const k = mode(splitC(m[2])[1]) === 'r' ? 0 : 1, a = op(m[2], k); t = decl.has(m[1]) ? '__zps_z(' + m[1] + '); ' + m[1] + '.open(' + a + ');' : T[k] + ' ' + m[1] + '(' + a + ');'; decl.add(m[1]);
+      const k = KD(mode(splitC(m[2])[1])), a = op(m[2], k); t = decl.has(m[1]) ? '__zps_z(' + m[1] + '); ' + m[1] + '.open(' + a + ');' : T[k] + ' ' + m[1] + '(' + a + ');'; decl.add(m[1]);
     } else if ((m = /^(ulaz|izlaz|ispis)\s+(.+)$/iu.exec(b)) && H.has(splitC(m[2])[0])) {
       const k = m[1].toLowerCase(), a = splitC(m[2]), d = a.shift();
       t = k === 'ulaz' ? d + ' >> ' + a.join(' >> ') + ';' : d + (k === 'ispis' ? a.map(x => ' << (' + x + ')').join('') : (a.length ? ' << ' : '') + a.map(x => '(' + x + ')').join(' << \u0005S\u0005 << ') + ' << \u0005N\u0005') + ';';

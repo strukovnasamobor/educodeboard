@@ -2090,12 +2090,13 @@ function emitProgram(src, ast, fe, to) {
     return { s: '((' + wrap(a, 14) + M + bs + ') + ' + bs + ')' + M + bs, p: 14 };
   }
   // struktura kao vrijednost: (Ime){…} u C-u, Ime{…} u C++-u, {…} u pseudokodu, Ime(…) u Pythonu, new Ime(…) u JavaScriptu i Javi, new Ime { polje = … } u C#-u
+  const stCh = (a, t) => { const b = bare(a); return t === 'char' && !PY && !JS && b.type === 'Literal' && typeof b.value === 'string' && b.value.length === 1 ? "'" + (b.value === "'" ? "\\'" : b.value === '"' ? '"' : JSON.stringify(b.value).slice(1, -1)) + "'" : null; };
   function stNew(n, env) {
     const name = n.arguments[0].value, d = STRUCTS.get(name) || { fields: [] }, args = n.arguments.slice(1);
     const val = (a, i) => {
       const f = d.fields[i], b = bare(a);
       if (b.type === 'ArrayExpression' && f && /^arr:/.test(f.t) && (JAVA || CS)) return 'new ' + T.typeName(f.t.replace(/^(arr:)+/, '')) + '[] ' + ex(b, env).s;
-      return ex(a, env).s;
+      return stCh(a, f && f.t) || ex(a, env).s;
     };
     const vs = args.map(val);
     if (CSS && !args.length) return { s: csNew(name), p: 20 };
@@ -2111,7 +2112,7 @@ function emitProgram(src, ast, fe, to) {
   // početna vrijednost u vitičastim zagradama (C, C++, pseudokod): {a, {b, c}, {1, 2, 3}}
   function stInit(n, env) {
     const b = bare(n);
-    if (b.type === 'CallExpression' && calleeName(b) === '__new') return '{' + b.arguments.slice(1).map(a => stInit(a, env)).join(', ') + '}';
+    if (b.type === 'CallExpression' && calleeName(b) === '__new') return '{' + b.arguments.slice(1).map((a, i) => stCh(a, ((STRUCTS.get(b.arguments[0].value) || { fields: [] }).fields[i] || {}).t) || stInit(a, env)).join(', ') + '}';
     if (b.type === 'ArrayExpression') return '{' + b.elements.map(a => stInit(a, env)).join(', ') + '}';
     return ex(n, env).s;
   }
@@ -4857,5 +4858,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-26b' };
+self.ZTranslate = { translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-26c' };
 })();

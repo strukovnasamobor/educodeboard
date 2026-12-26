@@ -208,6 +208,29 @@ html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 .fem .now{color:var(--ink);background:#ffd23c2e;border-radius:2px}
 .fem .wr{background:#3fb95040;border-radius:2px}
 :is(.inm,.fem) .mk{display:inline-block;width:0;height:1.25em;vertical-align:-.25em;border-left:3px solid #ffd23c;margin:0 -3px 0 0;box-shadow:0 0 6px #ffd23c88}
+/* binarna datoteka: pomak, bajtovi heksadekadski i znakovi */
+.pn.hex textarea,.pn:not(.hex) .hx{display:none}
+.hx{position:relative;box-sizing:border-box;height:calc(var(--ioh,calc(var(--fs)*7.125)) + 18px);min-height:66px;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:calc(var(--fs)*.68)/1.55 "JetBrains Mono",Consolas,monospace;color:var(--ink);overflow:hidden;cursor:text}
+.hx:focus-within{border-color:var(--acc)}
+.hxg{flex:1;min-height:0;overflow:auto;padding:0 8px;scrollbar-width:thin}
+.hxg div{white-space:pre;width:max-content}
+.hxg .hxh{min-width:100%}
+.hxh{position:sticky;top:0;z-index:1;background:var(--bg);color:var(--acc);border-bottom:1px solid var(--line)}
+.hxo{color:var(--acc)}
+.hxg i{font-style:normal;padding:0 .3ch;border-radius:3px}
+.hxg i.g{margin-left:1ch}
+.hxg u{text-decoration:none;border-radius:2px}
+.hxg u:first-of-type{margin-left:1.5ch}
+.hxg .z{color:#737c85}
+.hxg .used{color:#5f676f}
+.hxg .now{background:#ffd23c40}
+.hxg .wr{background:#3fb95050}
+.hxg .cu{box-shadow:inset 3px 0 #ffd23c}
+.hxg .s{outline:1px solid var(--acc);background:#4ea1ff40}
+.hx:focus-within .s.e{background:var(--acc);color:#fff}
+.hxs{flex:none;border-top:1px solid var(--line);padding:2px 8px;color:var(--mut);white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.hxs b{color:var(--ink);font-weight:500}
+.hxi{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;pointer-events:none}
 .io textarea.trk{background:transparent;color:transparent;caret-color:var(--ink);position:relative}
 .io textarea.lock{color:var(--mut);cursor:not-allowed}
 /* Ulaz, Izlaz i datoteke jedno do drugoga (jednake širine), + desno; na malom zaslonu kartice */
@@ -550,7 +573,7 @@ CodeMirror.defineMode('pseudo', () => {
   const TY = new Set(['cijeli', 'znak', 'znakovi', 'decimalni', 'realni', 'logički', 'logicki', 'par', 'ntorka', 'vektor', 'datoteka']);
   const FN = new Set(['sqrt', 'sqr', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'min', 'max', 'rand', 'PI', 'decimale', 'duljina', 'sortiraj', 'obrni', 'ima_ulaza', 'veličinaod', 'promijeni', 'ponovi']);
   // rad s datotekama: samo ispred zagrade, a način otvaranja samo na kraju otvori(…, čitanje)
-  const FF = new Set(['otvori', 'zatvori', 'redak', 'ostatak', 'ima_redaka', 'ima_znakova', 'sljedeći_znak', 'postoji', 'sadržaj', 'obriši_datoteku', 'preimenuj']);
+  const FF = new Set(['otvori', 'zatvori', 'redak', 'ostatak', 'ima_redaka', 'ima_znakova', 'sljedeći_znak', 'postoji', 'sadržaj', 'obriši_datoteku', 'preimenuj', 'otvori_datoteku', 'zatvori_datoteku', 'ulaz_binarno', 'ispis_binarno', 'pomakni', 'pomakni_na_kraj', 'položaj']);
 const tok = st => {
     if (st.match(/^"(?:[^"\\]|\\.)*"?/) || st.match(/^'(?:[^'\\]|\\.)*'?/)) return 'string';
     if (st.match(/^\d+(?:\.\d+)?/)) return 'number';
@@ -559,7 +582,7 @@ const tok = st => {
       if (KW.has(w.toLowerCase())) return 'keyword';
       if (TY.has(w.toLowerCase())) return 'type';
       if (OP.has(w.toLowerCase()) || w === 'I') return 'operator-word';
-      if (FN.has(w) || FF.has(w) && st.match(/^\s*\(/, false) || /^(?:čitanje|pisanje|dodavanje)$/.test(w) && st.match(/^\s*\)/, false)) return 'builtin';
+      if (FN.has(w) || FF.has(w) && st.match(/^\s*\(/, false) || /^(?:dodavanje|(?:čitanje_pisanje|čitanje|pisanje)(?:_kraj|_binarna)*)$/.test(w) && st.match(/^\s*\)/, false)) return 'builtin';
       return 'variable';
     }
     st.next();
@@ -1696,12 +1719,12 @@ function run(el, trace) {
     else if (m.t === 'start') { status(el, 'Izvodi se…'); r.timer = setTimeout(() => stop(el, 'Prekinuto nakon 10 s — možda beskonačna petlja?'), LIMIT); }
     else if (m.t === 'out') print(el, m.s);
     else if (m.t === 'err') print(el, m.s, true);
-    else if (m.t === 'files') r.files = m.files;
-    else if (m.t === 'trace') { el._pending = m; m.f0 = f0; }
+    else if (m.t === 'files') { r.files = m.files; r.bin = m.bin; r.wr = m.wr; }
+    else if (m.t === 'trace') { el._pending = m; m.f0 = f0; if (m.bin) setBin(el, m.bin); }
     else if (m.t === 'done') {
       clearTimeout(r.timer); runs.delete(el); setRunning(el, false);
       if (r.py) pyBusy = null; else w.terminate();
-      if (r.files) setFiles(el, r.files, f0);
+      if (r.files) { setBin(el, r.bin, r.wr); setFiles(el, r.files, f0); }
       save();
       if (r.trace && el._pending) { const t = el._pending; el._pending = null; return enterStep(el, t); }
       status(el, m.ok ? 'Gotovo · ' + m.ms + ' ms' + (lang === 'java' ? ' · pojednostavljena Java u pregledniku' : lang === 'cs' ? ' · pojednostavljeni C# u pregledniku' : '') : 'Greška', !m.ok);
@@ -1709,7 +1732,7 @@ function run(el, trace) {
   };
   w.onerror = e => { e.preventDefault(); print(el, (e.message || 'Greška pri pokretanju') + '\n', true); stop(el, 'Greška'); };
   if (trace) el._seed = (Math.random() * 4294967296) >>> 0;
-  w.postMessage({ lang, code: el._cm.getValue(), input: el.querySelector('.in').value, trace: !!trace, seed: el._seed, files: f0 });
+  w.postMessage({ lang, code: el._cm.getValue(), input: el.querySelector('.in').value, trace: !!trace, seed: el._seed, files: f0, bin: binList(el) });
 }
 
 /* ---------- datoteke bloka ----------
@@ -1733,7 +1756,81 @@ function filePanel(el, f) {
   });
   ta.addEventListener('scroll', () => { const m = p.querySelector('.fem'); if (m) { m.scrollTop = ta.scrollTop; m.scrollLeft = ta.scrollLeft; } });
   new ResizeObserver(() => { if (el._tr) paintFe(el, false, p); }).observe(ta);
+  hexInit(el, p);
   return p;
+}
+/* ---------- HEX prikaz binarnih datoteka ----------
+   el._bin: { naziv: 1 (otvorena kao binarna) | 2 (korisnik odabrao HEX) | 0 (korisnik odabrao tekst) }
+   sadržaj je tekst u kojem je znak jedan bajt (0–255); datoteka sa slovima izvan toga prikazuje se kao UTF-8 i pri izmjeni pretvara u bajtove */
+const isBin = (el, f) => (el._bin && f in el._bin ? !!el._bin[f] : /\.bin$/i.test(f)), binList = el => fkeys(el).filter(f => isBin(el, f));
+function setBin(el, bin, wr) {
+  const B = { ...el._bin };
+  for (const f of wr || []) if (B[f] === 1 && !(bin || []).includes(f)) delete B[f];
+  for (const f of bin || []) if (!(f in B)) B[f] = 1;
+  if (Object.keys(B).length) el._bin = B; else delete el._bin;
+}
+const hx2 = (n, k = 2) => n.toString(16).toUpperCase().padStart(k, '0');
+// tekst → bajtovi; o[i]: mjesto i-tog znaka među bajtovima (samo ako se razlikuje)
+function toBytes(t) {
+  if (!/[^\x00-\xff]/.test(t)) return { b: Uint8Array.from(t, c => c.charCodeAt(0)), o: null };
+  const E = new TextEncoder(), o = []; let n = 0; for (const c of t) { for (let k = 0; k < c.length; k++) o.push(n); n += E.encode(c).length; } o.push(n);
+  return { b: E.encode(t), o };
+}
+const fromBytes = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.slice(i, i + 8192)); return s; };
+function hexInit(el, p) {
+  const d = document.createElement('div'); d.className = 'hx';
+  d.innerHTML = '<div class="hxg"></div><div class="hxs"></div><input class="fe hxi" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">';
+  p.append(d); p._s = { i: 0, n: 0, a: false };
+  const inp = d.querySelector('.hxi'), S = p._s, by = () => toBytes((el._files || {})[p.dataset.f] || '').b, can = () => !runs.has(el) && el._files && p.dataset.f in el._files;
+  const go = i => { S.i = Math.max(0, Math.min(by().length, i)); S.n = 0; hexDraw(el, p, true); };
+  const put = b => { const f = p.dataset.f, v = fromBytes(b); lastUndo = null; if (!isBin(el, f) || !el._bin || !(f in el._bin)) setBin(el, [f]); el._files = { ...el._files, [f]: v }; if (el._tr) fileEdit(el, f, v); save(); };
+  d.addEventListener('pointerdown', e => {
+    const c = e.target.closest('[data-i]'); if (!c && !e.target.closest('.hxg')) return;
+    if (!c) { const r = d.querySelector('.hxg').getBoundingClientRect(); if (e.clientX > r.left + d.querySelector('.hxg').clientWidth || e.clientY > r.top + d.querySelector('.hxg').clientHeight) return; }
+    S.x = [e.clientX, e.clientY, c ? +c.dataset.i : by().length, !!c && c.tagName === 'U'];
+  });
+  d.addEventListener('click', e => { if (!S.x || Math.hypot(e.clientX - S.x[0], e.clientY - S.x[1]) > 8) return; const [, , i, a] = S.x; S.x = null; S.a = a; inp.focus({ preventScroll: true }); go(i); });
+  inp.addEventListener('focus', () => hexDraw(el, p)); inp.addEventListener('blur', () => { S.n = 0; hexDraw(el, p); });
+  inp.addEventListener('keydown', e => {
+    e.stopPropagation(); if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const W = p._w || 16, mv = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -W, ArrowDown: W, PageUp: -W * 4, PageDown: W * 4 }[e.key], n = by().length;
+    if (mv !== undefined) { e.preventDefault(); if (S.i + mv >= 0 && (S.i + mv <= n || mv > 1)) go(S.i + mv); }
+    else if (e.key === 'Home') { e.preventDefault(); go(S.i - S.i % W); } else if (e.key === 'End') { e.preventDefault(); go(Math.min(n, S.i - S.i % W + W - 1)); }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); if (!can()) return; const at = e.key === 'Delete' ? S.i : S.i - 1, b = [...by()]; if (at < 0 || at >= b.length) return; b.splice(at, 1); S.i = at; S.n = 0; put(b); hexDraw(el, p, true); }
+    else if (e.key === 'Escape') inp.blur();
+  });
+  inp.addEventListener('input', () => {
+    const v = inp.value; inp.value = ''; if (!can() || !v) return; const b = [...by()];
+    if (S.a) for (const x of new TextEncoder().encode(v)) { b[S.i] = x; S.i++; }
+    else { let any = false; for (const c of v) { const h = parseInt(c, 16); if (Number.isNaN(h) || !/[0-9a-f]/i.test(c)) continue; any = true; const o = b[S.i] || 0; if (S.n) { b[S.i] = (o & 240) | h; S.i++; S.n = 0; } else { b[S.i] = (h << 4) | (o & 15); S.n = 1; } } if (!any) { if (v.trim()) toast('Upiši heksadekadske znamenke 0–9 i A–F; za znakove dodirni desni stupac'); return; } }
+    put(b); hexDraw(el, p, true);
+  });
+  new ResizeObserver(() => { if (p.classList.contains('hex')) hexDraw(el, p); }).observe(d);
+}
+function hexDraw(el, p, reveal) {
+  const f = p.dataset.f, t = el._files && el._files[f]; if (t === undefined) return;
+  const G = p.querySelector('.hxg'), Z = p.querySelector('.hxs'), inp = p.querySelector('.hxi'), S = p._s, w = p.clientWidth; if (!w) return;
+  const { b, o } = toBytes(t), n = b.length, at = c => (c === undefined ? undefined : o ? o[Math.min(c, o.length - 1)] : c), fo = document.activeElement === inp;
+  const T = el._tr, s = T && T.steps[T.k], q = T && T.k ? T.steps[T.k - 1] : null, rp = at(s && s.fr ? s.fr[f] : undefined), wp = rp === undefined ? at(s && s.fw ? s.fw[f] : undefined) : undefined, ch = s && T.ch && T.ch[f] ? T.ch[f].map(at) : null, pos = rp !== undefined ? rp : wp;
+  const r0 = rp !== undefined ? Math.min(rp, at(q && q.fr && q.fr[f] !== undefined ? q.fr[f] : 0)) : 0;
+  // širina znaka → 16, 8 ili 4 bajta u retku
+  const cw = parseFloat(getComputedStyle(G).fontSize) * .6, OW = n > 65536 ? 6 : 4, W = p._w = [16, 8].find(k => (OW + 2 + k * 2.6 + (k >= 8 ? 1 : 0) + 1.5 + k) * cw + 30 <= w) || 4;
+  S.i = Math.min(S.i, n);
+  const fc = fo || !T ? S.i : pos === undefined ? 0 : pos, CAP = 2048, a0 = n <= CAP ? 0 : Math.max(0, Math.min(fc - fc % 16 - CAP / 2, n - CAP + (16 - n % 16))), z0 = Math.min(n, a0 + CAP);
+  const cls = i => { let c = b[i] === 0 ? ' z' : ''; if (ch && i >= ch[0] && i < ch[1]) c += ' wr'; else if (rp !== undefined && i < rp) c += i >= r0 ? ' now' : ' used'; if (pos === i) c += ' cu'; if (i === S.i && (fo || !T)) c += ' s' + (fo ? ' e' : ''); return c; };
+  let h = '<div class="hxh">' + ' '.repeat(OW + 1) + Array.from({ length: W }, (_, i) => '<i' + (i === 8 ? ' class="g"' : '') + '>' + hx2(i) + '</i>').join('') + '</div>' + (a0 ? '<div class="hxo">… ' + a0 + ' B</div>' : '');
+  for (let r = a0; r <= z0; r += W) {
+    if (r === z0 && r % W === 0 && r !== n && n) break;
+    let x = '', y = ''; for (let i = r; i < r + W; i++) { const g = i % W === 8 ? ' g' : ''; if (i < z0) { const c = cls(i); x += '<i data-i="' + i + '" class="' + (c + g).trim() + '">' + hx2(b[i]) + '</i>'; const k = b[i]; y += '<u data-i="' + i + '" class="' + c.trim() + '">' + (k > 32 && k < 127 ? esc(String.fromCharCode(k)) : k === 32 ? ' ' : '·') + '</u>'; } else x += i === n ? '<i data-i="' + i + '" class="' + (cls(i) + g).trim().replace(/^z ?/, '') + '">  </i>' : '<i class="' + g.trim() + '">  </i>'; }
+    h += '<div><span class="hxo">' + hx2(r, OW) + '</span> ' + x + y + '</div>';
+  }
+  if (z0 < n) h += '<div class="hxo">… još ' + (n - z0) + ' B</div>';
+  if (p._hh !== h) { const st = G.scrollTop, sl = G.scrollLeft; p._hh = h; G.innerHTML = h; G.scrollTop = st; G.scrollLeft = sl; }
+  // vrijednosti od odabranog mjesta
+  const i = fo || !T || pos === undefined ? S.i : pos, V = new DataView(b.buffer, b.byteOffset, b.byteLength), u = (k, v) => k + ' <b>' + esc(v) + '</b>', dec = v => String(+v.toPrecision(7)).replace('.', ',');
+  const ih = [u('pomak', i)]; if (i < n) { ih.push(u('bajt', b[i])); if (i + 4 <= n) { ih.push(u('int', V.getInt32(i, true)), u('float', dec(V.getFloat32(i, true)))); } if (i + 8 <= n) ih.push(u('double', dec(V.getFloat64(i, true)))); } else ih.push('kraj datoteke');
+  Z.innerHTML = ih.join(' · ') + ' · ' + n + ' B'; inp.setAttribute('aria-label', 'Bajtovi datoteke ' + f);
+  if (reveal) { const c = G.querySelector(fo ? 'i.s' : '.cu,.wr'); if (c) { const y = c.offsetTop, hh = G.firstChild.offsetHeight; if (y < G.scrollTop + hh) G.scrollTop = Math.max(0, y - hh - 4); else if (y + c.offsetHeight > G.scrollTop + G.clientHeight) G.scrollTop = y + c.offsetHeight - G.clientHeight + 6; } }
 }
 function fdraw(el) {
   const L = el.querySelector('.ftl'), box = el.querySelector('.pns'); if (!L || el.querySelector('.fnm')) return;
@@ -1752,6 +1849,7 @@ function fdraw(el) {
     const h = '<span class="fn" title="' + esc(f) + '">' + esc(f) + '</span>' + dot(f) + fmnHtml(f), ph = p.querySelector('.ph'), ta = p.querySelector('.fe'); if (p._h !== h) { p._h = h; ph.innerHTML = h; }
     if (ta.value !== el._files[f]) { const st = ta.scrollTop, fo = document.activeElement === ta, c = ta.selectionStart; ta.value = el._files[f]; ta.scrollTop = el._tr ? ta.scrollHeight : st; if (fo) ta.setSelectionRange(c, c); }
     ta.setAttribute('aria-label', 'Sadržaj datoteke ' + f); ta.readOnly = runs.has(el);
+    p.classList.toggle('hex', isBin(el, f));
   });
   for (const p of box.children) p.classList.toggle('on', p.dataset.f === cur);
   paintFe(el);
@@ -1762,6 +1860,7 @@ function paintFe(el, reveal, only) {
   for (const P of only ? [only] : el.querySelectorAll('.fp')) {
     const f = P.dataset.f, ta = P.querySelector('.fe'), rp = s && s.fr ? s.fr[f] : undefined, wp = rp === undefined && s && s.fw ? s.fw[f] : undefined, ch = s && T.ch && T.ch[f];
     let m = P.querySelector('.fem');
+    if (P.classList.contains('hex')) { if (m) m.remove(); hexDraw(el, P, reveal); continue; }
     const on = rp !== undefined || wp !== undefined || !!ch;
     ta.classList.toggle('trk', on);
     if (!on) { if (m) m.remove(); continue; }
@@ -1859,10 +1958,11 @@ function nameFile(el, old) {
     if (ok) {
       const F = el._files || {};
       el._files = old ? Object.fromEntries(Object.entries(F).map(([k, t]) => [k === old ? n : k, t])) : { ...F, [n]: '' };
+      if (old && el._bin && old in el._bin) { el._bin = { ...el._bin, [n]: el._bin[old] }; delete el._bin[old]; }
       el._ft = n; save();
     }
     fdraw(el);
-    if (ok) { showFile(el, n); if (!old) pnOf(el, n).querySelector('.fe').focus({ preventScroll: true }); }
+    if (ok) { showFile(el, n); if (!old) pnOf(el, n).querySelector(isBin(el, n) ? '.hxi' : '.fe').focus({ preventScroll: true }); }
   };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); end(1); } else if (e.key === 'Escape') { e.preventDefault(); end(0); } });
   inp.addEventListener('blur', () => end(2));
@@ -1876,12 +1976,12 @@ const fmClose = () => { const m = $('#fmenu'); if (m) m.remove(); };
 function fileMenu(el, f, x, y) {
   fmClose();
   const m = document.createElement('div'); m.id = 'fmenu'; m.setAttribute('role', 'menu');
-  for (const [t, fn] of [['Preimenuj', () => nameFile(el, f)], ['Preuzmi', () => saveText(f, el._files[f], 'Datoteka preuzeta: ')], ['Obriši', () => delFile(el, f)]]) {
+  for (const [t, fn] of [['Preimenuj', () => nameFile(el, f)], [isBin(el, f) ? 'Prikaži kao tekst' : 'Prikaži kao HEX', () => { el._bin = { ...el._bin, [f]: isBin(el, f) ? 0 : 2 }; showFile(el, f); save(); }], ['Preuzmi', () => saveText(f, isBin(el, f) ? toBytes(el._files[f]).b : el._files[f], 'Datoteka preuzeta: ')], ['Obriši', () => delFile(el, f)]]) {
     const b = document.createElement('button'); b.textContent = t; b.setAttribute('role', 'menuitem'); b.addEventListener('click', () => { fmClose(); if (el._files && f in el._files) fn(); }); m.append(b);
   }
   document.body.append(m);
   m.style.left = Math.max(6, Math.min(x, innerWidth - m.offsetWidth - 6)) + 'px'; m.style.top = Math.max(6, y + m.offsetHeight > innerHeight - 6 ? y - m.offsetHeight - 30 : y) + 'px';
-  m.addEventListener('keydown', e => { const B = [...m.children], i = B.indexOf(document.activeElement); if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fmClose(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); B[(i + (e.key === 'ArrowDown' ? 1 : 2)) % 3].focus(); } });
+  m.addEventListener('keydown', e => { const B = [...m.children], i = B.indexOf(document.activeElement); if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fmClose(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); B[(i + (e.key === 'ArrowDown' ? 1 : B.length - 1)) % B.length].focus(); } });
   m.firstChild.focus();
 }
 addEventListener('pointerdown', e => { const m = $('#fmenu'); if (m && !m.contains(e.target) && !(e.target.closest && e.target.closest('.fmn'))) fmClose(); }, true);
@@ -2308,6 +2408,7 @@ function retrace(el, now, then) {
           const cm = el._cm; cm.operation(() => cm.eachLine(h => { cm.removeLineClass(h, 'background', 'zb-cur'); cm.removeLineClass(h, 'gutter', 'zb-curg'); cm.removeLineClass(h, 'background', 'zb-ret'); }));
           T.hl = null; T.rl = null; T.codeChanged = false; T.quiet = true;
         }
+        if (got.bin) setBin(el, got.bin);
         Object.assign(T, { steps: got.steps, out: got.out, err: got.err, input, fl: got.fl || null });
         if (got.ee) T.edits = T.edits.filter(x => !(x.k === got.ee.k && x.n === got.ee.n && x.f === got.ee.f));
         // nakon promjene koda prikaz i kursor ostaju gdje jesu (bez skoka na trenutni redak)
@@ -2318,7 +2419,7 @@ function retrace(el, now, then) {
       }
     };
     w.onerror = e => { e.preventDefault(); end(); };
-    w.postMessage({ lang, code: traceCode(el), input, trace: true, seed: T.seed, edits: T.edits, files: T.f0 });
+    w.postMessage({ lang, code: traceCode(el), input, trace: true, seed: T.seed, edits: T.edits, files: T.f0, bin: Object.keys(T.f0).filter(f => isBin(el, f)) });
   }, now ? 0 : 350);
 }
 function exitStep(el) {
@@ -2661,10 +2762,10 @@ function showStep(el, k, quiet) {
 /* ---------- state ---------- */
 const outOf = n => n.querySelector('.out').textContent;
 // izlaz i datoteke bloka (spremljena ploča, zalijepljeni zapis)
-function setExtra(el, o, fl) { if (o) { el.querySelector('.out').textContent = o; el._ft = ''; fdraw(el); } if (fl && Object.keys(fl).length) { el._files = fl; fdraw(el); } return el; }
+function setExtra(el, o, fl, fb) { if (fb && typeof fb === 'object') el._bin = fb; if (o) { el.querySelector('.out').textContent = o; el._ft = ''; fdraw(el); } if (fl && Object.keys(fl).length) { el._files = fl; fdraw(el); } return el; }
 function serialize() {
   return [...board.children].map(n => n._cm
-    ? { t: 'c', l: n.dataset.lang, c: n._cm.getValue(), i: n.querySelector('.in').value, ...(outOf(n) ? { o: outOf(n).slice(0, 20000) } : {}), ...(n._files ? { fl: n._files } : {}), ...(n._flow ? { f: n._flow } : {}), ...(n._tv && n._tv[n.dataset.lang] === n._cm.getValue() ? { tv: n._tv } : {}) }
+    ? { t: 'c', l: n.dataset.lang, c: n._cm.getValue(), i: n.querySelector('.in').value, ...(outOf(n) ? { o: outOf(n).slice(0, 20000) } : {}), ...(n._files ? { fl: n._files } : {}), ...(n._files && n._bin ? { fb: n._bin } : {}), ...(n._flow ? { f: n._flow } : {}), ...(n._tv && n._tv[n.dataset.lang] === n._cm.getValue() ? { tv: n._tv } : {}) }
     : n._s ? { t: 'i', l: n.dataset.lang, c: n._code, in: n._s.inputs, at: n._s.at, seed: n._s.seed, o: n._s.segs, w: n._s.wait }
     : { t: 't', v: n.value, ...(n._b && n._b.length ? { b: n._b } : {}), ...(n._u && n._u.length ? { u: n._u } : {}) });
 }
@@ -2679,8 +2780,8 @@ function load(blocks) {
   board.textContent = '';
   for (const b of blocks || []) {
     if (b.l === 'pseudo') b.l = 'ps';
-    if (b.t === 'f' || (b.t === 'c' && b.f)) { board.append(setExtra(makeFlow(b.t === 'f' ? b.d : b.f, b.i).el, b.o, b.fl)); continue; }
-    board.append(b.t === 'c' && LANGS[b.l] ? Object.assign(setExtra(makeCode(b.l, b.c, b.i).el, b.o, b.fl), b.tv ? { _tv: b.tv } : {}) : b.t === 'i' && LANGS[b.l] ? makeInline(b.l, b.c || '', b) : makeText(b.v || '', b.b, b.u));
+    if (b.t === 'f' || (b.t === 'c' && b.f)) { board.append(setExtra(makeFlow(b.t === 'f' ? b.d : b.f, b.i).el, b.o, b.fl, b.fb)); continue; }
+    board.append(b.t === 'c' && LANGS[b.l] ? Object.assign(setExtra(makeCode(b.l, b.c, b.i).el, b.o, b.fl, b.fb), b.tv ? { _tv: b.tv } : {}) : b.t === 'i' && LANGS[b.l] ? makeInline(b.l, b.c || '', b) : makeText(b.v || '', b.b, b.u));
   }
   if (!board.lastElementChild || !board.lastElementChild.classList.contains('tb')) board.append(makeText());
   requestAnimationFrame(refresh);
@@ -3120,13 +3221,15 @@ const FMARK = '~[^\\\\/:*?"<>|();]*[^\\\\/:*?"<>|();\\s]\\.[A-Za-z0-9]{1,8}';
 const BESC = new RegExp('^(\\s*)(\\\\*(?:@|<<|>>|' + FMARK + ')\\s*)$'), IESC = /^(\s*)(\\*%\s*)$/;
 const escL = (t, re) => t.split('\n').map(l => l.replace(re, '$1\\$2')).join('\n');
 const unescL = (L, re) => L.map(l => { const m = re.exec(l); return m && m[2][0] === '\\' ? m[1] + m[2].slice(1) : l; }).join('\n');
+// binarna datoteka u tekstu ploče: retci 0x 02 01 00 …
+const hexLines = c => { const b = toBytes(c).b, r = []; for (let i = 0; i < b.length; i += 16) r.push('0x ' + [...b.slice(i, i + 16)].map(x => hx2(x)).join(' ')); return r.join('\n'); };
 function blockText(n) {
   const cut = t => escL(t.replace(/\r/g, '').replace(/\n$/, ''), BESC);
   let r = '@' + (n._flow ? 'dijag\n' + escL(ZFlow.toPseudo(n._flow), BESC) : n.dataset.lang + '\n' + escL(n._cm.getValue(), BESC));
   const i = n.querySelector('.in').value, o = outOf(n);
   if (i.trim()) r += '\n>>\n' + cut(i);
   if (o) r += '\n<<\n' + cut(o);
-  for (const [f, c] of Object.entries(n._files || {})) r += '\n~' + f + '\n' + cut(c);
+  for (const [f, c] of Object.entries(n._files || {})) r += '\n~' + f + '\n' + (isBin(n, f) && c ? hexLines(c) : cut(c));
   return r + '\n@';
 }
 function inlineText(n) {
@@ -3165,7 +3268,7 @@ $('#dlAll').addEventListener('click', async () => {
 // spremanje teksta kao datoteke na računalo (ploča ili jedna datoteka bloka)
 async function saveText(filename, data, msg) {
   if (!dlUse) { // stranica otvorena izvan Claudea
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain;charset=utf-8' })); a.download = filename;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: typeof data === 'string' ? 'text/plain;charset=utf-8' : 'application/octet-stream' })); a.download = filename;
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return;
   }
   try {
@@ -3174,7 +3277,7 @@ async function saveText(filename, data, msg) {
     await d.save({ filename, data }); toast(msg + filename);
   } catch (e) {
     const c = e && e.code; if (c === 'declined') return;
-    toast(c === 'rate_limited' ? 'Pričekaj trenutak pa pokušaj ponovno' : c === 'host_unavailable' ? 'Ova aplikacija ne može spremiti datoteku; otvori ploču u pregledniku' : 'Preuzimanje nije uspjelo; kopiraj ploču kao tekst');
+    toast(c === 'rejected_extension' ? 'Ovdje se ne mogu preuzeti datoteke s nastavkom .' + filename.split('.').pop() + '; preimenuj je npr. u .txt' : c === 'rate_limited' ? 'Pričekaj trenutak pa pokušaj ponovno' : c === 'host_unavailable' ? 'Ova aplikacija ne može spremiti datoteku; otvori ploču u pregledniku' : 'Preuzimanje nije uspjelo; kopiraj ploču kao tekst');
   }
 }
 $('#copyAll').addEventListener('click', () => {
@@ -3192,8 +3295,8 @@ function blockParts(L) {
     const x = l.trim();
     if (x === '>>') cur = i = i || []; else if (x === '<<') cur = o = o || []; else if (fre.test(l)) cur = fl[x.slice(1).trim()] = []; else cur.push(l);
   }
-  for (const k in fl) fl[k] = unescL(fl[k], BESC);
-  return { c: unescL(cs, BESC), i: i ? unescL(i, BESC) : '', o: o ? unescL(o, BESC) + '\n' : '', fl };
+  const fb = {}; for (const k in fl) if (fl[k].some(l => l.trim()) && fl[k].every(l => /^\s*0x(?: [0-9A-F]{2})+\s*$|^\s*$/i.test(l))) { fl[k] = fromBytes(fl[k].join(' ').replace(/0x/gi, ' ').trim().split(/\s+/).map(x => parseInt(x, 16))); fb[k] = 1; } else fl[k] = unescL(fl[k], BESC);
+  return { c: unescL(cs, BESC), i: i ? unescL(i, BESC) : '', o: o ? unescL(o, BESC) + '\n' : '', fl, fb };
 }
 function pasteParts(t, old = true) {
   const ls = t.replace(/\r\n?/g, '\n').split('\n'), parts = [], off = [0];
@@ -3323,7 +3426,7 @@ function applyParts(ta, parts, raw, MB, MU, a0, a1) {
       continue;
     }
     let fm = null; if (p.l === 'dijag') { try { fm = JSON.parse(p.c); } catch (e) { fm = null; } if (!fm || !Array.isArray(fm.main)) fm = ZFlow.fromPseudo(p.c); }
-    const n = p.t === 'c' ? setExtra((p.l === 'dijag' ? makeFlow(fm, p.i) : makeCode(p.l, p.c, p.i)).el, p.o, p.fl) : p.l === 'dijag' ? makeFlow(fm).el : makeInline(p.l, p.c, p.st && { ...p.st, seed: newSeed() });
+    const n = p.t === 'c' ? setExtra((p.l === 'dijag' ? makeFlow(fm, p.i) : makeCode(p.l, p.c, p.i)).el, p.o, p.fl, p.fb) : p.l === 'dijag' ? makeFlow(fm).el : makeInline(p.l, p.c, p.st && { ...p.st, seed: newSeed() });
     at.after(n); at = n;
   }
   if (drop && ta.nextElementSibling) ta.remove(); // bez praznog retka iznad prvog bloka

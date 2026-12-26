@@ -36,7 +36,7 @@
   const ctx2d = document.createElement('canvas').getContext('2d');
   const FONT = '"JetBrains Mono", Consolas, monospace';
   // ugrađene funkcije pseudokoda i ključne riječi: za njih se ne stvara nova funkcija
-  const BUILTIN = new Set(['promijeni', 'decimale', 'ponovi', 'otvori', 'zatvori', 'redak', 'ostatak', 'ima_redaka', 'ima_znakova', 'sljedeći_znak', 'postoji', 'sadržaj', 'obriši_datoteku', 'preimenuj', 'sqrt', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'rint', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'sqr', 'duljina', 'sortiraj', 'obrni', 'min', 'max', 'rand', 'korijen', 'apsolutno', 'zaokruži', 'cijeli', 'decimalni', 'realni', 'znak', 'znakovi', 'logički', 'par', 'ntorka', 'ako', 'dok', 'za', 'i', 'ili', 'ne', 'mod', 'div', 'PI', 'I', 'ILI', 'NE', 'MOD', 'DIV', 'istina', 'laž', 'ima_ulaza', 'veličinaod']);
+  const BUILTIN = new Set(['promijeni', 'decimale', 'ponovi', 'otvori', 'zatvori', 'otvori_datoteku', 'zatvori_datoteku', 'redak', 'ostatak', 'ima_redaka', 'ima_znakova', 'sljedeći_znak', 'postoji', 'sadržaj', 'obriši_datoteku', 'preimenuj', 'sqrt', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'rint', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'sqr', 'duljina', 'sortiraj', 'obrni', 'min', 'max', 'rand', 'korijen', 'apsolutno', 'zaokruži', 'cijeli', 'decimalni', 'realni', 'znak', 'znakovi', 'logički', 'par', 'ntorka', 'ako', 'dok', 'za', 'i', 'ili', 'ne', 'mod', 'div', 'PI', 'I', 'ILI', 'NE', 'MOD', 'DIV', 'istina', 'laž', 'ima_ulaza', 'veličinaod']);
 
   // tekst u liku obojen kao pseudokod (iste boje kao u bloku koda)
   function paint(t) {
@@ -465,7 +465,7 @@
     };
     // definicije struktura (struktura Ime { … }) nisu koraci algoritma
     //   (čuvaju se u modelu i vraćaju u pseudokod na početku)
-    const structs = [];
+    const structs = [], FN = new Set([...String(text).matchAll(/(?<![\p{L}\p{N}_])datoteka\s+&?\s*([\p{L}_][\p{L}\p{N}_]*)/giu)].map(m => m[1]));
     text = String(text).replace(/^[ \t]*struktura[ \t]+([\p{L}_][\p{L}\p{N}_]*)\s*\{[^{}]*\}[ \t]*;?/gmu, (m, nm) => { structs.push({ name: nm, text: m.trim() }); return ''; });
     const STN = new Set(structs.map(x => x.name));
     for (const line of String(text).replace(/\r\n?/g, '\n').split('\n')) {
@@ -511,6 +511,9 @@
         if (nx && (m = nx.match(/^dok\s+(?:je\s+)?(.+)$/iu))) { x = m[1]; i++; }
         return { t: 'do', x, body };
       }
+      // rad s datotekama crta se pravokutnikom: ulaz d, x → d.ulaz(x)
+      if ((m = t.match(/^(ulaz|izlaz|ispis)\s+([\p{L}_][\p{L}\p{N}_]*)\s*(?:,\s*(.*))?$/iu)) && FN.has(m[2])) return { t: 'op', x: m[2] + '.' + m[1].toLowerCase() + '(' + (m[3] || '') + ')' };
+      if (/^datoteka\s[^=]*=\s*otvori/iu.test(t)) return { t: 'op', x: t };
       if ((m = t.match(/^ulaz(?:\s+(.*))?$/iu))) return { t: 'in', x: m[1] || '' };
       if ((m = t.match(/^(izlaz|ispis)(?:\s+(.*))?$/iu))) return m[1].toLowerCase() === 'ispis' ? { t: 'out', x: m[2] || '', k: 'ispis' } : { t: 'out', x: m[2] || '' };
       if (/^(?:break|prekid|prekini)$/iu.test(t)) return { t: 'brk', x: '' };

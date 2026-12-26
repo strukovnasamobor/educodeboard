@@ -38,11 +38,11 @@ const err = s => postMessage({ t: 'err', s: String(s) });
    ['a', naziv, dodano], ['s', naziv, cijeli sadržaj], ['d', naziv] */
 const FS = {
   m: new Map(), log: [], rd: {}, wd: {}, op: [], ed: [], k: 0, used: false,
-  init(o) { this.m = new Map(Object.entries(o || {}).map(([k, t]) => [k, { t: String(t).replace(/\r\n?/g, '\n') }])); this.log = []; this.rd = {}; this.wd = {}; this.op = []; this.ed = []; this.k = 0; this.used = false; this.wr = new Set(); },
+  init(o, bin) { const B = new Set(bin || []); this.m = new Map(Object.entries(o || {}).map(([k, t]) => [k, { t: B.has(k) ? String(t) : String(t).replace(/\r\n?/g, '\n') }])); this.b0 = B; this.log = []; this.rd = {}; this.wd = {}; this.op = []; this.ed = []; this.k = 0; this.used = false; this.wr = new Set(); this.bin = new Set(); },
   name: n => String(n).replace(/^(?:\.\/)+/, ''),
   // otvaranje: r čitanje, w pisanje, app dodavanje, trunc brisanje sadržaja, mk stvaranje
   open(n, o) {
-    n = this.name(n); this.used = true;
+    n = this.name(n); this.used = true; if (o.b) this.bin.add(n);
     let nd = this.m.get(n);
     if (!nd && (!o.mk || !n || /\/$/.test(n))) return null;
     if (!nd) { nd = { t: '' }; this.m.set(n, nd); this.log.push(['s', n, '']); this.wr.add(n); }
@@ -72,7 +72,7 @@ const FS = {
     if (nd.pend) nd.pend = Math.min(nd.pend, t.length); return true;
   },
   mark(s) { for (const e of this.ed) if (e.k === this.k) { this.used = true; this.edit(e.file, e.v); } this.k++; if (this.used) { s.f = this.log.length; s.fr = { ...this.rd }; s.fw = { ...this.wd }; this.lock = true; } return s; },
-  post() { if (this.used) postMessage({ t: 'files', files: Object.fromEntries([...this.m].map(([k, x]) => [k, x.t])), wr: [...this.wr] }); }
+  post() { if (this.used) postMessage({ t: 'files', files: Object.fromEntries([...this.m].map(([k, x]) => [k, x.t])), wr: [...this.wr], bin: [...this.bin] }); }
 };
 // program koristi datoteke (u jezicima u kojima ih ploča podržava)
 const usesFiles = (lang, code) => {
@@ -109,6 +109,7 @@ const hrRun = (s, lang, code) => (lang === 'c' || lang === 'cpp' ? self.ZHint.ms
 onmessage = async e => {
   let { code, input } = e.data;
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang;
+  if (lang === 'pseudo' && !e.data.check) code = psFNorm(code);
   ENC = false;
   if (/^(c|cpp|java|cs)$/.test(lang) && /[^\x00-\x7f]/.test(code)) { const x = encIds(code, e.data.check); ENC = x !== code && !e.data.check; code = x; }
   if (lang === 'js') code = jsMod(code);
@@ -117,7 +118,7 @@ onmessage = async e => {
   if (e.data.check) { let errs = []; try { errs = await checkSyntax(lang, code); } catch (x) { errs = []; } postMessage({ t: 'check', id: e.data.id, errs, py: lang === 'py' }); return; }
   const t0 = performance.now();
   let ok = true;
-  FS.init(e.data.files);
+  FS.init(e.data.files, e.data.bin);
   self.__zbInl = !!e.data.inline;
   if (e.data.inline && usesFiles(lang, code)) { err('Datoteke rade samo u blok kodu: pretvori ovaj kod u blok kod.'); postMessage({ t: 'done', ok: false, ms: 0 }); return; }
   if (e.data.trace) {
@@ -154,14 +155,15 @@ function pyWalk(d, f) { for (const n of py.FS.readdir(d)) { if (n === '.' || n =
 function pyFsIn(code) {
   const F = py.FS;
   F.chdir('/'); if (F.analyzePath(PYD).exists) pyWalk(PYD, (p, d) => (d ? F.rmdir(p) : F.unlink(p))); else F.mkdir(PYD);
-  for (const [n, x] of FS.m) { try { const p = PYD + '/' + n.replace(/^\/+/, ''), k = p.lastIndexOf('/'); F.mkdirTree(p.slice(0, k)); F.writeFile(p, x.t); } catch (e) { /* neispravan naziv */ } }
-  F.chdir(PYD); FS.used = usesFiles('py', code);
+  for (const [n, x] of FS.m) { try { const p = PYD + '/' + n.replace(/^\/+/, ''), k = p.lastIndexOf('/'); F.mkdirTree(p.slice(0, k)); F.writeFile(p, FS.b0.has(n) && !/[^\x00-\xff]/.test(x.t) ? Uint8Array.from(x.t, c => c.charCodeAt(0)) : x.t); } catch (e) { /* neispravan naziv */ } }
+  F.chdir(PYD); FS.used = usesFiles('py', code); for (const m of code.matchAll(/\bopen\s*\(\s*(["'])([^"'\n]+)\1\s*,\s*(?:mode\s*=\s*)?["'][rwax+]*b/g)) FS.bin.add(FS.name(m[2]));
 }
 // zapisi bez close() spremaju se na kraju programa kao u pravom Pythonu
+const pyTxt = (n, b) => { const raw = () => { let s = ''; for (const c of b) s += String.fromCharCode(c); return s; }; if (FS.bin.has(n)) return raw(); try { return new TextDecoder('utf-8', { fatal: true }).decode(b).replace(/\r\n/g, '\n'); } catch (e) { FS.bin.add(n); return raw(); } };
 function pyFsOut() {
   if (!FS.used) return;
   try { py.runPython('import gc, io\nfor _o in gc.get_objects():\n    try:\n        if isinstance(_o, (io.TextIOWrapper, io.BufferedWriter, io.BufferedRandom)) and not _o.closed and _o.writable(): _o.flush()\n    except Exception: pass\n', { globals: py.globals.get('dict')() }); } catch (e) { /* već zatvoreno */ }
-  const m = new Map(); pyWalk(PYD, (p, d) => { if (!d) m.set(p.slice(PYD.length + 1), { t: new TextDecoder().decode(py.FS.readFile(p)).replace(/\r\n/g, '\n') }); });
+  const m = new Map(); pyWalk(PYD, (p, d) => { if (!d) m.set(p.slice(PYD.length + 1), { t: pyTxt(p.slice(PYD.length + 1), py.FS.readFile(p)) }); });
   for (const [k, x] of m) if (!FS.m.has(k) || FS.m.get(k).t !== x.t) FS.wr.add(k);
   for (const k of FS.m.keys()) if (!m.has(k)) FS.wr.add(k);
   FS.m = new Map([...[...FS.m.keys()].filter(k => m.has(k)).map(k => [k, m.get(k)]), ...[...m].filter(([k]) => !FS.m.has(k))]);
@@ -1043,6 +1045,12 @@ function cppFiles(code) {
       if (m[k] !== ',') break; k++;
     }
   }
+  // d.read((char *)&x, n), d.write(reinterpret_cast<const char *>(&x), n), fread((void *)…): pretvorba pokazivača nije potrebna
+  for (const x of m.matchAll(/(?:\.\s*(read|write)|\b(?:fread|fwrite))\s*\(\s*(\(\s*(?:const\s+)?(?:unsigned\s+)?(?:char|void)\s*\*\s*\)|(?:reinterpret_cast|static_cast)\s*<\s*(?:const\s+)?(?:unsigned\s+)?(?:char|void)\s*\*\s*>)/g)) {
+    const o = x.index + x[0].length - x[2].length; if (!x[1]) { ed.push([o, o + x[2].length, '']); continue; }
+    const q = /([\w\])]+)\s*$/.exec(m.slice(0, x.index)), n = q && /(?:\w+(?:\[[^\]]*\])?)$/.exec(q[1]); if (!n) continue;
+    const b = x.index - q[0].length + q[1].length - n[0].length; ed.push([b, o + x[2].length, '__zbbin(' + n[0] + ', ' + (x[1] === 'read' ? 0 : 1) + ', ']);
+  }
   self.__zbWs = false;
   for (const x of m.matchAll(/(>>\s*)(?:std\s*::\s*)?ws(?=\s*(?:\)|;|>>|,))/g)) self.__zbWs = true, ed.push([x.index + x[1].length, x.index + x[0].length, '__zbws']);
   // brisanje i promjena naziva (remove postoji i u <algorithm>)
@@ -1056,6 +1064,24 @@ self.__zbFileLoad = rt => {
   const chr = v => String.fromCharCode(v < 0 && v >= -128 ? v + 256 : v);
   // niz znakova: upis teksta u char[] ili char *
   const setChars = (p, s, w) => { const a = p.v.target, k = p.v.position || 0; if (!Array.isArray(a)) bad(w + ': očekuje se niz znakova'); if (a.length - k <= s.length) bad(w + ': tekst od ' + s.length + ' znakova ne stane u niz od ' + (a.length - k) + ' znakova'); for (let i = 0; i <= s.length; i++) a[k + i].v = rt.val(rt.charTypeLiteral, i < s.length ? s.charCodeAt(i) : 0, true).v; };
+  // binarni zapis: varijabla, polje ili struktura kao bajtovi u memoriji (little endian, poravnanje kao 64-bitni gcc)
+  const BW = { bool: 1, char: 1, 'signed char': 1, 'unsigned char': 1, short: 2, 'short int': 2, 'unsigned short': 2, 'unsigned short int': 2, int: 4, 'unsigned int': 4, unsigned: 4, float: 4, long: 8, 'long int': 8, 'unsigned long': 8, 'unsigned long int': 8, 'long long': 8, 'long long int': 8, 'unsigned long long': 8, 'unsigned long long int': 8, double: 8, 'long double': 8 };
+  const leaves = (o, at, L) => { // → [veličina, poravnanje]
+    const t = o.t;
+    if (t.type === 'pointer' && t.ptrType === 'array' || o.v && Array.isArray(o.v.target) && t.ptrType !== 'normal') { let p = at, g = 1; for (const x of o.v.target) { const [n, q] = leaves(x, p, L); p += n; g = Math.max(g, q); } return [p - at, g]; }
+    if (t.type === 'primitive' || rt.isPrimitiveType(t)) { const n = BW[t.name] || 4; L.push({ o, at, n, f: /float|double/.test(t.name), u: /unsigned|bool/.test(t.name) }); return [n, n]; }
+    if (t.type === 'class' && o.v && o.v.members && !/^(?:string|vector|map|set|pair|tuple|[io]?f?stream)/.test(t.name) && Object.keys(o.v.members).length) { let p = at, g = 1; for (const k in o.v.members) { const M = [], [n, q] = leaves(o.v.members[k], 0, M); p = at + Math.ceil((p - at) / q) * q; for (const x of M) { x.at += p; L.push(x); } p += n; g = Math.max(g, q); } return [Math.ceil((p - at) / g) * g, g]; }
+    return bad('binarni zapis: ' + (t.name === 'string' ? 'string nema stalnu veličinu; zapiši njegovu duljinu i znakove (s.c_str(), s.length())' : 'tip ' + rt.makeTypeString(t) + ' ne može se zapisati kao niz bajtova'));
+  };
+  const pack = (L, sz) => { const b = new Uint8Array(sz), d = new DataView(b.buffer); for (const { o, at, n, f } of L) { if (at + n > sz) continue; const v = Number(o.v); if (f) n === 4 ? d.setFloat32(at, v, true) : d.setFloat64(at, v, true); else if (n === 8) d.setBigInt64(at, BigInt(Math.trunc(v)), true); else n === 1 ? d.setInt8(at, v) : n === 2 ? d.setInt16(at, v, true) : d.setInt32(at, v, true); } return String.fromCharCode(...b); };
+  const unpack = (L, s) => { const b = new Uint8Array([...s].map(c => c.charCodeAt(0) & 255)), d = new DataView(b.buffer); for (const { o, at, n, f, u } of L) { if (at + n > s.length) continue; const v = f ? (n === 4 ? d.getFloat32(at, true) : d.getFloat64(at, true)) : n === 8 ? Number(d.getBigInt64(at, true)) : n === 1 ? (u ? d.getUint8(at) : d.getInt8(at)) : n === 2 ? (u ? d.getUint16(at, true) : d.getInt16(at, true)) : u ? d.getUint32(at, true) : d.getInt32(at, true); o.v = v; if (o.un) o.un = false; } };
+  // slova izvan bajta (č, ž…) u datoteci postaju UTF-8 bajtovi
+  const bytes = f => { FS.bin.add(f.n); const t = f.nd.t; if (!/[^\x00-\xff]/.test(t)) return; const u = x => String.fromCharCode(...new TextEncoder().encode(x)), p = u(t.slice(0, f.pos)).length; f.nd.t = u(t); if (FS.m.get(f.n) === f.nd) FS.log.push(['s', f.n, f.nd.t]); FS.at(f, p); };
+  // p: pokazivač (&x, polje) ili sama vrijednost; size: broj bajtova (bez njega cijela vrijednost)
+  const blk = (p, size) => { const L = []; let sz; if (p.t.type === 'pointer' && p.t.ptrType === 'normal' || p.v && p.v.target) { const g = p.v.target; if (!g) bad('binarni zapis: pokazivač je NULL'); if (Array.isArray(g)) { let q = 0; for (let i = p.v.position || 0; i < g.length && (size === undefined || q < size); i++) q += leaves(g[i], q, L)[0]; sz = q; } else sz = leaves(g, 0, L)[0]; } else sz = leaves(p, 0, L)[0];
+    if (L.length === 1 && !L[0].f && [1, 2, 4, 8].includes(size)) sz = L[0].n = size; if (size !== undefined && size > sz) bad('binarni zapis: traži se ' + size + ' bajtova, a podatak ih ima ' + sz); return [L, size === undefined ? sz : size]; };
+  const bRead = (f, p, size) => { bytes(f); const [L, n] = blk(p, size), s = f.nd.t.substr(f.pos, n); unpack(L, s); FS.at(f, f.pos + s.length); f.gc = s.length; return s.length === n; };
+  const bWrite = (f, p, size) => { bytes(f); if (p.t.type === 'class' && p.t.name === 'string') { const s = String.fromCharCode(...new TextEncoder().encode(strOf(rt, p))); FS.put(f, s); return; } const [L, n] = blk(p, size); FS.put(f, pack(L, n)); };
   const io = rt.config.stdio;
   // čitanje: zajedničko za tokove i FILE; na kraju datoteke postavlja eof kao pravi program
   const skip = f => { const t = f.nd.t; let p = f.pos; while (p < t.length && /\s/.test(t[p])) p++; if (p >= t.length) f.eof = true; FS.at(f, p); };
@@ -1065,7 +1091,7 @@ self.__zbFileLoad = rt => {
   const iosOpen = (k, n, md) => {
     const o = k === 0 ? 8 : k === 1 ? 16 : 24; let m = md ? md.v | (k === 0 ? 8 : k === 1 ? 16 : 0) : o;
     const app = !!(m & 1), r = !!(m & 8), w = !!(m & 16) || app;
-    return FS.open(strOf(rt, n), { r, w, app, ate: !!(m & 2), trunc: !!(m & 32) || (w && !r && !app), mk: app || !!(m & 32) || (w && !r) });
+    return FS.open(strOf(rt, n), { r, w, app, b: !!(m & 4), ate: !!(m & 2), trunc: !!(m & 32) || (w && !r && !app), mk: app || !!(m & 32) || (w && !r) });
   };
   if (rt.scope[0].variables.cout && !rt.__zbFt) {
     rt.__zbFt = true;
@@ -1109,7 +1135,8 @@ self.__zbFileLoad = rt => {
       ignore: (r, x, n, d) => read(x, f => { let k = n ? n.v : 1; const t = f.nd.t, dc = d ? chr(d.v) : null; let p = f.pos; while (k-- > 0) { if (p >= t.length) { f.eof = true; break; } if (t[p++] === dc) break; } FS.at(f, p); }),
       getline: (r, x, c, n, d) => common_getline(x, c, n, d, false),
       rdbuf: (r, x) => { const f = st(x); if (!f.nd) return mkStr(rt, ''); const s = f.nd.t.slice(f.pos); FS.at(f, f.nd.t.length); return mkStr(rt, s); },
-      seekg: seek, tellg: tell
+      seekg: seek, tellg: tell,
+      read: (r, x, p, n) => read(x, f => { if (!bRead(f, p, n.v)) f.eof = f.fail = true; }), gcount: (r, x) => I(st(x).gc || 0)
     };
     inp.putback = inp.unget;
     const common_getline = (x, c, n, d, keep) => read(x, f => {
@@ -1118,7 +1145,7 @@ self.__zbFileLoad = rt => {
       if (s.length > n.v - 1) { s = s.slice(0, n.v - 1); f.eof = false; FS.at(f, p0 + s.length); if (!keep) f.fail = true; } else if (keep && !f.eof) FS.at(f, f.pos - 1);
       setChars(c, s, 'getline');
     });
-    const outp = { put: (r, x, c) => { wrt(x)(chr(c.v)); return x; }, write: (r, x, s, n) => { wrt(x)(strOf(rt, s).slice(0, n.v)); return x; }, seekp: seek, tellp: tell };
+    const outp = { put: (r, x, c) => { wrt(x)(chr(c.v)); return x; }, write: (r, x, s, n) => { const f = st(x); if (rt.isStringType(s.t) || s.t.type === 'class') { if (f.nd && f.w) FS.bin.add(f.n); wrt(x)(strOf(rt, s).slice(0, n.v)); } else if (!f.nd || !f.w || f.fail) f.fail = true; else bWrite(f, s, n.v); return x; }, seekp: seek, tellp: tell };
     const wrt = x => s => { const f = st(x); if (!f.nd || !f.w || f.fail) { f.fail = true; return; } FS.put(f, s); };
     for (const T of ['ifstream', 'ofstream', 'fstream']) {
       const H = {}, k = K[T]; TY[T] = { type: 'class', name: T };
@@ -1137,6 +1164,7 @@ self.__zbFileLoad = rt => {
       rt.regOperator((r, x) => B(!st(x).fail), TY[T], 'bool', [], rt.boolTypeLiteral);
       if (k !== 1) for (const a of [[TY[T], rt.__zbStrT], [TY[T], rt.__zbStrT, rt.charTypeLiteral]]) rt.regFunc(gl, 'global', 'getline', a, TY[T]);
     }
+    rt.regFunc((r, _, x, k, p, n) => { const f = st(x); if (k.v) { if (!f.nd || !f.w || f.fail) f.fail = true; else bWrite(f, p, n && n.v); return x; } return read(x, f => { if (!bRead(f, p, n && n.v)) f.eof = f.fail = true; }); }, 'global', '__zbbin', ['?'], TY.fstream);
     rt.regFunc((r, _, k, n, md) => ({ t: TY[['ifstream', 'ofstream', 'fstream'][k.v]], v: { members: {}, f: n ? iosOpen(k.v, n, md) || Object.assign(shut(), { fail: true }) : shut() }, left: false }), 'global', '__zbfo', ['?'], TY.ifstream);
     for (const n of ['istream', 'ostream']) { const H = rt.types[rt.getTypeSignature({ type: 'class', name: n })].handlers; if (!H['o(&)']) H['o(&)'] = { default: (r, x) => rt.val(rt.normalPointerType(x.t), rt.makeNormalPointerValue(x)) }; }
     // void f(istream &in), void f(ostream &out): prima cin/cout i datoteke
@@ -1159,7 +1187,7 @@ self.__zbFileLoad = rt => {
   };
   const emit = (f, s) => { if (f.std) { io.write(s); return true; } if (!f.w) { f.fail = true; return false; } FS.put(f, s); return true; };
   const txt = (fmt, a, w) => { const h = rt.types[rt.getTypeSignature('global')].handlers.printf, w0 = io.write; let s = ''; io.write = x => { s += x; }; try { rt.getCompatibleFunc('global', 'printf', [fmt, ...a])(rt, null, fmt, ...a); } finally { io.write = w0; } return s; };
-  add('fopen', (r, _, n, m) => { const q = strOf(rt, m).replace(/[bt]/g, ''); if (!/^[rwa]\+?$/.test(q)) bad('fopen: nepoznat način otvaranja "' + q + '"'); const pl = q[1] === '+', c = q[0], f = FS.open(strOf(rt, n), { r: c === 'r' || pl, w: c !== 'r' || pl, app: c === 'a', trunc: c === 'w', mk: c !== 'r' }); return f ? mkF(f) : rt.val(PT, rt.makeNormalPointerValue(null)); }, PT);
+  add('fopen', (r, _, n, m) => { const q0 = strOf(rt, m), q = q0.replace(/[bt]/g, ''); if (!/^[rwa]\+?$/.test(q)) bad('fopen: nepoznat način otvaranja "' + q + '"'); const pl = q[1] === '+', c = q[0], f = FS.open(strOf(rt, n), { b: q0.includes('b'), r: c === 'r' || pl, w: c !== 'r' || pl, app: c === 'a', trunc: c === 'w', mk: c !== 'r' }); return f ? mkF(f) : rt.val(PT, rt.makeNormalPointerValue(null)); }, PT);
   add('fclose', (r, _, p) => { F(p, 'fclose'); p.v.target.v.f = null; return I(0); });
   add('fprintf', (r, _, p, fmt, ...a) => { const s = txt(fmt, a); return I(emit(F(p, 'fprintf'), s) ? s.length : -1); });
   add('fputs', (r, _, s, p) => I(emit(F(p, 'fputs'), strOf(rt, s)) ? 1 : -1));
@@ -1169,6 +1197,8 @@ self.__zbFileLoad = rt => {
   const go = (f, p) => { if (f === inS) f.pos = p; else FS.at(f, p); };
   for (const n of ['fgetc', 'getc']) add(n, (r, _, p) => I(getc(F(p, n))));
   add('ungetc', (r, _, c, p) => { const f = F(p, 'ungetc'); if (c.v === -1) return I(-1); if (f === inS) self.__zbScanfSet && self.__zbScanfSet(chr(c.v) + f.nd.t); else if (f.pos > 0) { f.eof = false; FS.at(f, f.pos - 1); } return I(c.v); });
+  add('fread', (r, _, p, z, n, q) => { const f = F(q, 'fread'); if (!rdable(f)) return I(0); bRead(f, p, z.v * n.v); if (f.gc < z.v * n.v) f.eof = true; return I(Math.floor(f.gc / z.v)); });
+  add('fwrite', (r, _, p, z, n, q) => { const f = F(q, 'fwrite'); if (f.std || !f.w) { f.fail = true; return I(0); } bWrite(f, p, z.v * n.v); return n; });
   add('fgets', (r, _, s, n, p) => {
     const f = F(p, 'fgets'), nul = rt.val(rt.normalPointerType(rt.charTypeLiteral), rt.makeNormalPointerValue(null)); if (!rdable(f)) return nul;
     const t = f.nd.t, a = f.pos; if (a >= t.length) { f.eof = true; return nul; }
@@ -1218,6 +1248,10 @@ self.__zbFileLoad = rt => {
     add('__zps_red', (r, _, x, d) => { const f = st(x, 'redak'); if (d) { f.pos = nw(f); } if (f.pos >= f.nd.t.length) end(f); return str(line(f, d ? (rt.isPrimitiveType(d.t) ? chr(d.v) : strOf(rt, d)) : '\n')); }, S);
     add('__zps_ost', (r, _, x) => { const f = st(x, 'ostatak'), s = f.nd.t.slice(f.pos); FS.at(f, f.nd.t.length); return str(s); }, S);
     add('__zps_znk', (r, _, x) => { const f = st(x, 'sljedeći_znak'); if (f.pos >= f.nd.t.length) end(f); const c = f.nd.t.charCodeAt(f.pos); FS.at(f, f.pos + 1); return rt.val(rt.charTypeLiteral, c); }, rt.charTypeLiteral);
+    const BF = (x, w, k) => { const f = st(x, w); if (!f[k]) bad('Datoteka „' + f.n + '” otvorena je za ' + (k === 'r' ? 'pisanje, a ne za čitanje.' : 'čitanje, a ne za pisanje.')); return f; };
+    add('__zps_ulb', (r, _, x, v) => { const f = BF(x, 'ulaz_binarno', 'r'); if (v.t.type === 'class' && v.t.name === 'string') bad('ulaz_binarno: tekst nema stalnu veličinu; čitaj znak po znak.'); if (!bRead(f, v)) end(f); }, V);
+    add('__zps_isb', (r, _, x, v) => { bWrite(BF(x, 'ispis_binarno', 'w'), v); }, V);
+    add('__zps_pom', (r, _, x, p) => { const f = st(x, 'pomakni'); f.eof = false; FS.at(f, Math.max(0, Math.min(f.nd.t.length, p.v))); }, V); add('__zps_kra', (r, _, x) => { const f = st(x, 'pomakni_na_kraj'); f.eof = false; FS.at(f, f.nd.t.length); }, V); add('__zps_pol', (r, _, x) => I(st(x, 'položaj').pos));
     add('__zps_pos', (r, _, n) => B(FS.m.has(FS.name(strOf(rt, n)))), rt.boolTypeLiteral);
     add('__zps_sad', (r, _, n) => { const s = strOf(rt, n); if (!FS.m.has(FS.name(s))) bad('Datoteka „' + s + '” ne postoji (dodaj je gumbom +).'); const f = FS.open(s, 'r'), t = f.nd.t; FS.at(f, t.length); return str(t); }, S);
     add('__zps_del', (r, _, n) => { FS.del(strOf(rt, n)); }, V); add('__zps_ren', (r, _, a, b) => { FS.ren(strOf(rt, a), strOf(rt, b)); }, V);
@@ -1505,7 +1539,7 @@ function cppPre(code) {
 // greška u retku dodanog primjerka predloška: broj retka predloška
 const tplErr = (x, map) => { if (map && x && typeof x.message === 'string') x.message = x.message.replace(/^(\d+)(?=:\d+)/, l => map[l] || l); return x; };
 // pseudokod s dinamičkom memorijom (novi, obriši, NULL) izvodi se kao C++; retci ostaju isti
-function pDyn(code) { if (!self.ZDyn) { if (!/novi|obri|NULL|promijeni|struktura|vektor/.test(code)) return false; importScripts('dyn.js'); } return self.ZDyn.uses(code, 'pseudo'); }
+function pDyn(code) { if (/(?<![\p{L}\p{N}_])_zp_(?:ulb|isb)\(/u.test(code)) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (!self.ZDyn) { if (!/novi|obri|NULL|promijeni|struktura|vektor/.test(code)) return false; importScripts('dyn.js'); } return self.ZDyn.uses(code, 'pseudo'); }
 function pDynMap(TP) { const K = self.ZDyn.K, o = TP.map || {}, m = {}; TP.code.split('\n').forEach((l, i) => { const n = o[i + 1] || i + 1; m[i + 1] = Math.max(1, n - K); }); TP.map = m; return TP; }
 function pDynErr(x) { if (x && typeof x.message === 'string') x.message = self.ZDyn.dec(x.message).replace(/ReferenceError|variable (\S+) does not exist/g, (m, n) => (n ? 'nepoznato ime ' + n : m)); return x; }
 // for (tip x : polje), predlošci struktura i predlošci s pokazivačima postaju običan C++ (ZDyn.forRun)
@@ -2268,7 +2302,7 @@ function trace(lang, code, input, edits, seed) {
     if (ENC) { const j = JSON.stringify(steps); if (/_u[0-9a-f]/.test(j)) steps.splice(0, steps.length, ...JSON.parse(decIds(j))); if (typeof err === 'string') err = decIds(err); if (typeof editErr === 'string') editErr = decIds(editErr); }
     if (typeof err === 'string') err = hrRun(err, lang, ENC ? decIds(code) : code);
     if (OPENW.size) { const w = filesEnd(); if (w) { if (!err) err = w.trim(); if (steps.length) steps[steps.length - 1].f = FS.log.length; } }
-    postMessage({ t: 'trace', steps, out: o, err, ee: editErr, ...(FS.used ? { fl: FS.log } : {}) });
+    postMessage({ t: 'trace', steps, out: o, err, ee: editErr, ...(FS.used ? { fl: FS.log, bin: [...FS.bin] } : {}) });
     postMessage({ t: 'done', ok: !err, ms: 0 });
   };
   const fail = x => {
@@ -2872,12 +2906,14 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
     # datoteke: sadržaj nakon svakog koraka (popis promjena flog) i pročitani dio (frd)
     import builtins, io, os
     flog, frd, fopened, known, base, open0 = [], {}, [], {}, os.getcwd(), builtins.open
+    def zenc(n):
+        return 'latin-1' if n in __zb_bin else 'utf-8'
     def fall():
         d = {}
         for root, ds, fs in os.walk(base):
             for n in fs:
                 p = os.path.join(root, n)
-                with open0(p, encoding='utf-8', errors='replace', newline='') as h:
+                with open0(p, encoding=zenc(os.path.relpath(p, base)), errors='replace', newline='') as h:
                     d[os.path.relpath(p, base)] = h.read()
         return d
     if files:
@@ -2912,7 +2948,7 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
                     n = os.path.relpath(os.path.abspath(h.name), base)
                     with open0(h.name, 'rb') as q:
                         t = q.read()
-                    fwd[n] = len(t.decode('utf-8', 'ignore')) if 'a' in h.mode else len(t[:h.tell()].decode('utf-8', 'ignore'))
+                    fwd[n] = len(t.decode(zenc(n), 'ignore')) if 'a' in h.mode else len(t[:h.tell()].decode(zenc(n), 'ignore'))
             except Exception:
                 pass
         st['fw'] = {k: v for k, v in fwd.items() if k not in frd}
@@ -2922,7 +2958,7 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
     def fset(name, t):
         p = os.path.join(base, name)
         try:
-            with open0(p, encoding='utf-8', newline='') as q:
+            with open0(p, encoding=zenc(name), newline='') as q:
                 o = q.read()
         except Exception:
             return
@@ -2942,13 +2978,13 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
             try:
                 if not h.closed and os.path.abspath(h.name) == os.path.abspath(p):
                     w = h.writable()
-                    H.append((h, mv(len(o.encode()[:h.tell()].decode('utf-8', 'ignore')) if w else h.zp, w), w))
+                    H.append((h, mv(len(o.encode(zenc(name))[:h.tell()].decode(zenc(name), 'ignore')) if w else h.zp, w), w))
             except Exception:
                 pass
-        with open0(p, 'w', encoding='utf-8', newline='') as q:
+        with open0(p, 'w', encoding=zenc(name), newline='') as q:
             q.write(t)
         for h, q, w in H:
-            b = len(t[:q].encode())
+            b = len(t[:q].encode(zenc(name)))
             if w and 'a' in h.mode:
                 continue
             io.TextIOWrapper.seek(h, 0, 2)
@@ -2973,7 +3009,7 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
             p = super().seek(*a)
             if self.zn is not None:
                 with open0(self.zq, 'rb') as h:
-                    self.zp = len(h.read(p if p < 1 << 40 else 0).decode('utf-8', 'ignore'))
+                    self.zp = len(h.read(p if p < 1 << 40 else 0).decode(zenc(self.zn), 'ignore'))
                 frd[self.zn] = self.zp
             return p
     def zopen(file, mode='r', buffering=-1, encoding=None, errors=None, newline=None, closefd=True, opener=None):
@@ -3286,6 +3322,7 @@ async function tracePy(code, input, seed) {
     g.set('__zb_inpos', () => at);
     g.set('__zb_tokpos', rem => tokPos(input, at, rem));
     py.runPython(PYTRACE, { globals: g });
+    py.runPython('__zb_bin = set(' + JSON.stringify([...FS.bin]) + ')', { globals: g });
     g.set('__zb_src', code);
     g.set('__zb_ed', JSON.stringify([...EDITS.map(e => ({ k: e.k, n: e.n, f: e.f, v: e.v })), ...FS.ed]));
     const R = JSON.parse(py.runPython('__zb_run(__zb_src, ' + MAXSTEPS + ', __zb_ed, ' + (seed >>> 0) + ', ' + (FS.used ? 'True' : 'False') + ')', { globals: g }));
@@ -3336,10 +3373,10 @@ const tcp = v => (v instanceof ZTuple ? new ZTuple(v.__it.map(tcp), v.__nm) : v)
 class ZPsF { constructor(f, k) { this.f = f; this.k = k; this.cl = false; } get __zbf() { return true; } }
 function psRT() {
   const bad = m => { throw new Error(m); }, t0 = n => 'Datoteka „' + n + '” ';
-  const F = (d, k, w) => { if (!(d instanceof ZPsF)) bad(w + ': datoteka nije otvorena (nedostaje otvori).'); if (d.cl) bad(t0(d.f.n) + 'je već zatvorena.'); if (k === 'r' && d.k !== 'r') bad(t0(d.f.n) + 'otvorena je za pisanje, a ne za čitanje.'); if (k === 'w' && d.k === 'r') bad(t0(d.f.n) + 'otvorena je za čitanje, a ne za pisanje.'); return d.f; };
+  const F = (d, k, w) => { if (!(d instanceof ZPsF)) bad(w + ': datoteka nije otvorena (nedostaje otvori_datoteku).'); if (d.cl) bad(t0(d.f.n) + 'je već zatvorena.'); if (k === 'r' && !pfInfo(d.k).r) bad(t0(d.f.n) + 'otvorena je za pisanje, a ne za čitanje.'); if (k === 'w' && !pfInfo(d.k).w) bad(t0(d.f.n) + 'otvorena je za čitanje, a ne za pisanje.'); return d.f; };
   const end = f => bad('Nema više podataka u datoteci „' + f.n + '”.'), nm = n => (n === undefined || n === null || String(n) === '' ? bad('Nedostaje naziv datoteke.') : String(n)), no = n => bad(t0(n) + 'ne postoji (dodaj je gumbom +).');
   return {
-    __f_otv: (n, k) => { n = nm(n); if (!/^[rwa]$/.test(k || '')) bad('otvori("' + n + '", …): način je čitanje, pisanje ili dodavanje.'); const f = FS.open(n, k === 'r' ? { r: true } : { w: true, mk: true, trunc: k === 'w', app: k === 'a' }); return f ? new ZPsF(f, k) : k === 'r' ? no(n) : bad('Datoteku „' + n + '” nije moguće otvoriti.'); },
+    __f_otv: (n, k) => { n = nm(n); if (!/^(?:[rwp](?:a|b|ab|ba)?|a|ab|ba)$/.test(k || '')) bad('otvori_datoteku("' + n + '", …): način je čitanje, pisanje ili čitanje_pisanje, uz dodatke _kraj i _binarna.'); const i = pfInfo(k), f = FS.open(n, { r: i.r, w: i.w, app: i.app, b: i.b, mk: i.app || !i.r, trunc: !i.r && !i.app }); return f ? new ZPsF(f, k) : i.r ? no(n) : bad('Datoteku „' + n + '” nije moguće otvoriti.'); },
     __f_zat: d => { F(d, '', 'zatvori'); d.cl = true; },
     __f_ul: (d, h, z) => { // z: iza broja se čita znak, pa broj staje na prvom znaku koji nije njegov (15;1.5)
       const f = F(d, 'r', 'ulaz'), re = /\S+/g; re.lastIndex = f.pos; const m = re.exec(f.nd.t); if (!m) { FS.at(f, f.nd.t.length); end(f); }
@@ -3351,6 +3388,7 @@ function psRT() {
       if ((h === 'i' || h === 'f') && !num) bad('Podatak „' + t + '” u datoteci „' + f.n + '” nije ' + (h === 'i' ? 'cijeli' : 'decimalni') + ' broj.');
       const n = Number(t.replace(',', '.')); return !num ? t : h === 'i' ? Math.trunc(n) : n;
     },
+    __f_pom: (d, p) => { const f = F(d, '', 'pomakni'); FS.at(f, Math.max(0, Math.min(f.nd.t.length, Math.trunc(p)))); }, __f_kra: d => { const f = F(d, '', 'pomakni_na_kraj'); FS.at(f, f.nd.t.length); }, __f_pol: d => F(d, '', 'položaj').pos,
     __f_ost: d => { const f = F(d, 'r', 'ostatak'), r = f.nd.t.slice(f.pos); FS.at(f, f.nd.t.length); return r; },
     // redak(d); redak(d, ";"): tekst do znaka ; (bez početnih razmaka)
     __f_red: (d, g) => { const f = F(d, 'r', 'redak'), t = f.nd.t; if (g !== undefined) { let p = f.pos; while (p < t.length && /\s/.test(t[p])) p++; if (p >= t.length) end(f); const i = t.indexOf(String(g), p); FS.at(f, i < 0 ? t.length : i + String(g).length); return t.slice(p, i < 0 ? t.length : i); } if (f.pos >= t.length) end(f); const i = t.indexOf('\n', f.pos), r = t.slice(f.pos, i < 0 ? t.length : i); FS.at(f, i < 0 ? t.length : i + 1); return r; },
@@ -3752,6 +3790,7 @@ function cppStructs(code) {
       const L = lhs + '.' + f.name, sub = defs[f.type];
       if (sub && /^\{/.test(v)) assign(L, sub, v, out);
       else if (f.dims.length && /^\{/.test(v)) top(v.slice(1, -1)).forEach((w, j) => out.push(L + '[' + j + '] = ' + w + ';'));
+      else if (f.dims.length === 1 && f.type === 'char' && /^"[^"\\]*"$/.test(v) && +f.dims[0] >= v.length - 1 && !/#\s*include\s*<(?:cstring|string\.h)>/.test(code)) { for (let z = 0; z < +f.dims[0]; z++) out.push(L + '[' + z + '] = ' + (z < v.length - 2 ? v[z + 1] === "'" ? 39 : "'" + v[z + 1] + "'" : 0) + ';'); }
       else if (f.dims.length && f.type === 'char' && /^"/.test(v)) out.push('strcpy(' + L + ', ' + v + ');');
       else if (f.dims.length && /^[\d']/.test(v)) out.push(L + '[0]'.repeat(f.dims.length) + ' = ' + v + ';'); // {0}
       else if (sub && !f.ptr && v === '0') return;
@@ -3843,6 +3882,8 @@ function cppStructs(code) {
   };
   const vty = {};
   for (const x of m.matchAll(new RegExp('\\b(' + SN2 + ')\\s+(\\w+)\\s*((?:\\[\\s*\\d+\\s*\\])*)', 'g'))) vty[x[2]] = [x[1], [...x[3].matchAll(/\d+/g)].map(z => +z[0])];
+  // Ime a, b = {…}, c[3];
+  for (const x of m.matchAll(new RegExp('(?<![\\w.])(' + SN2 + ')\\s+(?=\\w[^;()]*,)', 'g'))) { let d = 0, p = '', i = x.index + x[0].length; const put = () => { const q = /^\s*(\w+)\s*((?:\[\s*\d+\s*\])*)\s*(?:=|$)/.exec(p); if (q && !vty[q[1]]) vty[q[1]] = [x[1], [...q[2].matchAll(/\d+/g)].map(z => +z[0])]; p = ''; }; for (; i < m.length; i++) { const c = m[i]; if (d <= 0 && (c === ';' || c === ')')) break; if ('{(['.includes(c)) d++; else if ('})]'.includes(c)) d--; if (c === ',' && !d) put(); else p += c; } put(); }
   const e5 = [];
   for (const x of m.matchAll(/\bsizeof\s*\(\s*(\w+)\s*((?:\[[^\]]*\]\s*)*)\)/g)) {
     let v = null;

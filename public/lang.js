@@ -567,18 +567,51 @@ function pSplitT(s) { const out = []; let d = 0, cur = ''; for (const c of s) { 
    redak(d) čita cijeli redak, sljedeći_znak(d) znak; ima_ulaza(d), ima_redaka(d), ima_znakova(d): ima li još;
    postoji(naziv), sadržaj(naziv), obriši_datoteku(naziv), preimenuj(naziv, novi)
    Funkcija korisnika s istim imenom ima prednost. */
-const PFF = { otvori: 'otv', zatvori: 'zat', redak: 'red', ostatak: 'ost', ima_ulaza: 'imu', ima_redaka: 'imr', ima_znakova: 'imz', 'sljedeći_znak': 'znk', sljedeci_znak: 'znk', postoji: 'pos', 'sadržaj': 'sad', sadrzaj: 'sad', 'obriši_datoteku': 'del', obrisi_datoteku: 'del', preimenuj: 'ren' };
+/* noviji zapis: datoteka d = otvori_datoteku("a.txt", način); d.ulaz(x); d.ispis(x); d.izlaz(x); zatvori_datoteku(d);
+   način: čitanje | pisanje | čitanje_pisanje, uz dodatke _kraj (ios::app) i _binarna (ios::binary);
+   bez načina: čitanje, a ako se u datoteku i piše, čitanje i pisanje
+   oznake načina: r, w, p (čitanje i pisanje); a = na kraj, b = binarna; pisanje_kraj je a (ne wa) */
+const PFMW = '(?:čitanje_pisanje|citanje_pisanje|čitanje|citanje|pisanje|dodavanje)(?:_kraj|_binarna)*';
+function pfMode(s) {
+  const m = /^\s*(čitanje_pisanje|citanje_pisanje|čitanje|citanje|pisanje|dodavanje)((?:_kraj|_binarna)*)\s*$/iu.exec(s || ''); if (!m) return null;
+  const w = m[1].toLowerCase(), z = [...new Set([...(w === 'dodavanje' ? ['a'] : []), ...[...m[2].toLowerCase().matchAll(/_(k|b)/g)].map(x => (x[1] === 'k' ? 'a' : 'b'))])].join('');
+  return pfKey((/_/.test(w) ? 'p' : /^[čc]/.test(w) ? 'r' : 'w') + z);
+}
+const pfKey = k => (k[0] === 'w' && k.includes('a') ? k.slice(1) : k), pfInfo = k => ({ r: /^[rp]/.test(k), w: !/^r/.test(k), app: k.includes('a'), b: k.includes('b') });
+const pfWord = k => { const p = /^[rwp]/.test(k); return ({ r: 'čitanje', w: 'pisanje', p: 'čitanje_pisanje' })[p ? k[0] : 'w'] + [...(p ? k.slice(1) : k)].map(c => (c === 'a' ? '_kraj' : '_binarna')).join(''); };
+self.pfMode = pfMode; self.pfKey = pfKey; self.pfInfo = pfInfo; self.pfWord = pfWord;
+const PFMET = { ulaz_binarno: '_zp_ulb', ispis_binarno: '_zp_isb', pomakni: '_zp_pom', pomakni_na_kraj: '_zp_kra', 'položaj': '_zp_pol', polozaj: '_zp_pol' };
+// noviji zapis → d kao prvi podatak naredbe (retci ostaju isti)
+function psFNorm(code) {
+  if (!/_datoteku\s*\(|(?<![\p{L}\p{N}_])datoteka\s|otvori\s*\(/iu.test(code)) return code;
+  const st = [], ID = '[\\p{L}_][\\p{L}\\p{N}_]*', NB = '(?<![\\p{L}\\p{N}_.])', NA = '(?![\\p{L}\\p{N}_])', R = (s, f = 'gu') => new RegExp(s, f);
+  let s = code.split('\n').map(l => { const k = t => { st.push(t); return '\uE0A0' + (st.length - 1) + '\uE0A1'; }; l = l.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, k); const c = pComment(l); return c >= 0 ? l.slice(0, c) + k(l.slice(c)) : l; }).join('\n');
+  const own = pOwn(s); for (const w of ['otvori', 'zatvori']) if (!own.has(w + '_datoteku')) s = s.replace(R(NB + w + '_datoteku(?=\\s*\\()'), w);
+  const end = i => { let d = 0; for (; i < s.length && s[i] !== '\n'; i++) { if (s[i] === '(') d++; else if (s[i] === ')' && --d === 0) return i; } return -1; };
+  const nm = new Set([...s.matchAll(R(NB + 'datoteka\\s+([^;)\\n]*)', 'giu'))].flatMap(m => m[1].replace(/\([^()]*\)?/g, '').split(',').map(p => (R('^&?\\s*(' + ID + ')', 'u').exec(p.trim()) || [])[1]).filter(Boolean)));
+  for (const m of s.matchAll(R('(' + ID + ')\\s*(?:=|:=|←)\\s*otvori\\s*\\('))) nm.add(m[1]); for (const m of s.matchAll(R('(?:[(,]\\s*)datoteka\\s+&?\\s*(' + ID + ')', 'giu'))) nm.add(m[1]);
+  for (const n of nm) {
+    const re = R(NB + n + '\\s*\\.\\s*(ulaz_binarno|ispis_binarno|ulaz|ispis|izlaz|pomakni_na_kraj|pomakni|položaj|polozaj)\\s*\\('); let m;
+    while ((m = re.exec(s))) { const o = m.index + m[0].length - 1, e = end(o); if (e < 0) continue; const a = s.slice(o + 1, e).trim(), f = PFMET[m[1]], t = f ? f + '(' + n + (a ? ', ' + a : '') + ')' : m[1] + ' ' + n + (a ? ', ' + a : ''); s = s.slice(0, m.index) + t + s.slice(e + 1); re.lastIndex = m.index + 1; }
+  }
+  // otvaranje bez načina: prema uporabi
+  if (!own.has('otvori')) { const re = R(NB + 'otvori\\s*\\(', 'giu'); let m; while ((m = re.exec(s))) { const o = m.index + m[0].length - 1, e = end(o); if (e < 0) continue; const a = pSplit(s.slice(o + 1, e)); if (a.length !== 1) continue; const n = (R('(' + ID + ')\\s*(?:=|:=|←)\\s*$', 'u').exec(s.slice(0, m.index)) || [])[1];
+    const w = n && R(NB + '(?:(?:ispis|izlaz)\\s+' + n + NA + '\\s*(?:,|;|\\n|$)|_zp_isb\\(\\s*' + n + NA + ')', 'iu').test(s), r = n && R(NB + '(?:ulaz\\s+' + n + '\\s*,|(?!zatvori|_zp_isb|_zp_pom|_zp_kra|_zp_pol)' + ID + '\\s*\\(\\s*' + n + '\\s*[,)])', 'iu').test(s); s = s.slice(0, e) + ', ' + (w ? (r ? 'čitanje_pisanje' : 'pisanje') : 'čitanje') + s.slice(e); } }
+  return s.replace(/\uE0A0(\d+)\uE0A1/g, (m, i) => st[i]).replace(/\uE0A0(\d+)\uE0A1/g, (m, i) => st[i]);
+}
+self.psFNorm = psFNorm;
+const PFF = { _zp_pom: 'pom', _zp_kra: 'kra', _zp_pol: 'pol', otvori: 'otv', zatvori: 'zat', redak: 'red', ostatak: 'ost', ima_ulaza: 'imu', ima_redaka: 'imr', ima_znakova: 'imz', 'sljedeći_znak': 'znk', sljedeci_znak: 'znk', postoji: 'pos', 'sadržaj': 'sad', sadrzaj: 'sad', 'obriši_datoteku': 'del', obrisi_datoteku: 'del', preimenuj: 'ren' };
 const pNoStr = s => String(s).split('\n').map(l => { l = l.replace(/"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?/g, '""'); const c = pComment(l); return c >= 0 ? l.slice(0, c) : l; }).join('\n');
 const pOwn = m => new Set([...m.matchAll(/(?:funkcija|potprogram)[^\n(]*?([\p{L}_][\p{L}\p{N}_]*)\s*\(/giu)].map(x => x[1]));
 function psFiles(code) {
-  if (!/datoteka|otvori|zatvori|postoji|sadr[žz]aj|datoteku|preimenuj/iu.test(code)) return null;
+  code = psFNorm(code); if (!/datoteka|otvori|zatvori|postoji|sadr[žz]aj|datoteku|preimenuj/iu.test(code)) return null;
   const m = pNoStr(code), own = pOwn(m);
   return /(?<![\p{L}\p{N}_])datoteka\s+[\p{L}_][\p{L}\p{N}_]*\s*(?:=|:=|←|;|,|\)|$)/imu.test(m) || [...m.matchAll(/(?<![\p{L}\p{N}_.])(otvori|zatvori|postoji|sadržaj|sadrzaj|obriši_datoteku|obrisi_datoteku|preimenuj)\s*\(/gu)].some(x => !own.has(x[1])) ? own : null;
 }
 self.psFiles = psFiles;
 // pozivi za datoteke u retku → pomoćne funkcije izvođenja
 function pFileCalls(l, own) {
-  l = l.replace(/(?<![\p{L}\p{N}_.])otvori(\s*\(.*?),\s*(čitanje|citanje|pisanje|dodavanje)\s*\)/giu, (m, a, k) => (own.has('otvori') ? m : '__f_otv' + a + ', "' + ({ p: 'w', d: 'a' }[k[0].toLowerCase()] || 'r') + '")'));
+  l = l.replace(new RegExp('(?<![\\p{L}\\p{N}_.])otvori(\\s*\\(.*?),\\s*(' + PFMW + ')\\s*\\)', 'giu'), (m, a, k) => (own.has('otvori') ? m : '__f_otv' + a + ', "' + pfMode(k) + '")'));
   return l.replace(/(?<![\p{L}\p{N}_.])([\p{L}_][\p{L}\p{N}_]*)\s*\((\s*\))?/gu, (m, n, z) => (!Object.hasOwn(PFF, n) || own.has(n) || (n === 'ima_ulaza' && z) ? m : '__f_' + PFF[n] + '(' + (z || '')));
 }
 function ptype(w) {
@@ -706,6 +739,7 @@ function pseudoFns(src) {
 }
 // tipovi deklariranih varijabli: { ime: 'int' | 'arr:int' | ... }
 function pseudoTypes(src) {
+  src = psFNorm(src);
   src = pStructPre(src).src;
   const t = {};
   for (const raw of src.replace(/\r/g, '').split('\n')) {
@@ -735,6 +769,7 @@ function pSizeof(src, types) {
   });
 }
 function pseudo2js(src) {
+  src = psFNorm(src);
   const types = pseudoTypes(src), PSD = pStructPre(src), defs = PSD.defs, FO = psFiles(src), isF = v => FO && types[v] === 'file';
   src = pSizeof(PSD.src, types);
   const assigned = new Set(), arrays = new Set();

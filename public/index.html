@@ -197,9 +197,9 @@ html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 #upd button{height:34px;padding:0 14px;border:0;border-radius:7px;background:var(--acc);color:#06121f;font-weight:600}html.light #upd button{color:#fff}
 #toast .nx,#upd .nx{flex:none;width:34px;height:34px;padding:0;border:0;border-radius:7px;background:none;color:inherit;opacity:.75;display:grid;place-items:center;cursor:pointer}#toast .nx:hover,#upd .nx:hover{opacity:1;background:#8884}#toast .nx svg,#upd .nx svg{width:18px;height:18px}html.light #upd .nx{color:var(--ink)}
 /* krugovi sa znakovima iznad tipkovnice na zaslonu; --kb: visina tipkovnice i trake */
-#kbar{position:fixed;z-index:50;display:flex;gap:6px;height:48px;padding:4px 6px;align-items:center;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;background:var(--panel);border-top:1px solid var(--line);touch-action:pan-x}#kbar[hidden],#kbar::-webkit-scrollbar{display:none}#kbar button:first-child{margin-left:auto}#kbar button:last-child{margin-right:auto}
-#kbar button{flex:none;width:37px;height:37px;padding:0;-webkit-tap-highlight-color:transparent;border:1px solid var(--line);border-radius:50%;background:var(--bg);color:var(--ink);font:600 19px/1 "JetBrains Mono",Consolas,monospace;display:grid;place-items:center;touch-action:pan-x}
-@media(max-width:620px){#kbar button{width:calc((100vw - 54px)/8.5);height:auto;aspect-ratio:1;max-width:39px}}@media(max-width:380px){#kbar button{width:calc((100vw - 48px)/7.5)}}
+#kbar{position:fixed;z-index:50;display:flex;justify-content:center;align-items:center;gap:clamp(3px,1vw,12px);height:48px;padding:0 4px;background:var(--panel);border-top:1px solid var(--line);touch-action:manipulation}#kbar[hidden]{display:none}
+#kbar button{position:relative;flex:0 1 40px;min-width:0;aspect-ratio:1;padding:0;-webkit-tap-highlight-color:transparent;border:1px solid var(--line);border-radius:50%;background:var(--bg);color:var(--ink);font:600 19px/1 "JetBrains Mono",Consolas,monospace;display:grid;place-items:center;touch-action:manipulation}
+#kbar button::after{content:"";position:absolute;inset:-9px -2px}
 #kbar button:active{background:var(--acc);border-color:var(--acc);color:#06121f}
 body.kb #board::after{content:"";flex:none;height:var(--kb)}
 body.kb #notes:focus-within:not(.full){margin-bottom:48px}body.kb #notes.full{height:calc(100% - var(--kb))!important}
@@ -3921,7 +3921,7 @@ board.firstElementChild.focus();
 /* ---------- krugovi sa znakovima dok je otvorena tipkovnica na zaslonu ---------- */
 (() => {
   const VV = window.visualViewport, bar = document.createElement('div'); bar.id = 'kbar'; bar.hidden = true; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Znakovi');
-  const N = { '@': 'et', '%': 'postotak', '`': 'kosi navodnik', '~': 'tilda', '\\': 'obrnuta kosa crta', '|': 'okomita crta', '{': 'otvorena vitičasta zagrada', '+': 'plus', '-': 'minus', '*': 'zvjezdica', '/': 'kosa crta', "'": 'jednostruki navodnik', '"': 'dvostruki navodnik', ';': 'točka zarez' };
+  const N = { '`': 'kosi navodnik', '\\': 'obrnuta kosa crta', '|': 'okomita crta', '{': 'otvorena vitičasta zagrada', '+': 'plus', '-': 'minus', '*': 'zvjezdica', '/': 'kosa crta', "'": 'jednostruki navodnik', '"': 'dvostruki navodnik', ';': 'točka zarez' };
   for (const c in N) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.textContent = c; b.setAttribute('aria-label', N[c]); bar.append(b); }
   document.body.append(bar);
   const field = () => { const a = document.activeElement; return a && !a.readOnly && !a.disabled && !a.closest('dialog') && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|)$/.test(a.type))) ? a : null; };

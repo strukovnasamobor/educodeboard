@@ -352,7 +352,7 @@
     box.hidden = false;
     const h = box.offsetHeight, w = box.offsetWidth;
     box.style.left = Math.max(4, Math.min(c.left - 8, innerWidth - w - 8)) + 'px';
-    box.style.top = (c.bottom + 4 + h > innerHeight && c.top - h - 4 > 0 ? c.top - h - 4 : c.bottom + 4) + 'px';
+    box.style.top = (c.bottom + 4 + h > innerHeight - (window.zbKb || 0) && c.top - h - 4 > 0 ? c.top - h - 4 : c.bottom + 4) + 'px';
   }
   function render() {
     const { items, sel, prefix, mode } = state;

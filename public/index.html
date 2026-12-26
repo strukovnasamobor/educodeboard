@@ -196,6 +196,15 @@ html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 #upd{width:max-content;max-width:calc(100vw - 16px);position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:15px;white-space:nowrap;box-shadow:0 8px 24px #0008}
 #upd button{height:34px;padding:0 14px;border:0;border-radius:7px;background:var(--acc);color:#06121f;font-weight:600}html.light #upd button{color:#fff}
 #toast .nx,#upd .nx{flex:none;width:34px;height:34px;padding:0;border:0;border-radius:7px;background:none;color:inherit;opacity:.75;display:grid;place-items:center;cursor:pointer}#toast .nx:hover,#upd .nx:hover{opacity:1;background:#8884}#toast .nx svg,#upd .nx svg{width:18px;height:18px}html.light #upd .nx{color:var(--ink)}
+/* krugovi sa znakovima iznad tipkovnice na zaslonu; --kb: visina tipkovnice i trake */
+#kbar{position:fixed;z-index:50;display:flex;justify-content:space-between;gap:3px;height:48px;padding:4px 6px;align-items:center;background:var(--panel);border-top:1px solid var(--line);touch-action:manipulation}#kbar[hidden]{display:none}
+#kbar button{flex:0 1 40px;min-width:0;max-width:40px;aspect-ratio:1;padding:0;-webkit-tap-highlight-color:transparent;border:1px solid var(--line);border-radius:50%;background:var(--bg);color:var(--ink);font:600 19px/1 "JetBrains Mono",Consolas,monospace;display:grid;place-items:center;touch-action:manipulation}
+#kbar button:active{background:var(--acc);border-color:var(--acc);color:#06121f}
+@media(min-width:560px){#kbar{justify-content:center;gap:12px}}
+body.kb #board::after{content:"";flex:none;height:var(--kb)}
+body.kb #notes:focus-within:not(.full){margin-bottom:48px}body.kb #notes.full{height:calc(100% - var(--kb))!important}
+body.kb .il.full{padding-bottom:calc(24px + var(--kb))}
+body.kb #toast{bottom:calc(12px + var(--kb))}body.kb #upd{bottom:calc(12px + var(--kb))}
 /* objašnjenje gumba pri dugom pritisku na dodirnom zaslonu */
 #ttip{position:fixed;z-index:100;max-width:min(320px,calc(100vw - 16px));padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:15px;line-height:1.35;box-shadow:0 8px 24px #0008;pointer-events:none}#ttip[hidden]{display:none}
 @media(any-pointer:coarse){button,a.logo,.dpick{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
@@ -3206,7 +3215,7 @@ function layoutCode(el) {
   if (!el.isConnected || !el._cm) return;
   const cm = el._cm, ed = el.querySelector('.ed'), w = el._fv || cm.getWrapperElement();
   // razmak ispod bloka: donji obrub ostaje iznad razdjelnika bilježaka (razdjelnik ulazi 6 px u ploču)
-  const H = el.classList.contains('full') ? innerHeight : board.clientHeight - 14;
+  const H = el.classList.contains('full') ? innerHeight - (window.zbKb || 0) : board.clientHeight - 14;
   const zt = el.querySelector('.zt');
   for (let i = 0; i < 3; i++) { // dva-tri mjerenja (tablica u načinu korak po korak ovisi o visini koda)
     const rest = el.offsetHeight - ed.offsetHeight, extra = ed.offsetHeight - w.offsetHeight;
@@ -3909,6 +3918,53 @@ if ([...cls.options].some(o => o.value === last)) cls.value = last;
 openClass(cls.value);
 board.firstElementChild.focus();
 }
+/* ---------- krugovi sa znakovima dok je otvorena tipkovnica na zaslonu ---------- */
+(() => {
+  const VV = window.visualViewport, bar = document.createElement('div'); bar.id = 'kbar'; bar.hidden = true; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Znakovi');
+  const N = { '~': 'tilda', '\\': 'obrnuta kosa crta', '{': 'otvorena vitičasta zagrada', '|': 'okomita crta', '}': 'zatvorena vitičasta zagrada', "'": 'jednostruki navodnik', '"': 'dvostruki navodnik', ':': 'dvotočka', ',': 'zarez', ';': 'točka zarez' };
+  for (const c in N) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.textContent = c; b.setAttribute('aria-label', N[c]); bar.append(b); }
+  document.body.append(bar);
+  const field = () => { const a = document.activeElement; return a && !a.readOnly && !a.disabled && !a.closest('dialog') && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|)$/.test(a.type))) ? a : null; };
+  const cmOf = a => { const w = a.closest('.CodeMirror'); return w && w.CodeMirror; };
+  // tipkovnica je otvorena kad je vidljivi dio stranice osjetno niži od najvišeg pri istoj širini
+  const top = {}, inFrame = window.self !== window.top;
+  let last = '', touch = false; // samo nakon dodira: na računalu se prozor smije smanjiti
+  addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; }, { capture: true, passive: true });
+  const upd = () => {
+    if (!VV) return;
+    const h = VV.height * VV.scale, w = innerWidth, a = field(); top[w] = Math.max(top[w] || 0, h, a ? 0 : innerHeight);
+    const on = !!a && touch && (top[w] - h > 120 || inFrame);
+    if (on) { bar.hidden = false; bar.style.left = VV.offsetLeft + 'px'; bar.style.width = VV.width + 'px'; bar.style.top = VV.offsetTop + VV.height - 48 + 'px'; }
+    else bar.hidden = true;
+    const kb = on ? Math.max(0, Math.round(innerHeight - VV.height)) + 48 : 0;
+    if (kb !== window.zbKb) { window.zbKb = kb; document.body.classList.toggle('kb', on); document.documentElement.style.setProperty('--kb', kb + 'px'); layoutSoon(); }
+    const key = on ? kb + ' ' + w : ''; if (on && key !== last) setTimeout(see, 120); last = key;
+  };
+  // redak s kursorom ne smije ostati iza trake
+  const see = () => {
+    const a = field(); if (bar.hidden || !a) return;
+    const cm = cmOf(a), box = a.closest('.il.full') || (a.closest('.full') ? null : a.closest('#board')); if (!box) { if (cm) cm.scrollIntoView(null); return; }
+    let y, up = 0; if (cm) { cm.scrollIntoView(null); const c = cm.cursorCoords(null, 'window'), h = a.closest('.cb'); y = c.bottom; up = c.top - (h ? h.querySelector('.cbh').getBoundingClientRect().bottom : box.getBoundingClientRect().top) - 4; } else { const p = caretXY(a), r = a.getBoundingClientRect(); y = Math.min(r.bottom, p.y + p.h - a.scrollTop); }
+    const d = y + 8 - bar.getBoundingClientRect().top; if (d > 0) box.scrollTop += d; else if (up < 0) box.scrollTop += up;
+  };
+  let t = 0; const later = () => { clearTimeout(t); t = setTimeout(upd, 60); };
+  if (VV) { VV.addEventListener('resize', upd); VV.addEventListener('scroll', upd); }
+  addEventListener('resize', later); document.addEventListener('focusin', () => { later(); setTimeout(() => { upd(); see(); }, 350); }); document.addEventListener('focusout', later);
+  document.addEventListener('input', () => { if (!bar.hidden) requestAnimationFrame(see); }, true);
+  upd();
+  // dodir ne oduzima fokus polju, pa tipkovnica ostaje otvorena
+  for (const n of ['pointerdown', 'mousedown']) bar.addEventListener(n, e => { e.preventDefault(); e.stopPropagation(); });
+  bar.addEventListener('contextmenu', e => e.preventDefault());
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('button'), a = field(); if (!b || !a) return;
+    const c = b.textContent, cm = cmOf(a); let done = false;
+    // isto kao tipka na tipkovnici: parovi zagrada i navodnika, preskakanje zatvorenog
+    if (cm) cm.triggerOnKeyPress({ type: 'keypress', target: cm.getInputField(), charCode: c.charCodeAt(0), keyCode: c.charCodeAt(0), preventDefault() { done = true; }, stopPropagation() {} });
+    else if (a.classList.contains('tb')) done = pairKey({ key: c, preventDefault() {} }, a);
+    if (!done) typeText(a, c);
+    see();
+  });
+})();
 /* ---------- dugi pritisak na gumb (dodirni zaslon): objašnjenje iz title ---------- */
 (() => {
   const tip = document.createElement('div'); tip.id = 'ttip'; tip.hidden = true; tip.setAttribute('role', 'tooltip'); document.body.append(tip);

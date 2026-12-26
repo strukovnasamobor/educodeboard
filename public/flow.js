@@ -451,7 +451,7 @@
     return { text: o.join('\n'), lines: mp };
   }
   const toPseudo = fl => toPseudoMap(fl).text;
-  const TYPES = /^(?:cijeli|decimalni|realni|znak|znakovi|logički|logicki|par|ntorka|vektor|datoteka)(?:\s|<|\[)/iu;
+  const TYPES = /^(?:(?:(?:pozitivni|mali|veliki)\s+)*cijeli|decimalni|realni|znak|znakovi|logički|logicki|par|ntorka|vektor|datoteka)(?:\s|<|\[)/iu;
   function fromPseudo(text) {
     // retci i vitičaste zagrade (izvan navodnika) kao zasebni dijelovi
     const tk = [], C = '(?:činiti|ciniti|čini|cini)';

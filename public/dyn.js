@@ -2568,6 +2568,7 @@ function ps2cpp(src) {
   const struct = [...s.matchAll(new RegExp('^\\s*struktura\\s+(' + ID + ')', 'gmu'))].map(m => m[1]);
   W('vektor', 'vector'); W('struktura', 'struct'); W('novi', 'new'); W('obriši|obrisi', '\u0004'); W('istina', 'true'); W('laž|laz', 'false'); W('ILI|ili', '||'); W('I', '&&'); W('NE|ne', '!'); W('DIV|div', '/'); W('MOD|mod', '%'); for (const [a, b] of [['duljina', 'strlen'], ['korijen', 'sqrt'], ['pot', 'pow'], ['pod', 'floor'], ['strop', 'ceil'], ['promijeni', '__realloc']]) s = s.replace(new RegExp('(?<![\\p{L}\\p{N}_])' + a + '(?=\\s*\\()', 'gu'), b);
   s = s.replace(/strlen\(((?:[^()]|\([^()]*\))*)\)/g, (m, x) => (/^[\p{L}\p{N}_.\[\]]+$/u.test(x.trim()) ? x.trim() : '(' + x + ')') + (/(?<![\p{L}\p{N}_])vector\s*</u.test(s) ? '.size()' : '.length()'));
+  if (self.ZTip) s = s.replace(new RegExp(self.ZTip.ADJ, 'gu'), (w, a, t) => (/pozitivni/.test(a) ? 'unsigned ' : '') + (t === 'znak' ? 'char' : (/mali/.test(a) ? 'short ' : /veliki/.test(a) ? 'long long ' : '') + 'int'));
   for (const [a, b] of TY) W(a, b);
   // vector: v.dodaj(x), v.makniZadnji(), v.umetni(i, x), v.izbaci(i), sortiraj(v), obrni(v) …
   if (/(?<![\p{L}\p{N}_])vector\s*</u.test(s)) {
@@ -2578,7 +2579,7 @@ function ps2cpp(src) {
     const own = n => new RegExp('(?:funkcija|potprogram)[^\\n(]*(?<![\\p{L}\\p{N}_])' + n + '\\s*\\(', 'u').test(s);
     for (const [a, b] of [['sortiraj', 'sort'], ['obrni', 'reverse']]) if (!own(a)) call(new RegExp('(?<![\\p{L}\\p{N}_.])' + a + '\\s*\\(', 'u'), (m, x) => { const v = isVec((x[0].match(/^[\p{L}_][\p{L}\p{N}_]*/u) || [''])[0]) || /\[|\./.test(x[0]), n = x[1] && !/^strlen\(|\.(?:length|size)\(\)$/.test(x[1]) ? x[1] : null; return b + '(' + (v || !x[1] ? (v ? x[0] + '.begin(), ' + (n ? B(x[0], n) : x[0] + '.end()') : 'begin(' + x[0] + '), end(' + x[0] + ')') : x[0] + ', ' + x[0] + ' + ' + x[1]) + (x[2] ? ', ' + x[2] : '') + ')'; });
   }
-  const T = '(?:int|double|float|string|char|bool|vector\\s*<[^;=()\\n]*>' + struct.map(x => '|' + x).join('') + ')(?![\\p{L}\\p{N}_])';
+  const T = '(?:(?:(?:unsigned |short |long long )*int)|unsigned char|double|float|string|char|bool|vector\\s*<[^;=()\\n]*>' + struct.map(x => '|' + x).join('') + ')(?![\\p{L}\\p{N}_])';
   const fnRet = new Map(), L = s.split('\n'), out = []; let inMain = false, seenMain = false, fn = null, stD = false;
   // tip funkcije bez zapisanog tipa: iz naredbe vrati (varijabla, novi) unutar funkcije
   const src0 = s, bodyOf = i => { let d = 0, a = -1; for (let k = i; k < s.length; k++) { if (s[k] === '{') { if (a < 0) a = k; d++; } else if (s[k] === '}' && --d === 0) return s.slice(a, k); } return ''; };

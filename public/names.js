@@ -160,6 +160,7 @@
     for (let i = 0; i < N; i++) {
       const x = T[i];
       if (decl && (x.s === ';' && encl[i] === decl.b || (mate[i] === decl.b))) decl = null;
+      if (PS && s(i + 1) === 'u' && pt.has(x.s) && /^[,;=\[]$/.test(s(i + 2))) decl = { b: encl[i] }; // cijeli u, v: ime u je i riječ (za svaki x u a)
       if (decl && x.s === ',' && encl[i] === decl.b) { let k = i + 1; while (/^[*&]$/.test(s(k))) k++; if (T[k] && T[k].k === 'id' && !kw.has(s(k)) && AFT.test(s(k + 1)) && !role[k]) { PS ? psPut(k) : put(k); } continue; }
       if (CS && x.s === '(' && !(T[i - 1] && T[i - 1].k === 'id' && !kw.has(s(i - 1)) && !tkw.has(s(i - 1))) && !/^[)\]]$/.test(s(i - 1))) {
         let k = mate[i] + 1, cm = false; for (let j = i + 1; j < mate[i]; j++) { if (mate[j] > j) j = mate[j]; else if (s(j) === ',') cm = true; }
@@ -340,6 +341,7 @@
     },
     check(lang, code) {
       if (lang === 'pseudo') lang = 'ps';
+      if (lang === 'ps' && self.psStrip) code = self.psStrip(code);
       if (lang === 'js') return place(code, js(code));
       if (!KW[lang]) return [];
       if (lang !== 'c' && lang !== 'cpp') return place(code, cLike(code, lang, code));

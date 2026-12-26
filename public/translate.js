@@ -521,8 +521,8 @@ const DBLF = new Set(['sqrt', 'pow', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan'
 // ima li još ulaza: __more() iz while (cin >> x), sc.hasNext…() iz Jave, ima_ulaza() iz pseudokoda
 // veličina u bajtovima: sizeof (C, C++), sys.getsizeof (Python), veličinaod (pseudokod)
 const SIZEOF = /^(__sizeof|sizeof|veličinaod|velicinaod|\.getsizeof)$/;
-const SZT = { cijeli: 'int', decimalni: 'double', realni: 'double', znak: 'char', 'logički': 'bool', logicki: 'bool', znakovi: 'string' };
-const SZB = { int: 4, long: 8, 'long long': 8, short: 2, double: 8, float: 4, 'long double': 16, char: 1, bool: 1, string: 32 };
+const SZT = { 'mali cijeli': 'short', 'veliki cijeli': 'long long', 'pozitivni cijeli': 'unsigned int', 'pozitivni mali cijeli': 'unsigned short', 'pozitivni veliki cijeli': 'unsigned long long', 'pozitivni znak': 'unsigned char', cijeli: 'int', decimalni: 'double', realni: 'float', znak: 'char', 'logički': 'bool', logicki: 'bool', znakovi: 'string' };
+const SZB = { 'unsigned int': 4, 'unsigned short': 2, 'unsigned long': 8, 'unsigned long long': 8, 'unsigned char': 1, int: 4, long: 8, 'long long': 8, short: 2, double: 8, float: 4, 'long double': 16, char: 1, bool: 1, string: 32 };
 const isMore = n => !!n && n.type === 'CallExpression' && (!n.arguments.length || (calleeName(n) === '__more' && n.arguments.length === 1)) && /^(__more|ima_ulaza|\.hasNext(?:Int|Long|Double|Line)?)$/.test(calleeName(n));
 // naredba koja završava program
 const isExit = c => { if (!c || c.type !== 'CallExpression') return null; const f = c.callee, o = f.type === 'MemberExpression' && !f.computed && f.object.type === 'Identifier' ? f.object.name + '.' + f.property.name : f.type === 'Identifier' ? f.name : ''; return /^(?:exit|quit|_exit)$/.test(o) || /^(?:sys\.exit|process\.exit|System\.exit|Environment\.Exit)$/.test(o) ? c : null; };
@@ -1958,7 +1958,9 @@ function emitProgram(src, ast, fe, to) {
     return RF;
   }
   const BOXT = PY || JS || JAVA || CS;
-  const B = new Set(); // varijable koje postaju kutije
+  // varijable koje postaju kutije, za svaku funkciju posebno (istoimena varijabla druge funkcije ostaje obična)
+  const BXS = new Map(); let bFn = null;
+  const B = { add: n => { const k = GLOB.has(n) ? '*' : bFn; (BXS.get(k) || BXS.set(k, new Set()).get(k)).add(n); }, has: n => [bFn, '*'].some(k => BXS.has(k) && BXS.get(k).has(n)) };
   const PRN = new Set([...Object.keys(fe.types || {}).filter(k => isPR(fe.types[k]))]);
   const PRG = new Set(PRN); // pokazivači i reference izvan parametara (vrijede svugdje)
   for (const f of funcs) f.params.forEach((p, i) => { if (isPR(FP[f.id.name][i])) PRN.add(p.name); });
@@ -1984,8 +1986,8 @@ function emitProgram(src, ast, fe, to) {
       for (const k in n) { if (k === 'loc') continue; const c = n[k]; if (Array.isArray(c)) c.forEach(scanB); else if (c && typeof c.type === 'string') scanB(c); }
     };
     mainStmts.forEach(scanB);
-    for (const f of funcs) { PRS = new Set([...PRG, ...f.params.filter((p, i) => isPR(FP[f.id.name][i])).map(p => p.name)]); scanB(f); }
-    PRS = PRG;
+    for (const f of funcs) { PRS = new Set([...PRG, ...f.params.filter((p, i) => isPR(FP[f.id.name][i])).map(p => p.name)]); bFn = f.id.name; scanB(f); }
+    PRS = PRG; bFn = '*';
     // Java: varijabla koju lambda mijenja mora biti kutija (lambda smije mijenjati samo element polja)
     if (JAVA) [ast, ...SORTS.map(so => so.cmp).filter(Boolean)].forEach(root => walk(root, n => {
       if (!isLam(n)) return;
@@ -1997,6 +1999,7 @@ function emitProgram(src, ast, fe, to) {
       });
     }));
   }
+  bFn = null;
   const ADDR = new Set(), ALIAS = new Set(); // ALIAS: niz koji samo dobiva drugi niz (p = a)
   { const other = new Set();
     allStmts.forEach(st => walk(st, n => {
@@ -2469,7 +2472,7 @@ function emitProgram(src, ast, fe, to) {
         if (name === '__init') return ex(n.arguments[1], env);
         if (SIZEOF.test(name) && n.arguments.length) {
           const a = n.arguments[0], b = bare(a);
-          const TN = /^((?:unsigned |signed )?(?:long long|long double|long|short|int|double|float|char|bool|string)|cijeli|decimalni|realni|znak|logički|logicki|znakovi)$/;
+          const TN = /^((?:unsigned |signed )?(?:long long|long double|long|short|int|double|float|char|bool|string)|(?:pozitivni )?(?:mali |veliki )?cijeli|decimalni|realni|(?:pozitivni )?znak|logički|logicki|znakovi)$/;
           let raw = b.type === 'Literal' && typeof b.value === 'string' && TN.test(b.value) && (fe.from !== 'py' || name === '__sizeof') ? b.value : b.type === 'Identifier' && !env.has(b.name) && /^(int|double|float|char|bool|string|long|short|cijeli|decimalni|realni|znak|logički|logicki|znakovi)$/.test(b.name) ? b.name : null;
           // Python: sys.getsizeof(0), (0.0), (" "), (False), ("") stoje za tipove
           if (!raw && fe.from === 'py' && b.type === 'Literal') raw = typeof b.value === 'boolean' ? 'bool' : typeof b.value === 'number' ? (/[.eE]/.test(b.raw || '') ? 'double' : 'int') : typeof b.value === 'string' ? (b.value.length === 1 ? 'char' : 'string') : null;
@@ -2479,8 +2482,8 @@ function emitProgram(src, ast, fe, to) {
             const t = base(raw);
             if (C || CPP) return { s: 'sizeof(' + (C && raw === 'string' ? 'char *' : raw) + ')', p: 20 };
             if (PY) { need.add('sys'); return { s: 'sys.getsizeof(' + ({ int: '0', double: '0.0', char: '" "', bool: 'False', string: '""' }[t] || '0') + ')', p: 20 }; }
-            if (PS) return { s: 'veličinaod(' + T.typeName(t) + ')', p: 20 };
-            if (CS) return { s: t === 'string' ? String(SZB.string) : 'sizeof(' + (raw === 'long long' ? 'long' : raw) + ')', p: 20 };
+            if (PS) return { s: 'veličinaod(' + ({ short: 'mali cijeli', long: 'veliki cijeli', 'long long': 'veliki cijeli', 'unsigned int': 'pozitivni cijeli', 'unsigned short': 'pozitivni mali cijeli', 'unsigned long': 'pozitivni veliki cijeli', 'unsigned long long': 'pozitivni veliki cijeli', 'unsigned char': 'pozitivni znak', float: 'realni' }[raw] || T.typeName(t)) + ')', p: 20 };
+            if (CS) return { s: t === 'string' ? String(SZB.string) : 'sizeof(' + ({ 'long long': 'long', 'unsigned int': 'uint', 'unsigned short': 'ushort', 'unsigned long': 'ulong', 'unsigned long long': 'ulong', 'unsigned char': 'byte' }[raw] || raw) + ')', p: 20 };
             if (JAVA) return { s: { int: 'Integer.BYTES', double: 'Double.BYTES', char: 'Character.BYTES', long: 'Long.BYTES', 'long long': 'Long.BYTES', short: 'Short.BYTES', float: 'Float.BYTES' }[raw] || String(SZB[raw] || 4), p: 20 };
             return { s: String(SZB[raw] || 4), p: 20 };
           }
@@ -3585,7 +3588,7 @@ function emitProgram(src, ast, fe, to) {
       const lo = Math.max(-Infinity, ...[...funcs, ...mainStmts].filter(x => x.loc && x.loc.end.line < f.loc.start.line).map(x => x.loc.end.line));
       flush(f.loc.start.line, JAVA || CS ? U : '', fnLines, lo);
     }
-    const params = f.params.map(p => p.name);
+    const params = f.params.map(p => p.name); bFn = f.id.name;
     const fseed = new Map(withLocal(seed, f.id.name));
     // Java, C#: lokalna varijabla istog imena kao ref parametar druge funkcije nije referenca
     if (/^(java|cs)$/.test(fe.from)) for (const [k, t] of fseed) if (typeof t === 'string' && /^ref:/.test(t) && !/^(fn|tpl):/.test(k)) fseed.set(k, t.slice(4));
@@ -3598,7 +3601,7 @@ function emitProgram(src, ast, fe, to) {
     curFO = S.forOnly;
     curVars = new Set([...S.names, ...params]);
     const rt = seed.get('fn:' + f.id.name) || 'void';
-    curRet = rt; curFnN = f.id.name;
+    curRet = rt; curFnN = bFn = f.id.name;
     // parametar: niz i znakovni niz imaju svoj zapis u svakom jeziku
     const par = p => {
       const t = S.type(p), el = t.startsWith('arr:') ? t.slice(4) : null;
@@ -3737,7 +3740,7 @@ function emitProgram(src, ast, fe, to) {
     return L.length ? [...L, ''] : [];
   }
 
-  curFnN = null; curRet = null;
+  curFnN = bFn = null; curRet = null;
   // povratak iz glavnog programa (ne iz lambde u njemu)
   mainStmts.forEach(r => walk(r, n => { if (isFn(n)) return false; if (n.type === 'ReturnStatement') n.mret = true; }));
   const GLL = globLines(JAVA || CS ? U : '');
@@ -4858,5 +4861,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-26e' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-26f' };
 })();

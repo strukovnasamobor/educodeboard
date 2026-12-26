@@ -76,6 +76,7 @@ function maskStrings(src) {
   return { s: go(src), strs };
 }
 function java2js(src) {
+  if (/\.\s*BYTES\b/.test(src)) src = src.replace(/"(?:[^"\\\n]|\\.)*"|\b(Integer|Short|Long|Double|Float|Character|Byte)\s*\.\s*BYTES\b/g, (w, t) => (t ? 'sizeof("' + ({ Integer: 'int', Character: 'char' }[t] || t.toLowerCase()) + '")' : w));
   const MS = maskStrings(stripComments(src));
   self.__zbInts = null;
   const js = java2jsMasked(MS.s).replace(/\u0001(\d+)\u0001/g, (m, n) => MS.strs[+n]), I = self.__zbInts;
@@ -666,6 +667,7 @@ function pTypesRe() {
 //       Tocka t;
 //   }
 function pStructPre(src) {
+  src = psInts(src);
   const lines = src.replace(/\r/g, '').split('\n'), clean = l => { l = l.replace(/"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?/g, '""'); const c = pComment(l); return (c >= 0 ? l.slice(0, c) : l).trim(); };
   const HEAD = new RegExp('^struktura\\s+(' + ID + ')\\s*(\\{)?\\s*;?$', 'iu');
   PSTN = lines.map(l => (clean(l).match(HEAD) || [])[1]).filter(Boolean);
@@ -724,6 +726,7 @@ function pParams(list) {
 }
 // funkcije u pseudokodu: { ime: { ret: 'int' | 'void' | ..., params: [{ name, type }] } }
 function pseudoFns(src) {
+  src = psInts(src);
   src = pStructPre(src).src;
   const fns = {}; let cur = null, depth = 0, open = false;
   for (const raw of src.replace(/\r/g, '').split('\n')) {
@@ -741,6 +744,7 @@ function pseudoFns(src) {
 }
 // tipovi deklariranih varijabli: { ime: 'int' | 'arr:int' | ... }
 function pseudoTypes(src) {
+  src = psInts(src);
   src = psFNorm(src);
   src = pStructPre(src).src;
   const t = {};
@@ -762,7 +766,17 @@ function pseudoTypes(src) {
   return t;
 }
 // veličinaod(cijeli) → veličinaod("cijeli", 4); veličinaod(x) → veličinaod(x, veličina deklariranog tipa)
-const PSZ = { int: 4, double: 8, char: 1, bool: 1 }, PSZT = { cijeli: 4, decimalni: 8, realni: 8, znak: 1, 'logički': 1, logicki: 1, znakovi: 32 };
+// mali, veliki i pozitivni cijeli: izvodi se kao cijeli, a veličina u bajtovima ostaje ona deklariranog tipa
+function psInts(src, sz) {
+  const Z = self.ZTip; if (!Z) return src;
+  if (sz && /veli[čc]inaod/.test(src)) {
+    const D = Z.has(src) ? Z.decls(src, 'pseudo') : [], N = new Map(D.filter(d => d.k !== 'i').map(d => [d.n, Z.SIZE[d.k]]));
+    for (const m of Z.mask(src, 'pseudo').matchAll(new RegExp('(?<![\\p{L}\\p{N}_])realni\\s+([^\\n;()]*)', 'gu'))) for (const p of m[1].replace(/\{[^}]*\}?/g, '').split(',')) { const n = /^\s*([\p{L}_][\p{L}\p{N}_]*)/u.exec(p); if (n && !N.has(n[1])) N.set(n[1], 4); }
+    src = src.replace(new RegExp(NB + '(veličinaod|velicinaod)\\s*\\(\\s*((?:(?:pozitivni|mali|veliki)\\s+)*' + ID + ')\\s*\\)', 'gu'), (m, f, x) => { x = x.replace(/\s+/g, ' '); return Z.PT[x] ? 'veličinaod("' + x + '", ' + Z.SIZE[Z.PT[x]] + ')' : N.has(x) ? 'veličinaod(' + x + ', ' + N.get(x) + ')' : m; });
+  }
+  return Z.strip(src);
+}
+const PSZ = { int: 4, double: 8, char: 1, bool: 1 }, PSZT = { cijeli: 4, decimalni: 8, realni: 4, znak: 1, 'logički': 1, logicki: 1, znakovi: 32 };
 function pSizeof(src, types) {
   return src.replace(new RegExp(NB + '(veličinaod|velicinaod)\\s*\\(\\s*(' + ID + ')\\s*\\)', 'gu'), (m, f, x) => {
     if (x in PSZT) return 'veličinaod("' + x + '", ' + PSZT[x] + ')';
@@ -771,6 +785,7 @@ function pSizeof(src, types) {
   });
 }
 function pseudo2js(src) {
+  src = psInts(src, true);
   src = psFNorm(src);
   const types = pseudoTypes(src), PSD = pStructPre(src), defs = PSD.defs, FO = psFiles(src), isF = v => FO && types[v] === 'file';
   src = pSizeof(PSD.src, types);
@@ -1149,6 +1164,8 @@ function zbCall2(code, re, f, one) {
 }
 function cs2js(src) {
   let s = stripComments(src.replace(/\r/g, ''));
+  s = s.replace(/\$@?"(?:[^"\\\n]|\\.)*"/g, w => w.replace(/\bsizeof\s*\(\s*(\w+)\s*\)/g, (z, t) => 'sizeof("' + ({ uint: 'unsigned int', ulong: 'unsigned long long', ushort: 'unsigned short' }[t] || t) + '")'));
+  s = s.replace(/\$@?"(?:[^"\\\n{]|\\.|\{[^{}\n]*\})*"|"(?:[^"\\\n]|\\.)*"|\b(?:(uint|ulong|ushort|short|UInt16|UInt32|UInt64|Int16)\s*\.\s*Parse(?=\s*\()|sizeof\s*\(\s*(\w+)\s*\))/g, (w, p, t) => (p ? 'int.Parse' : t ? 'sizeof("' + ({ uint: 'unsigned int', ulong: 'unsigned long long', ushort: 'unsigned short' }[t] || t) + '")' : w));
   // brojevi s oznakom tipa (izvan navodnika): 2.5f, 3m, 10L → 2.5, 3, 10
   s = s.split(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/).map((x, k) => (k % 2 ? x : x.replace(/(?<![\w.])(\d+(?:\.\d*)?(?:[eE][-+]?\d+)?)[fFdDmMlL](?!\w)/g, '$1'))).join('');
   s = s.replace(/\(\s*\w+\s*(?:\[\s*\]\s*)+\)\s*(?=[\w.\[\]]+\.\s*Clone\s*\(\s*\))/g, '');

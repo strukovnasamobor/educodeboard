@@ -43,7 +43,7 @@
       map: list('put(K, V); get(K):V; getOrDefault(K, V):V; containsKey(K):boolean; containsValue(V):boolean; remove(K):V; size():int; isEmpty():boolean; clear(); keySet():Set<K>; values():List<V>; entrySet():Set<Map.Entry<K, V>>'),
       set: list('add(T); contains(T):boolean; remove(T); size():int; isEmpty():boolean; clear()'),
       pair: list('getKey():K; getValue():V'),
-      scanner: list('nextInt():int; nextDouble():double; next():String; nextLine():String; nextLong():long; nextBoolean():boolean; hasNext():boolean; hasNextInt():boolean; hasNextLine():boolean; close()')
+      scanner: list('nextInt():int; nextDouble():double; next():String; nextLine():String; nextLong():long; nextShort():short; nextBoolean():boolean; hasNext():boolean; hasNextInt():boolean; hasNextLine():boolean; close()')
     },
     cs: {
       freader: list('ReadLine():string; ReadToEnd():string; Read():int; Peek():int; EndOfStream:bool; Close()'),

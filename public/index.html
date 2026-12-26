@@ -230,7 +230,13 @@ html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 .hxg .s{outline:1px solid var(--acc);background:#4ea1ff40}
 .hx:focus-within .s.e{background:var(--acc);color:#fff}
 .hxg .hxs{flex:none;margin-top:auto;position:sticky;bottom:0;z-index:2;box-sizing:border-box;min-width:100%;background:var(--bg);border-top:1px solid var(--line);padding:2px 8px;color:var(--mut);cursor:default}
+.hxg .hxs{left:0;width:100%;display:flex;align-items:center;gap:0 1.5ch;overflow-x:auto;scrollbar-width:none}
+.hxg .hxs.nar{flex-wrap:wrap}
+.hxs.nar>:nth-child(2){margin-right:50%}
+.hxs>*{flex:none}
 .hxs b{color:var(--ink);font-weight:500}
+.hxs select{background:var(--bg);color:var(--brandt);border:1px solid var(--line);border-radius:6px;padding:0 2px;height:20px;font:inherit;font-size:12px;box-sizing:content-box;cursor:pointer}
+@media(pointer:coarse){.hxs select{font-size:16px;height:24px}}
 .hxi{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;pointer-events:none}
 .io textarea.trk{background:transparent;color:transparent;caret-color:var(--ink);position:relative}
 .io textarea.lock{color:var(--mut);cursor:not-allowed}
@@ -539,6 +545,7 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/runmode/runmode.min.js"></script>
 <script src="lang.js"></script>
+<script src="tipovi.js"></script>
 <script src="libc.js"></script>
 <script src="acorn.js"></script>
 <script src="translate.js"></script>
@@ -585,6 +592,8 @@ const tok = st => {
     if (st.match(/^\d+(?:\.\d+)?/)) return 'number';
     if (st.match(/^[\p{L}_][\p{L}\p{N}_]*/u)) {
       const w = st.current();
+      // mali cijeli, veliki cijeli, pozitivni cijeli … (mali, veliki i pozitivni sami za sebe su obična imena)
+      if (/^(?:pozitivni|mali|veliki)$/.test(w) && st.match(/^\s+(?:(?:mali|veliki)\s+)?(?:cijeli|znak)(?![\p{L}\p{N}_])/u, false)) return 'type';
       if (KW.has(w.toLowerCase())) return 'keyword';
       if (TY.has(w.toLowerCase())) return 'type';
       if (OP.has(w.toLowerCase()) || w === 'I') return 'operator-word';
@@ -1783,9 +1792,11 @@ function toBytes(t) {
   return { b: E.encode(t), o };
 }
 const fromBytes = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.slice(i, i + 8192)); return s; };
+// tipovi u HEX prikazu: [bajtova, čitanje, samo pozitivni]
+const HXT = { 'mali cijeli': [2, 'getInt16'], cijeli: [4, 'getInt32'], 'veliki cijeli': [8, 'getBigInt64'], realni: [4, 'getFloat32'], decimalni: [8, 'getFloat64'], 'pozitivni mali cijeli': [2, 'getUint16'], 'pozitivni cijeli': [4, 'getUint32'], 'pozitivni veliki cijeli': [8, 'getBigUint64'], 'pozitivni realni': [4, 'getFloat32', 1], 'pozitivni decimalni': [8, 'getFloat64', 1] };
 function hexInit(el, p) {
   const d = document.createElement('div'); d.className = 'hx';
-  d.innerHTML = '<div class="hxg"><div class="hxb"></div><div class="hxs"></div></div><input class="fe hxi" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">';
+  d.innerHTML = '<div class="hxg"><div class="hxb"></div><div class="hxs"><span></span><span></span><select aria-label="Tip podatka">' + Object.keys(HXT).map(t => '<option>' + t + '</option>').join('') + '</select><span></span></div></div><input class="fe hxi" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">';
   p.append(d); p._s = { i: 0, n: 0, a: false };
   const inp = d.querySelector('.hxi'), S = p._s, by = () => toBytes((el._files || {})[p.dataset.f] || '').b, can = () => !runs.has(el) && el._files && p.dataset.f in el._files;
   const go = i => { S.i = Math.max(0, Math.min(by().length, i)); S.n = 0; hexDraw(el, p, true); };
@@ -1795,7 +1806,11 @@ function hexInit(el, p) {
     if (!c) { const r = d.querySelector('.hxg').getBoundingClientRect(); if (e.clientX > r.left + d.querySelector('.hxg').clientWidth || e.clientY > r.top + d.querySelector('.hxg').clientHeight) return; }
     S.x = [e.clientX, e.clientY, c ? +c.dataset.i : by().length, !!c && c.tagName === 'U'];
   });
-  d.querySelector('.hxs').addEventListener('mousedown', e => e.preventDefault()); // odabrani bajt ostaje u fokusu
+  d.querySelector('.hxs').addEventListener('mousedown', e => { if (e.target.tagName !== 'SELECT') e.preventDefault(); }); // odabrani bajt ostaje u fokusu
+  d.querySelector('.hxb').addEventListener('mousedown', e => { if (e.target.closest('[data-i]')) e.preventDefault(); }); // prikaz se ne crta iznova usred klika
+  const sel = d.querySelector('select'); sel.value = HXT[store.get('hxt', '')] ? store.get('hxt', '') : 'cijeli';
+  sel.addEventListener('focus', () => hexDraw(el, p)); sel.addEventListener('blur', () => setTimeout(() => hexDraw(el, p), 250)); sel.addEventListener('keydown', e => e.stopPropagation());
+  sel.addEventListener('change', () => { store.set('hxt', sel.value); for (const q of document.querySelectorAll('.hx select')) if (q !== sel) { q.value = sel.value; const P = q.closest('.hx').parentNode, E = q.closest('section.cb'); if (E && P.classList.contains('hex')) hexDraw(E, P); } hexDraw(el, p); });
   d.addEventListener('click', e => { if (!S.x || Math.hypot(e.clientX - S.x[0], e.clientY - S.x[1]) > 8) return; const [, , i, a] = S.x; S.x = null; S.a = a; inp.focus({ preventScroll: true }); go(i); });
   inp.addEventListener('focus', () => hexDraw(el, p)); inp.addEventListener('blur', () => { S.n = 0; hexDraw(el, p); });
   inp.addEventListener('keydown', e => {
@@ -1817,7 +1832,7 @@ function hexInit(el, p) {
 function hexDraw(el, p, reveal) {
   const f = p.dataset.f, t = el._files && el._files[f]; if (t === undefined) return;
   const G = p.querySelector('.hxg'), Z = p.querySelector('.hxs'), inp = p.querySelector('.hxi'), S = p._s, w = p.clientWidth; if (!w) return;
-  const { b, o } = toBytes(t), n = b.length, at = c => (c === undefined ? undefined : o ? o[Math.min(c, o.length - 1)] : c), fo = document.activeElement === inp;
+  const { b, o } = toBytes(t), n = b.length, at = c => (c === undefined ? undefined : o ? o[Math.min(c, o.length - 1)] : c), fo = document.activeElement === inp || Z.contains(document.activeElement);
   const T = el._tr, s = T && T.steps[T.k], q = T && T.k ? T.steps[T.k - 1] : null, rp = at(s && s.fr ? s.fr[f] : undefined), wp = rp === undefined ? at(s && s.fw ? s.fw[f] : undefined) : undefined, ch = s && T.ch && T.ch[f] ? T.ch[f].map(at) : null, pos = rp !== undefined ? rp : wp;
   const r0 = rp !== undefined ? Math.min(rp, at(q && q.fr && q.fr[f] !== undefined ? q.fr[f] : 0)) : 0;
   // uvijek 16 bajtova u retku; uži okvir pomiče se po širini
@@ -1835,10 +1850,12 @@ function hexDraw(el, p, reveal) {
   if (p._hh !== h) { const st = G.scrollTop, sl = G.scrollLeft; p._hh = h; G.firstChild.innerHTML = h; G.scrollTop = st; G.scrollLeft = sl; }
   // vrijednosti od odabranog mjesta
   const i = fo || !T || pos === undefined ? S.i : pos, V = new DataView(b.buffer, b.byteOffset, b.byteLength), u = (k, v) => k + ' <b>' + esc(v) + '</b>', dec = v => String(+v.toPrecision(7)).replace('.', ',');
-  // P pomak; B s predznakom, U bez predznaka (1, 2, 4 i 8 bajtova, manji bajt prvi)
-  const ih = [u('P', i)]; for (const [q, k] of [['B', 'Int'], ['U', 'Uint']]) for (const z of [1, 2, 4, 8]) ih.push(u(z + q, i + z <= n ? String(V['get' + (z === 8 ? 'Big' : '') + k + z * 8](i, true)) : '–'));
-  Z.title = [n + ' B', ...(i + 4 <= n ? ['float ' + dec(V.getFloat32(i, true))] : []), ...(i + 8 <= n ? ['double ' + dec(V.getFloat64(i, true))] : [])].join(' · ');
-  Z.innerHTML = ih.join('  '); inp.setAttribute('aria-label', 'Bajtovi datoteke ' + f);
+  // pomak, bajt na tom mjestu i vrijednost odabranog tipa (manji bajt prvi)
+  const TY = HXT[Z.lastChild.previousSibling.value] || HXT.cijeli, zv = i + TY[0] <= n ? V[TY[1]](i, true) : null, [s1, s2, , s3] = Z.children, tx = zv === null || TY[2] && (zv < 0 || Object.is(zv, -0)) ? '–' : typeof zv === 'number' && /Float/.test(TY[1]) ? (Number.isFinite(zv) ? (TY[0] === 4 ? dec(zv) : String(zv).replace('.', ',')) : Number.isNaN(zv) ? 'nije broj' : zv < 0 ? '-∞' : '∞') : String(zv);
+  Z.classList.toggle('nar', w < 520); const sl = Z.querySelector('select'); sl.style.width = 'calc(' + sl.value.length + 'ch + 26px)';
+  s1.innerHTML = u('pomak', i); s2.innerHTML = u('1 bajt', i < n ? b[i] : '–'); s3.innerHTML = '<b>' + esc(tx) + '</b>';
+  if (i !== Z._i) { Z._i = i; Z.scrollLeft = 0; }
+  Z.title = 'Datoteka: ' + n + ' B · odabrani tip: ' + TY[0] + ' B'; inp.setAttribute('aria-label', 'Bajtovi datoteke ' + f);
   if (reveal) { const c = G.querySelector(fo ? 'i.s' : '.cu,.wr'); if (c) { const y = c.offsetTop, hh = G.querySelector('.hxh').offsetHeight, vh = G.clientHeight - Z.offsetHeight; if (y < G.scrollTop + hh) G.scrollTop = Math.max(0, y - hh - 4); else if (y + c.offsetHeight > G.scrollTop + vh) G.scrollTop = y + c.offsetHeight - vh + 6;
     // i po širini: odabrani bajt (ili znak) desno od stupca s pomakom
     const e = fo && S.a ? G.querySelector('u.s') || c : c, g = G.getBoundingClientRect(), k = e.getBoundingClientRect(), L = g.left + G.querySelector('span.hxo').offsetWidth + 4, R = g.left + G.clientWidth - 6; if (k.left < L) G.scrollLeft -= L - k.left; else if (k.right > R) G.scrollLeft += k.right - R; } }
@@ -2499,9 +2516,10 @@ function headerParts(text, lang) {
 }
 // tipovi varijabli iz izvornog koda: ključ funkcija\0ime → { t, arg, st }; glob = imena izvan svih funkcija
 function varTypes(lang, code) {
-  const res = new Map(), glob = new Set(), put = (f, n, o) => { const id = f + '\u0000' + n; if (!res.has(id)) res.set(id, o); };
+  const res = new Map(), glob = new Set(), put = (f, n, o) => { const id = f + '\u0000' + n; if (lang === 'ps' && o.t) o.t = o.t.replace(/^(?:(?:pozitivni|mali|veliki)_)+/, w => w.replace(/_/g, ' ')); if (!res.has(id)) res.set(id, o); };
   let c = code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, m => '"' + ' '.repeat(Math.max(0, m.length - 2)) + '"');
   c = lang === 'py' ? c.replace(/#.*$/gm, m => ' '.repeat(m.length)) : c.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '));
+  if (lang === 'ps') c = c.replace(/(?<![\p{L}\p{N}_])(?:(?:pozitivni|mali|veliki)[ \t]+)+(?:cijeli|znak)(?![\p{L}\p{N}_])/gu, w => w.replace(/[ \t]+/g, '_'));
   const MAIN = /^(main|Main)$/;
   if (lang === 'py' || lang === 'js') {
     const re = lang === 'py' ? /\bdef\s+(\w+)\s*\(([^)]*)\)/g : /\bfunction\s*(\w+)\s*\(([^)]*)\)|\b(\w+)\s*=\s*(?:function\s*\(([^)]*)\)|\(([^)]*)\)\s*=>|(\w+)\s*=>)/g;
@@ -2542,7 +2560,7 @@ function varTypes(lang, code) {
   for (const m of c.matchAll(/\b(struct|class)\b[^;{}()]*\{/g)) { const a = m.index + m[0].length - 1; let d = 0, k = a; for (; k < c.length; k++) { if (c[k] === '{') d++; else if (c[k] === '}' && !--d) break; } if (!/\b[Mm]ain\s*\(/.test(c.slice(a, k))) mem.push([a, k]); }
   const fnAt = i => { let best = null; for (const x of fns) if (i > x.open && i < x.close && (!best || x.open > best.open)) best = x; return best; };
   const TY = '(?:unsigned\\s+|signed\\s+)?(?:long\\s+long|long\\s+double|[A-Za-zčćđšžČĆĐŠŽ_][\\wčćđšžČĆĐŠŽ]*(?:(?:::|\\.)\\w+)*)(?:\\s*<[^;{}=]*?>)?(?:\\s*\\[[\\s,]*\\])*';
-  const LOW = /^(int|long|short|double|float|char|bool|boolean|string|byte|sbyte|uint|ulong|ushort|decimal|object|var|auto|size_t|vector|vektor|array|std|map|set|pair|tuple|list|deque|queue|stack|cijeli|decimalni|znakovi|znak|logički|par|ntorka|unsigned|signed)\b/;
+  const LOW = /^(int|long|short|double|float|char|bool|boolean|string|byte|sbyte|uint|ulong|ushort|decimal|object|var|auto|size_t|vector|vektor|array|std|map|set|pair|tuple|list|deque|queue|stack|(?:(?:pozitivni|mali|veliki)_)*cijeli|pozitivni_znak|realni|decimalni|znakovi|znak|logički|par|ntorka|unsigned|signed)\b/;
   const re = new RegExp('(^|[;{}(\\n,]|\\bfor\\s*\\()\\s*((?:(?:static|const|final|readonly|public|private|protected|internal|constexpr|register|volatile)\\s+)*)(' + TY + ')\\s+(?=[*&]*\\s*[A-Za-z_])((?:[^;()]|\\((?:[^()]|\\([^()]*\\))*\\))*?)(?=;|\\)\\s*\\{|\\s*:[^:])', 'g');
   for (let m; (m = re.exec(c));) {
     re.lastIndex = m.index + m[1].length + m[2].length + m[3].length;

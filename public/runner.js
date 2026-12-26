@@ -1,4 +1,6 @@
 // 64-bitni sustav (LP64, kao gcc na Linuxu): long i pokazivač imaju 8 bajtova
+// zapis cjelobrojnog tipa: unsigned long int → unsigned long, unsigned → unsigned int, signed char → char …
+const intName = n => { n = n.trim().replace(/\s+/g, ' '); if (/\b(?:double|float|bool|string|char)\b/.test(n)) return n.replace(/\b(?:un)?signed\b ?/g, '').trim(); if (n && !/^(?:(?:unsigned|signed|long|short|int)\b ?)+$/.test(n)) return n; const l = (n.match(/long/g) || []).length; return (/unsigned/.test(n) ? 'unsigned ' : '') + (/short/.test(n) ? 'short' : l > 1 ? 'long long' : l ? 'long' : 'int'); };
 const LIM64 = () => ({
   long: { max: 9223372036854775807, min: -9223372036854775808, bytes: 8 },
   'unsigned long': { max: 18446744073709551615, min: 0, bytes: 8 },
@@ -8,6 +10,7 @@ const LIM64 = () => ({
 const PYODIDE = new URL('py/', self.location.href).href;
 let py = null;
 importScripts('lang.js');
+importScripts('tipovi.js');
 importScripts('libc.js');
 importScripts('members.js');
 importScripts('names.js');
@@ -396,8 +399,7 @@ self.__zbPairLoad = rt => {
     return { t: T, v: { members: m }, left: false };
   };
   const prim = n => {
-    n = n.replace(/\bconst\b|\bunsigned\b|\bsigned\b/g, ' ').replace(/\s+/g, ' ').trim();
-    if (/^(long long|long|short)$/.test(n)) n = 'int';
+    n = intName(n.replace(/\bconst\b/g, ' ')); if (/^(?:unsigned )?(?:short|long|long long|unsigned|int)$/.test(n)) return rt.primitiveType(n);
     if (/^(int|double|float|char|bool)$/.test(n)) return rt.primitiveType(n);
     return null;
   };
@@ -912,7 +914,7 @@ self.__zbVecLoad = rt => {
     return rt.val(x.t, x.v);
   };
   rt.__zbVecCopy = copy; rt.__zbVecTy = t => tyOf(by[t.name].el); rt.__zbPush = (s, x) => { s.v.a.push(elc(s, x)); };
-  const PT = n => { n = n.replace(/\b(?:unsigned|signed|const)\b/g, ' ').trim().replace(/\s+/g, ' ') || 'int'; if (/^(long long|long|short|long int)$/.test(n)) n = 'int'; return /^(int|double|float|char|bool)$/.test(n) ? rt.primitiveType(n) : null; };
+  const PT = n => { n = intName(n.replace(/\bconst\b/g, ' ')); if (/^(?:unsigned )?(?:short|long|long long|unsigned|int)$/.test(n)) return rt.primitiveType(n); return /^(int|double|float|char|bool)$/.test(n) ? rt.primitiveType(n) : null; };
   const tyOf = tn => { const p = /^(.*?)\s*\*\s*$/.exec(tn); if (p) return rt.normalPointerType(tyOf(p[1])); if (T[tn]) return T[tn]; if (tn === 'string') return rt.__zbStrT; if (/^pair\b/.test(tn)) return rt.__zbPairT; if (/^tuple\b/.test(tn)) return rt.__zbTupT; const q = PT(tn); if (q) return q; if (rt.__zbSt && rt.__zbSt[tn]) return rt.__zbSt[tn].t; return err('nepoznat tip ' + vecText(tn) + ' u vectoru'); };
   // početna vrijednost elementa: 0, "", prazan vector …
   const def = tn => {
@@ -1854,6 +1856,8 @@ const JRT = {
   Double: { parseDouble: s => parseFloat(s), MAX_VALUE: Number.MAX_VALUE, valueOf: Number, compare: cmp },
   Boolean: Object.assign(x => Boolean(x), { compare: (a, b) => cmp(+a, +b), parseBoolean: x => String(x).toLowerCase() === 'true' }),
   Comparator: { reverseOrder: () => (x, y) => cmp(y, x), naturalOrder: () => cmp },
+  sizeof: t => ({ byte: 1, char: 2, bool: 1, short: 2, 'unsigned short': 2, int: 4, 'unsigned int': 4, float: 4, decimal: 16 })[t] || 8,
+  Short: { parseShort: s => parseInt(s, 10), MAX_VALUE: 32767, MIN_VALUE: -32768, compare: cmp },
   Long: { parseLong: s => parseInt(s, 10), MAX_VALUE: Number.MAX_SAFE_INTEGER, compare: cmp },
   Character: {
     isDigit: c => /^\d$/.test(c), isLetter: c => /^\p{L}$/u.test(c), isLetterOrDigit: c => /^[\p{L}\d]$/u.test(c),
@@ -1889,7 +1893,7 @@ function scanner(input, F) {
   const SC_ = {
     next: tok,
     nextInt: () => { const t = tok(); if (!/^[-+]?\d+$/.test(t)) throw new Error('InputMismatchException: "' + t + '" nije cijeli broj'); return parseInt(t, 10); },
-    nextLong: () => parseInt(tok(), 10),
+    nextLong: () => parseInt(tok(), 10), nextShort: () => parseInt(tok(), 10),
     __fsc: !!F, __ch: k => { up(); if (p >= s.length) { need(); return -1; } const c = s.charCodeAt(p); if (!k) { p++; mv(p); } return c; },
     nextDouble: () => { const t = tok().replace(',', '.'); const n = parseFloat(t); if (isNaN(n)) throw new Error('InputMismatchException: "' + t + '"'); return n; },
     nextBoolean: () => tok().toLowerCase() === 'true',
@@ -4087,7 +4091,7 @@ self.__zbStructLoad = rt => {
   const D = self.__zbStructs; if (!D || rt.__zbSt) return;
   rt.__zbSt = {};
   self.__zbStringLoad && /\bstring\b/.test(JSON.stringify(D)) && self.__zbStringLoad(rt);
-  const prim = n => { n = n.replace(/\b(unsigned|signed)\b/g, ' ').trim().replace(/\s+/g, ' '); if (/^(long long|long|short|)$/.test(n)) n = 'int'; if (n === 'float') n = 'double'; return /^(int|double|char|bool)$/.test(n) ? rt.primitiveType(n) : null; };
+  const prim = n => { n = intName(n); if (/^(?:unsigned )?(?:short|long|long long|unsigned|int)$/.test(n)) return rt.primitiveType(n); if (n === 'float') n = 'double'; return /^(int|double|char|bool)$/.test(n) ? rt.primitiveType(n) : null; };
   // točan tip na koji pokazuje član (long long *a, char (*a)[100], int **a)
   const ptrT = (f, b) => {
     const c = /^__zbc(\d+)$/.exec(f.type); if (c) b = rt.arrayPointerType(rt.charTypeLiteral, +c[1]);

@@ -1094,8 +1094,8 @@ function makeCode(lang, code, input = '') {
     '<button class="ib2 stp" title="Korak po korak: izvodi program redak po redak" aria-label="Korak po korak">' + STEP + '<span class="tx">Korak po korak</span></button>' +
     '<span class="sc"><button class="ib2 stop" data-s="exit" title="Zaustavi izvođenje (Alt+Pause)" aria-label="Zaustavi">' + STOP + '<span class="tx">Zaustavi</span></button>' +
     '<button class="ib2" data-s="prev" title="Prethodni korak (strelica lijevo, Alt+←); prvi korak: Alt+Home" aria-label="Natrag">' + SPREV + '<span class="tx">Natrag</span></button>' +
-    '<button class="ib2 pri" data-s="next" title="Sljedeći korak (strelica desno)" aria-label="Korak"><span class="tx">Korak</span>' + PLAY + '</button>' +
-    '<button class="ib2" data-s="end" title="Izvedi do kraja (Alt+End)" aria-label="Do kraja"><span class="tx">Do kraja</span>' + SEND + '</button></span>' +
+    '<button class="ib2" data-s="next" title="Sljedeći korak (strelica desno)" aria-label="Korak"><span class="tx">Korak</span>' + PLAY + '</button>' +
+    '<button class="ib2 pri" data-s="end" title="Izvedi do kraja (Alt+End)" aria-label="Do kraja"><span class="tx">Do kraja</span>' + SEND + '</button></span>' +
     '<select aria-label="Programski jezik">' +
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>' + (k === 'ps' ? '<option value="dijag">Dijagram toka</option>' : '')).join('') +
     '</select><span class="kb"></span>' +

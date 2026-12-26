@@ -25,6 +25,7 @@ button{cursor:pointer}
 /* header */
 header{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:14px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 .logo{font-weight:700;font-size:22px;letter-spacing:-.02em;margin-right:6px;white-space:nowrap;display:flex;align-items:center}
+.logo{color:inherit;text-decoration:none;border-radius:6px}.logo:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .logo img{margin-right:8px;flex:none}
 .logo b{color:var(--brandt)}
 header label{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}
@@ -192,8 +193,12 @@ html.light .ed .zb-err{text-decoration-color:#cf222e}
 html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 .ed .CodeMirror-linenumber:hover{color:#ffd23c}
 .io textarea.trk::selection{background:#2257b8;color:var(--ink)}html.light .io textarea.trk::selection{background:#b9d4fb}
-#upd{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:15px;white-space:nowrap;box-shadow:0 8px 24px #0008}
+#upd{width:max-content;max-width:calc(100vw - 16px);position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:15px;white-space:nowrap;box-shadow:0 8px 24px #0008}
 #upd button{height:34px;padding:0 14px;border:0;border-radius:7px;background:var(--acc);color:#06121f;font-weight:600}html.light #upd button{color:#fff}
+#toast .nx,#upd .nx{flex:none;width:34px;height:34px;padding:0;border:0;border-radius:7px;background:none;color:inherit;opacity:.75;display:grid;place-items:center;cursor:pointer}#toast .nx:hover,#upd .nx:hover{opacity:1;background:#8884}#toast .nx svg,#upd .nx svg{width:18px;height:18px}html.light #upd .nx{color:var(--ink)}
+/* objašnjenje gumba pri dugom pritisku na dodirnom zaslonu */
+#ttip{position:fixed;z-index:100;max-width:min(320px,calc(100vw - 16px));padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:15px;line-height:1.35;box-shadow:0 8px 24px #0008;pointer-events:none}#ttip[hidden]{display:none}
+@media(any-pointer:coarse){button,a.logo,.dpick{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 /* označavanje koda dodirom: ručice i gumbi */
 @media(pointer:coarse){.CodeMirror-lines{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 #tsel{position:fixed;inset:0;z-index:55;pointer-events:none}#tsel[hidden]{display:none}
@@ -418,7 +423,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end}
 #helpDlg .row{margin-top:16px}
 kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid #3a4048;border-bottom-width:2px;border-radius:5px;background:#1d2126;color:var(--ink);font:500 13px "JetBrains Mono",ui-monospace,monospace;text-align:center}
 .danger{background:var(--bad)!important;color:#1a0505;border:0!important;font-weight:700}
-#toast{position:fixed;z-index:80;left:50%;bottom:20px;transform:translateX(-50%);background:#24292f;border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;box-shadow:0 8px 24px #0008}
+#toast{width:max-content;max-width:calc(100vw - 16px);position:fixed;z-index:80;left:50%;bottom:20px;transform:translateX(-50%);background:#24292f;border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;box-shadow:0 8px 24px #0008}
 #toast.on{display:flex}
 #toast button{border:0;background:transparent;color:var(--acc);font-weight:700;height:36px;padding:0 10px}
 
@@ -533,7 +538,7 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 </head>
 <body>
 <header>
-  <div class="logo"><img src="icon-192.png" alt="" width="26" height="26"><span class="ln">Edu<b>Code</b>Board</span></div>
+  <a class="logo" href="https://github.com/strukovnasamobor/educodeboard" target="_blank" rel="noopener" title="Izvorni kod na GitHubu" aria-label="EduCodeBoard: izvorni kod na GitHubu" draggable="false"><img src="icon-192.png" alt="" width="26" height="26" draggable="false"><span class="ln">Edu<b>Code</b>Board</span></a>
   <label class="subj"><span class="ln2">Predmet</span>
     <select id="cls" aria-label="Predmet">
       <option>1Ga - PRO</option>
@@ -577,7 +582,7 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 </dialog>
 <dialog id="helpDlg" aria-labelledby="helpT"><h2 id="helpT">Tipkovnički prečaci</h2><div class="hl"><h3>Ploča</h3><table><tr><td><kbd>Alt</kbd> + <kbd>F11</kbd></td><td>cijeli zaslon (uključi / isključi)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>I</kbd></td><td>ovi prečaci (otvori / zatvori)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Delete</kbd></td><td>očisti ploču (uz potvrdu)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>T</kbd></td><td>svijetli / tamni način</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> nakon brisanja ili stvaranja</td><td>vrati obrisano (blok, kod u tekstu, redak, ploču), poništi stvaranje bloka ili koda u tekstu (<kbd>@cpp</kbd>, <kbd>%py</kbd>) ili pretvorbu koda u blok</td></tr><tr><td>lijepljenje teksta s <kbd>@cpp</kbd> … <kbd>@</kbd> i <kbd>%cpp</kbd> … <kbd>%</kbd></td><td>postaje blok koda i kod u tekstu (gumbi za kopiranje i preuzimanje ploče daju isti zapis). U bloku iza koda: redak <kbd>&gt;&gt;</kbd> pa ulaz, redak <kbd>&lt;&lt;</kbd> pa izlaz, redak <kbd>~ime.txt</kbd> pa sadržaj datoteke. Iza koda u tekstu: <kbd>&gt;&gt;</kbd> ispred svakog ulaznog i <kbd>&lt;&lt;</kbd> ispred svakog izlaznog retka. Redak koda jednak oznaci piše se s <kbd>\</kbd> ispred</td></tr><tr><td>kopiranje i lijepljenje teksta</td><td>podebljano i podcrtano ostaje (i iz Worda, Google dokumenata, weba)</td></tr></table><h3>Tekst na ploči</h3><table><tr><td><kbd>Alt</kbd> + <kbd>+</kbd> / <kbd>Alt</kbd> + <kbd>−</kbd> ili <kbd>Alt</kbd> + kotačić miša</td><td>veća / manja slova (kao gumbi A+ i A−)</td></tr><tr><td><kbd>@</kbd> + jezik, npr. <kbd>@py</kbd></td><td>blok koda (izbornik jezika; <kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Enter</kbd> ili <kbd>Tab</kbd> potvrđuje)</td></tr><tr><td><kbd>%</kbd> + jezik, npr. <kbd>%js</kbd></td><td>kod u tekstu (pravokutnik)</td></tr><tr><td><kbd>@dijag</kbd></td><td>dijagram toka: klik na crtu dodaje lik (deklaracija, ulaz, izlaz, naredba, grananje, petlje, break, continue), klik na lik ga mijenja ili briše; poziv nepostojeće funkcije dodaje njezin dijagram iznad glavnog programa; pokreće se i izvodi korak po korak kao kod (klik na lik u koracima izvodi do njega); izbornik jezika prevodi kod u dijagram toka i dijagram u kod; dijagram se kopira kao pseudokod, a zalijepljeni <kbd>@dijag</kbd> … <kbd>@</kbd> s pseudokodom postaje dijagram</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>B</kbd> / <kbd>Ctrl</kbd> + <kbd>U</kbd></td><td>podebljano / podcrtano</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni redak ili označene retke gore / dolje</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj redak ili označene retke iznad / ispod</td></tr><tr><td>klik između redaka</td><td>novi prazan redak</td></tr><tr><td><kbd>Backspace</kbd> na početku</td><td>spoji s retkom iznad / briše prazan redak</td></tr><tr><td><kbd>Delete</kbd> na praznom retku</td><td>briše redak, blok ispod se diže</td></tr></table><h3>Kod (blok i kod u tekstu)</h3><table><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>pokreni kod</td></tr><tr><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>pokreni kod i prijeđi u novi red ispod</td></tr><tr><td><kbd>Enter</kbd></td><td>novi red u kodu (s uvlakom); retku dodaje <kbd>;</kbd>, razmake oko operatora i razmak iza zareza (<kbd>int a, b;</kbd>)</td></tr><tr><td>pisanje slova</td><td>izbornik prijedloga (<kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Tab</kbd> prihvaća, <kbd>Esc</kbd> zatvara)</td></tr><tr><td><kbd>Tab</kbd> u predlošku</td><td>skok na sljedeće mjesto <kbd>?</kbd></td></tr><tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd></td><td>uvuci / izvuci</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni retke koda; u izvođenju korak po korak, s kursorom u retku koji se sljedeći izvodi: korak naprijed / natrag bez ulaska u funkcije</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj retke koda</td></tr><tr><td><kbd>Backspace</kbd> na početku koda</td><td>briše prazan redak iznad</td></tr><tr><td><kbd>↑</kbd> / <kbd>↓</kbd> na rubu</td><td>u tekst iznad / ispod</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koda (ili iz prikaza preko cijele stranice)</td></tr><tr><td>stanka u pisanju</td><td>provjera sintakse: greška je podcrtana crvenom valovitom crtom, broj retka je crven, a poruka na hrvatskom pojavi se kad miš prijeđe preko greške ili broja retka (redak koji se upravo piše provjerava se tek nakon dulje stanke ili prelaska u drugi redak)</td></tr></table><h3>Korak po korak (blok koda)</h3><table><tr><td><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td>pokreni korak po korak (iz početka)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>→</kbd> / <kbd>Alt</kbd> + <kbd>←</kbd></td><td>korak naprijed / natrag</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↓</kbd> / <kbd>Alt</kbd> + <kbd>↑</kbd><br><span class="hn">(kursor u retku koji se sljedeći izvodi)</span></td><td>korak naprijed / natrag bez ulaska u funkcije</td></tr><tr><td><kbd>→</kbd> / <kbd>←</kbd></td><td>korak naprijed / natrag (kad kursor nije u Ulazu)</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd> / <kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>do kraja koda</td></tr><tr><td><kbd>Alt</kbd> + <kbd>End</kbd></td><td>izvedi do kraja</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Home</kbd></td><td>vrati na prvi korak</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Pause/Break</kbd></td><td>prekini izvođenje (i pokrenuti program, npr. beskonačnu petlju)</td></tr><tr><td>klik na broj retka ili <kbd>Ctrl</kbd> + klik na redak koda</td><td>pokreni korak po korak i izvedi do tog retka (u koracima: do sljedećeg izvođenja tog retka)</td></tr><tr><td>klik na vrijednost u tablici</td><td>promijeni vrijednost varijable</td></tr><tr><td>pisanje u kodu</td><td>mijenja kod koji još nije izveden (izvedeni retci su zaključani, njihovi brojevi su zeleni); prikaz ostaje gdje jest; razmaci i <code>;</code> dodaju se na Enter, prelaskom u drugi redak ili prije sljedećeg koraka</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koraka</td></tr></table></div><div class="row"><button class="ib" id="helpClose">Zatvori</button></div></dialog>
 <div id="lm" role="listbox" aria-label="Odabir jezika" hidden></div>
-<div id="toast" role="status"><span id="toastText"></span><button id="toastUndo">Vrati</button></div>
+<div id="toast" role="status"><span id="toastText"></span><button id="toastUndo">Vrati</button><button class="nx" id="toastX" title="Zatvori" aria-label="Zatvori obavijest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 
 <script src="vendor/codemirror.js"></script>
 <script src="lang.js"></script>
@@ -3750,6 +3755,7 @@ function toast(msg, undo) {
   $('#toast').classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), 6000);
 }
+$('#toastX').addEventListener('click', () => { clearTimeout(toastT); $('#toast').classList.remove('on'); });
 $('#toastUndo').addEventListener('click', () => { if (undoFn) undoFn(); undoFn = null; $('#toast').classList.remove('on'); });
 
 // razmak između redaka i blokova: kursor pokazuje da klik stvara novi redak
@@ -3886,6 +3892,29 @@ if ([...cls.options].some(o => o.value === last)) cls.value = last;
 openClass(cls.value);
 board.firstElementChild.focus();
 }
+/* ---------- dugi pritisak na gumb (dodirni zaslon): objašnjenje iz title ---------- */
+(() => {
+  const tip = document.createElement('div'); tip.id = 'ttip'; tip.hidden = true; tip.setAttribute('role', 'tooltip'); document.body.append(tip);
+  let t = 0, ht = 0, el = null, x = 0, y = 0, shown = false; // shown: ovaj je pritisak otvorio objašnjenje, pa nije klik
+  const hide = () => { clearTimeout(ht); tip.hidden = true; };
+  const show = () => {
+    if (!el.isConnected || !el.title) return;
+    shown = true; tip.textContent = el.title; tip.hidden = false; tip.style.left = tip.style.top = '0';
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, up = r.top - h - 10;
+    tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = (up >= 8 ? up : Math.min(innerHeight - h - 8, r.bottom + 10)) + 'px';
+  };
+  addEventListener('pointerdown', e => {
+    clearTimeout(t); hide(); shown = false; el = null;
+    if (e.pointerType !== 'touch' || !e.isPrimary || !e.target.closest) return;
+    el = e.target.closest('button[title],a[title],label[title]'); x = e.clientX; y = e.clientY;
+    if (el) t = setTimeout(show, 450);
+  }, true);
+  addEventListener('pointermove', e => { if (el && !shown && Math.hypot(e.clientX - x, e.clientY - y) > 10) { clearTimeout(t); el = null; } }, true);
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { clearTimeout(t); if (shown) { clearTimeout(ht); ht = setTimeout(hide, 1500); setTimeout(() => { shown = false; }, 60); } else el = null; }, true);
+  addEventListener('click', e => { if (shown && el && el.contains(e.target)) { shown = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  addEventListener('contextmenu', e => { if (el && el.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+})();
 /* ---------- rad bez interneta: sw.js sprema aplikaciju na uređaj ---------- */
 if ('serviceWorker' in navigator && !/claude|anthropic/.test(location.hostname)) (async () => {
   const S = navigator.serviceWorker, had = !!S.controller; let go = false, used = false;
@@ -3893,7 +3922,8 @@ if ('serviceWorker' in navigator && !/claude|anthropic/.test(location.hostname))
   const bar = fn => {
     if (document.getElementById('upd')) return;
     const d = document.createElement('div'), b = document.createElement('button'); d.id = 'upd'; d.setAttribute('role', 'status');
-    d.append('Dostupna je nova verzija.', b); b.textContent = 'Osvježi'; b.addEventListener('click', fn); document.body.append(d);
+    d.append('Dostupna je nova verzija.', b); b.textContent = 'Osvježi'; b.addEventListener('click', fn);
+    const c = document.getElementById('toastX').cloneNode(true); c.removeAttribute('id'); c.addEventListener('click', () => d.remove()); d.append(c); document.body.append(d);
   };
   // nova verzija: odmah ako je stranica tek otvorena, inače kad korisnik odabere (rad se ne prekida)
   const ready = w => { const f = () => { go = true; w.postMessage('nova'); }; if (!used && performance.now() < 15000) f(); else bar(f); };

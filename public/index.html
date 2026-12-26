@@ -204,7 +204,7 @@ html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 body.kb #board::after{content:"";flex:none;height:var(--kb)}
 body.kb #notes:focus-within:not(.full){margin-bottom:48px}body.kb #notes.full{height:calc(100% - var(--kb))!important}
 body.kb .il.full{padding-bottom:calc(24px + var(--kb))}
-body.kb #toast{bottom:calc(12px + var(--kb))}body.kb #upd{bottom:calc(12px + var(--kb))}
+body.kt #toast{bottom:calc(12px + var(--kt))}body.kb #upd{bottom:calc(12px + var(--kb))}
 /* objašnjenje gumba pri dugom pritisku na dodirnom zaslonu */
 #ttip{position:fixed;z-index:100;max-width:min(320px,calc(100vw - 16px));padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:15px;line-height:1.35;box-shadow:0 8px 24px #0008;pointer-events:none}#ttip[hidden]{display:none}
 @media(any-pointer:coarse){button,a.logo{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
@@ -324,7 +324,9 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .sc .ib2.stop{background:var(--bad);border-color:var(--bad);color:#1a0505;font-weight:700}html.light .sc .ib2.stop{color:#fff}.sc .ib2.stop:hover{filter:brightness(1.1)}
 @media(max-width:700px){.sc{flex-wrap:nowrap}.sc .tx{display:none}.cbh .sc .ib2{width:44px;padding:0;justify-content:center}.cbh .sc .ib2 svg{width:18px;height:18px}}
 @media(max-width:440px){.cb.stepping .cbh{padding-left:8px;padding-right:8px}.cbh .sc{gap:4px}.cbh .sc .ib2{width:38px;min-width:0}.cb.stepping .cbh>button{width:30px;min-width:0;padding:0}}
-@media(max-width:350px){.cbh .sc .ib2{width:34px}}
+/* uski mobitel: svi gumbi zaglavlja bloka u jednom retku */
+@media(max-width:374px){.cbh{flex-wrap:nowrap;padding:6px 6px 6px 8px}.cbh .run,.cbh .stp{width:38px;flex:none}.cbh .run{margin-right:0}.cbh .fx,.cbh .cp,.cbh .x{width:32px;flex:none}.cbh select{min-width:0}}
+@media(max-width:350px){.cbh{gap:2px}.cbh .run,.cbh .stp,.cbh .sc .ib2{width:34px}.cbh .run{margin-right:2px}.cbh .fx,.cbh .cp,.cbh .x{width:28px}}
 .cb.stepping .run,.cb.stepping .stp,.cb.stepping .cbh select{display:none}
 .cb.stepping .cbh .fx{margin-left:auto}
 .bar{flex-wrap:wrap;padding:6px 12px;min-height:0}
@@ -2985,7 +2987,7 @@ function migrate() {
 }
 function openBoard(n) {
   const d = store.get('p:' + n, null) || { blocks: [] };
-  clearTimeout(timer); lastUndo = null; undoFn = null; $('#toast').classList.remove('on');
+  clearTimeout(timer); lastUndo = null; if (!(undoFn && undoFn.keep)) { undoFn = null; $('#toast').classList.remove('on'); } // brisanje ploče može se vratiti i s druge ploče
   oldTopic = d.topic || '';
   notesTx.value = d.notes || '';
   load(d.blocks);
@@ -3010,12 +3012,13 @@ function deleteBoard(n) {
   store.set('pl', store.get('pl', []).filter(y => y.n !== n));
   let fresh = '';
   if (was) { cur = ''; const next = boards()[0]; if (!next) fresh = NOVA; openBoard(next ? next.n : NOVA); }
-  toast('Ploča „' + n + '” obrisana', () => {
+  const undo = () => {
     flush();
     // prazna ploča otvorena samo zato što je obrisana zadnja: više nije potrebna
     if (fresh && cur === fresh && !notesTx.value.trim() && serialize().every(b => b.t === 't' && !b.v.trim())) { cur = ''; try { localStorage.removeItem(KEY + 'p:' + fresh); } catch {} store.set('pl', store.get('pl', []).filter(y => y.n !== fresh)); }
     const m = freeName(n); store.set('p:' + m, d); putList(m, x ? x.t : Date.now()); if (was || !cur) openBoard(m); drawBoards();
-  });
+  };
+  undo.keep = true; toast('Ploča „' + n + '” obrisana', undo, 10000);
 }
 /* polje s nazivom: klik otvara popis, upis ga filtrira, Enter otvara odabranu ili stvara novu ploču */
 const bname = $('#bname'), blist = $('#blist'), bwrap = $('.subj'), bnPh = bname.placeholder;
@@ -3853,10 +3856,10 @@ function convertMarked(ta) {
   const v = N ? N.t : v0, back = N ? putNotes(N.n) : null;
   closeMenu(); applyParts(ta, parts, v, ta._b || [], ta._u || [], 0, v0.length, back, v0);
 }
-function toast(msg, undo) {
+function toast(msg, undo, ms = 6000) {
   $('#toastText').textContent = msg; undoFn = undo; $('#toastUndo').hidden = !undo; if (undo) setUndo(undo);
   $('#toast').classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), 6000);
+  clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), ms);
 }
 $('#toastX').addEventListener('click', () => { clearTimeout(toastT); $('#toast').classList.remove('on'); });
 $('#toastUndo').addEventListener('click', () => { if (undoFn) undoFn(); undoFn = null; $('#toast').classList.remove('on'); });
@@ -4005,6 +4008,9 @@ board.firstElementChild.focus();
     if (on) { bar.hidden = false; bar.style.left = VV.offsetLeft + 'px'; bar.style.width = VV.width + 'px'; bar.style.top = end - 48 + 'px'; }
     else bar.hidden = true;
     const kb = on ? Math.max(0, Math.round(innerHeight - Math.min(VV.height, seen))) + 48 : 0;
+    // obavijest mora biti iznad tipkovnice i kad trake nema (upis naziva ploče)
+    const kt = touch && top[w] - h > 120 ? Math.max(0, Math.round(innerHeight - Math.min(VV.height, seen))) + (on ? 48 : 0) : 0;
+    document.body.classList.toggle('kt', kt > 0); document.documentElement.style.setProperty('--kt', kt + 'px');
     if (kb !== window.zbKb) { window.zbKb = kb; document.body.classList.toggle('kb', on); document.documentElement.style.setProperty('--kb', kb + 'px'); layoutSoon(); }
     const key = on ? kb + ' ' + w : ''; if (on && key !== last) setTimeout(see, 120); last = key;
   };

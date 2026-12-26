@@ -25,7 +25,7 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 
 /* header */
-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+header{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:14px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 .logo{font-weight:700;font-size:22px;letter-spacing:-.02em;margin-right:6px;white-space:nowrap;display:flex;align-items:center}
 .logo img{margin-right:8px;flex:none}
 .logo b{color:var(--brandt)}
@@ -34,7 +34,7 @@ header select,header input{background:var(--bg);border:1px solid var(--line);bor
 header select{font-weight:500;padding-right:6px}
 /* datum ploče: ‹ datum › */
 .dnav{display:flex;align-items:center;gap:4px}
-@media(min-width:900px){.dnav{margin-left:auto}}
+.dnav{margin-left:auto}
 .dnav .ib{min-width:36px;padding:0}
 .dnav .ib:disabled{opacity:.3;cursor:default;background:transparent}
 .dpick{position:relative;height:40px;display:flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:14px;white-space:nowrap;cursor:pointer}
@@ -352,8 +352,23 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .cb.stepping .vs{grid-area:vs;display:block}
 .cb.stepping .zt{grid-area:zt;margin:10px 12px 10px 0;align-self:start;position:sticky;top:32px;max-height:calc(100vh - 242px)}
 }
-@media(max-width:420px){.tools{gap:3px}.tools .ib{min-width:0;width:calc((100vw - 34px - 21px)/8);padding:0}}
-@media(max-width:700px){.cbh .kb{display:none}.dpick .wd{display:none}}
+@media(max-width:700px){.cbh .kb{display:none}}
+/* zaglavlje je uvijek u jednom retku: kraći datum i bez riječi Predmet, zatim samo logo, a na mobitelu su gumbi u izborniku */
+header>*{flex:none}header .subj{flex:0 1 auto;min-width:0}#cls{min-width:0;max-width:100%}
+.dpick .ds,#more{display:none}
+@media(max-width:1180px){.dpick .dl,.ln2{display:none}.dpick .ds{display:inline}}
+@media(max-width:960px){header{gap:10px}.logo .ln{display:none}.logo{margin:0}.logo img{margin:0}.tools{gap:4px}.tools .ib{min-width:36px;padding:0 6px}}
+@media(max-width:760px){
+header{gap:8px;padding:8px 10px}
+#more{display:inline-flex;min-width:36px;padding:0}
+.tools{display:none;position:absolute;right:8px;top:calc(100% + 4px);z-index:60;flex-direction:column;gap:2px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-height:calc(100vh - 80px);overflow-y:auto}
+.tools.open{display:flex}
+.tools .ib{border:0;justify-content:flex-start;gap:12px;padding:0 14px 0 10px;height:44px;flex:none;font-size:16px}
+.tools .ib::after{content:attr(aria-label)}
+#smaller,#bigger{gap:8px}
+}
+@media(max-width:460px){header{gap:6px;padding:8px}.dnav{gap:2px}.dnav .ib,#more{min-width:32px}.dpick{padding:0 8px}.dpick .yr{display:none}}
+@media(max-width:350px){header{gap:4px;padding:8px 6px}.dnav{gap:0}.dnav .ib,#more{min-width:28px}.dpick{padding:0 6px}#cls{padding:0 2px 0 6px}}
 
 /* dialog + toast */
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:420px}
@@ -487,9 +502,9 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 </head>
 <body>
 <header>
-  <div class="logo"><img src="icon-192.png" alt="" width="26" height="26">Edu<b>Code</b>Board</div>
-  <label>Predmet
-    <select id="cls">
+  <div class="logo"><img src="icon-192.png" alt="" width="26" height="26"><span class="ln">Edu<b>Code</b>Board</span></div>
+  <label class="subj"><span class="ln2">Predmet</span>
+    <select id="cls" aria-label="Predmet">
       <option>1Ga - PRO</option>
       <option>1Gb - PRO</option>
       <option>2Ga - PRO</option>
@@ -504,7 +519,8 @@ html.light .zfp .zfr button{border-color:#d0d7de}
     <label class="dpick" title="Odaberi datum ploče"><span class="dt" id="today"></span><input type="date" id="date" aria-label="Datum ploče"></label>
     <button class="ib" id="dnext" title="Sljedeća ploča" aria-label="Sljedeća ploča"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
-  <div class="tools">
+  <button class="ib" id="more" title="Izbornik" aria-label="Izbornik" aria-haspopup="true" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+  <div class="tools" id="tools">
     <button class="ib" id="smaller" title="Manji tekst (Alt + −, Alt + kotačić)" aria-label="Manji tekst">A−</button>
     <button class="ib" id="bigger" title="Veći tekst (Alt + +, Alt + kotačić)" aria-label="Veći tekst">A+</button>
     <button class="ib" id="theme" title="Svijetli / tamni način rada (Alt + T)" aria-label="Svijetli ili tamni način rada"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
@@ -2853,7 +2869,7 @@ function goDate(date) {
 function showDate() {
   const [y, m, dd] = curDate.split('-').map(Number), dt = new Date(y, m - 1, dd);
   const wd = dt.toLocaleDateString('hr-HR', { weekday: 'long' });
-  $('#today').innerHTML = '<span class="wd">' + wd + ', </span>' + dt.toLocaleDateString('hr-HR', { day: 'numeric', month: 'long', year: 'numeric' });
+  $('#today').innerHTML = '<span class="dl">' + wd + ', ' + dt.toLocaleDateString('hr-HR', { day: 'numeric', month: 'long', year: 'numeric' }) + '</span><span class="ds">' + dd + '. ' + m + '.<span class="yr"> ' + y + '.</span></span>';
   $('.dpick').classList.toggle('now', curDate === todayIso());
   $('.dpick').title = curDate === todayIso() ? 'Današnja ploča · odaberi drugi datum' : 'Odaberi datum ploče';
   $('#date').value = curDate;
@@ -2865,6 +2881,13 @@ function showDate() {
 }
 
 /* ---------- header ---------- */
+{ // izbornik s gumbima na uskom zaslonu
+  const more = $('#more'), tools = $('#tools'), set = o => { tools.classList.toggle('open', o); more.setAttribute('aria-expanded', o); };
+  more.addEventListener('click', () => set(!tools.classList.contains('open')));
+  tools.addEventListener('click', e => { const b = e.target.closest('.ib'); if (b && b.id !== 'smaller' && b.id !== 'bigger') set(false); });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#tools,#more')) set(false); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && tools.classList.contains('open')) { set(false); more.focus(); } }, true);
+}
 cls.addEventListener('change', () => { flush(); openClass(cls.value); });
 function flush() {
   clearTimeout(timer);

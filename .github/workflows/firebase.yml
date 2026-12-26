@@ -31,6 +31,8 @@ jobs:
             echo "::error::Nedostaje tajna FIREBASE_SERVICE_ACCOUNT (Settings → Secrets and variables → Actions)."
             exit 1
           fi
+      - name: Popis datoteka za rad bez interneta
+        run: node tools/sw.js
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

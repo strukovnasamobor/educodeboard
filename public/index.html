@@ -8,10 +8,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
 <meta name="claude:search" content="EduCodeBoard is a dark, full-window digital whiteboard for teaching programming. The teacher picks a class and subject (e.g. 1Ga - PRO) in the header; each subject keeps a separate board per date, with a date picker and arrows to the previous and next saved board, writes notes in Roboto on a blank board, and types @ps, @c, @cpp, @cs, @java, @js or @py to drop in a syntax-highlighted code block with input and output boxes, a Run button and a step-by-step mode that fills a variable trace table, showing each variable's previous value in grey next to the new one. Also runs Croatian school pseudocode (početak, ulaz, izlaz, za … do … činiti, dok je … činiti, ako je … onda). Switching a block to another language translates the code. Like a blackboard combined with an online code runner.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="vendor/codemirror.css">
 <style>
 :root{--brand:#228b65;--brandt:#3cba8b;color-scheme:dark;--bg:#0f1113;--panel:#16191c;--line:#262b31;--ink:#e9ecef;--mut:#8a939c;--acc:#4ea1ff;--bad:#ff6b6b;--fs:22px;
   --py:#5aa0e0;--cpp:#f34b7d;--c:#a8b9cc;--java:#f89820;--js:#f1e05a;--ps:#4fd1c5;--cs:#b07ce8;--dijag:#e8a33d}
@@ -194,12 +192,15 @@ html.light .ed .zb-err{text-decoration-color:#cf222e}
 html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 .ed .CodeMirror-linenumber:hover{color:#ffd23c}
 .io textarea.trk::selection{background:#2257b8;color:var(--ink)}html.light .io textarea.trk::selection{background:#b9d4fb}
+#upd{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:15px;white-space:nowrap;box-shadow:0 8px 24px #0008}
+#upd button{height:34px;padding:0 14px;border:0;border-radius:7px;background:var(--acc);color:#06121f;font-weight:600}html.light #upd button{color:#fff}
 /* označavanje koda dodirom: ručice i gumbi */
 @media(pointer:coarse){.CodeMirror-lines{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 #tsel{position:fixed;inset:0;z-index:55;pointer-events:none}#tsel[hidden]{display:none}
 #tsel i{position:absolute;width:44px;height:40px;margin-left:-22px;pointer-events:auto;touch-action:none}
 #tsel i::before{content:"";position:absolute;top:0;width:20px;height:20px;background:var(--acc)}
 #tsel i.a::before{right:22px;border-radius:50% 0 50% 50%}#tsel i.b::before{left:22px;border-radius:0 50% 50% 50%}
+#tsel i.c::before{left:12px;top:4px;border-radius:0 50% 50% 50%;transform:rotate(45deg)}
 #tsel div{position:absolute;display:flex;pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0008;overflow:hidden}
 #tsel button{touch-action:manipulation;border:0;background:transparent;color:var(--ink);font:500 14px Roboto,system-ui,sans-serif;height:42px;padding:0 13px;white-space:nowrap}
 #tsel button:active{background:color-mix(in srgb,var(--acc) 25%,transparent)}
@@ -578,13 +579,7 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 <div id="lm" role="listbox" aria-label="Odabir jezika" hidden></div>
 <div id="toast" role="status"><span id="toastText"></span><button id="toastUndo">Vrati</button></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/runmode/runmode.min.js"></script>
+<script src="vendor/codemirror.js"></script>
 <script src="lang.js"></script>
 <script src="tipovi.js"></script>
 <script src="libc.js"></script>
@@ -3286,8 +3281,8 @@ const LT_TYPES = /(?:^\s*#\s*include\s*|\b(?:template|vector|pair|tuple|map|set|
    a gumbi režu, kopiraju i lijepe (CodeMirror to na dodir sam ne podržava) */
 const TS = (() => {
   const L = document.createElement('div'); L.id = 'tsel'; L.hidden = true;
-  const A = document.createElement('i'), B = document.createElement('i'), M = document.createElement('div'); A.className = 'a'; B.className = 'b'; L.append(A, B, M); document.body.append(L);
-  let cm = null, raf = 0;
+  const A = document.createElement('i'), B = document.createElement('i'), C = document.createElement('i'), M = document.createElement('div'); A.className = 'a'; B.className = 'b'; C.className = 'c'; L.append(A, B, C, M); document.body.append(L);
+  let cm = null, raf = 0, bar = false, ct = 0; // bar: prikazani gumbi; ct: kapljica ispod kursora nestaje nakon nekoliko sekundi
   const hide = () => { cm = null; L.hidden = true; };
   const place = () => {
     raf = 0; if (!cm) return;
@@ -3295,15 +3290,16 @@ const TS = (() => {
     const r = w.getBoundingClientRect(), full = w.closest('.full'), br = board.getBoundingClientRect(), hd = !full && w.closest('.cb') ? w.closest('.cb').querySelector('.cbh').getBoundingClientRect().bottom : 0;
     const top = Math.max(r.top, full ? 0 : br.top, hd), bot = Math.min(r.bottom, full ? innerHeight : br.bottom), some = cm.somethingSelected();
     const a = cm.charCoords(cm.getCursor('from'), 'window'), b = cm.charCoords(cm.getCursor('to'), 'window');
-    for (const [h, c] of [[A, a], [B, b]]) { h.hidden = !some || c.bottom < top || c.bottom > bot + 4 || c.left < r.left - 2 || c.left > r.right + 2; h.style.display = h.hidden ? 'none' : ''; h.style.left = c.left + 'px'; h.style.top = c.bottom + 'px'; }
+    for (const [h, c] of [[A, a], [B, b], [C, b]]) { h.hidden = some === (h === C) || c.bottom < top || c.bottom > bot + 4 || c.left < r.left - 2 || c.left > r.right + 2; h.style.display = h.hidden ? 'none' : ''; h.style.left = c.left + 'px'; h.style.top = c.bottom + 'px'; }
     for (const x of M.children) x.hidden = !some && x.dataset.s === '1';
-    const vis = b.bottom > top && a.top < bot; M.style.display = vis ? '' : 'none'; if (!vis) return;
+    const vis = bar && b.bottom > top && a.top < bot; M.style.display = vis ? '' : 'none'; if (!vis) return;
     const mw = M.offsetWidth, mh = M.offsetHeight, x = a.top === b.top ? (a.left + b.left) / 2 : (r.left + r.right) / 2;
     let y = Math.max(a.top, top) - mh - 8; if (y < (full ? 4 : br.top)) y = Math.min(b.bottom + 34, innerHeight - mh - 6);
     M.style.left = Math.max(6, Math.min(innerWidth - mw - 6, x - mw / 2)) + 'px'; M.style.top = y + 'px';
   };
   const soon = () => { if (cm && !raf) raf = requestAnimationFrame(place); };
-  const show = c => { cm = c; L.hidden = false; place(); };
+  const later = () => { clearTimeout(ct); if (cm && !bar) ct = setTimeout(() => { if (cm && !bar) hide(); }, 5000); };
+  const show = (c, onlyCaret) => { cm = c; bar = !onlyCaret; L.hidden = false; place(); later(); };
   const btn = (t, s, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dataset.s = s; b.addEventListener('click', () => { const c = cm; if (c) fn(c); }); M.append(b); };
   btn('Izreži', '1', c => { copyText(c.getSelection()); c.replaceSelection('', 'end', 'cut'); c.focus(); hide(); });
   btn('Kopiraj', '1', c => { copyText(c.getSelection()); c.focus(); hide(); toast('Kopirano', null); });
@@ -3321,6 +3317,15 @@ const TS = (() => {
     const up = () => { h.removeEventListener('pointermove', mv); soon(); };
     h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up, { once: true }); h.addEventListener('pointercancel', up, { once: true });
   });
+  // kapljica: povlačenje pomiče kursor, dodir otvara ili zatvara gumbe
+  C.addEventListener('pointerdown', e => {
+    if (!cm) return; e.preventDefault(); C.setPointerCapture(e.pointerId); clearTimeout(ct);
+    const c = cm, p0 = c.charCoords(c.getCursor(), 'window'), dx = p0.left - e.clientX, dy = (p0.top + p0.bottom) / 2 - e.clientY; let moved = false;
+    const mv = u => { if (!moved && Math.hypot(u.clientX - e.clientX, u.clientY - e.clientY) < 5) return; moved = true; bar = false; const q = c.coordsChar({ left: u.clientX + dx, top: u.clientY + dy }, 'window'); c.setCursor(q, null, { scroll: false }); c.scrollIntoView(q); soon(); };
+    const up = () => { C.removeEventListener('pointermove', mv); if (cm !== c) return; if (!moved) bar = !bar; c.focus(); place(); later(); };
+    C.addEventListener('pointermove', mv); C.addEventListener('pointerup', up, { once: true }); C.addEventListener('pointercancel', up, { once: true });
+  });
+  L.addEventListener('mousedown', e => e.preventDefault());
   document.addEventListener('pointerdown', e => { if (cm && !L.contains(e.target) && !cm.getWrapperElement().contains(e.target)) hide(); }, true);
   document.addEventListener('scroll', soon, true); addEventListener('resize', soon);
   return { show, hide, soon, is: c => cm === c };
@@ -3350,9 +3355,11 @@ function touchSel(cm) {
   const end = e => {
     clearTimeout(t);
     if (on) { on = null; if (e.cancelable) e.preventDefault(); TS.show(cm); return; } // bez naknadnog klika koji bi poništio oznaku
-    setTimeout(() => { if (cm.somethingSelected()) TS.show(cm); else if (TS.is(cm)) TS.hide(); }, 30); // dvostruki dodir
+    setTimeout(() => { if (cm.somethingSelected()) TS.show(cm); else if (TS.is(cm) && !cm.hasFocus()) TS.hide(); }, 30); // dvostruki dodir
   };
   w.addEventListener('touchend', end); w.addEventListener('touchcancel', end);
+  // dodir u kod: kapljica ispod kursora
+  w.addEventListener('click', () => { if (lastPt === 'touch') setTimeout(() => { if (cm.hasFocus() && !cm.somethingSelected()) TS.show(cm, true); }, 0); });
   w.addEventListener('contextmenu', e => { if (lastPt === 'touch') { e.preventDefault(); e.stopPropagation(); } }, true);
   cm.on('changes', () => { if (TS.is(cm)) TS.hide(); });
   cm.on('cursorActivity', () => { if (TS.is(cm)) TS.soon(); });
@@ -3879,6 +3886,25 @@ if ([...cls.options].some(o => o.value === last)) cls.value = last;
 openClass(cls.value);
 board.firstElementChild.focus();
 }
+/* ---------- rad bez interneta: sw.js sprema aplikaciju na uređaj ---------- */
+if ('serviceWorker' in navigator && !/claude|anthropic/.test(location.hostname)) (async () => {
+  const S = navigator.serviceWorker, had = !!S.controller; let go = false, used = false;
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { used = true; }, { capture: true, once: true });
+  const bar = fn => {
+    if (document.getElementById('upd')) return;
+    const d = document.createElement('div'), b = document.createElement('button'); d.id = 'upd'; d.setAttribute('role', 'status');
+    d.append('Dostupna je nova verzija.', b); b.textContent = 'Osvježi'; b.addEventListener('click', fn); document.body.append(d);
+  };
+  // nova verzija: odmah ako je stranica tek otvorena, inače kad korisnik odabere (rad se ne prekida)
+  const ready = w => { const f = () => { go = true; w.postMessage('nova'); }; if (!used && performance.now() < 15000) f(); else bar(f); };
+  S.addEventListener('controllerchange', () => { if (go) location.reload(); else if (had) bar(() => location.reload()); });
+  try {
+    const r = await S.register('sw.js', { updateViaCache: 'none' });
+    if (r.waiting && had) ready(r.waiting);
+    r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && S.controller) ready(w); }); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  } catch {}
+})();
 </script>
 </body>
 </html>

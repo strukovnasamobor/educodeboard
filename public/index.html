@@ -211,8 +211,9 @@ html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 .pn.hex textarea,.pn:not(.hex) .hx{display:none}
 .hx{position:relative;box-sizing:border-box;height:var(--ioh,calc(var(--fs)*7.125));min-height:48px;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:calc(var(--fs)*.68)/1.55 "JetBrains Mono",Consolas,monospace;color:var(--ink);overflow:hidden;cursor:text}
 .hx:focus-within{border-color:var(--acc)}
-.hxg{flex:1;min-height:0;overflow:auto;overscroll-behavior-x:contain;padding:0 8px 0 0;scrollbar-width:thin}
+.hxg{flex:1;min-height:0;overflow:auto;overscroll-behavior-x:contain;display:flex;flex-direction:column;align-items:flex-start;scrollbar-width:thin}
 .hxg div{white-space:pre;width:max-content}
+.hxb{flex:none;min-width:100%;padding-right:8px;box-sizing:border-box}
 .hxg .hxh{min-width:100%}
 .hxh{position:sticky;top:0;z-index:1;background:var(--bg);color:var(--acc);border-bottom:1px solid var(--line)}
 .hxo{color:var(--acc)}
@@ -228,7 +229,7 @@ html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 .hxg .cu{box-shadow:inset 3px 0 #ffd23c}
 .hxg .s{outline:1px solid var(--acc);background:#4ea1ff40}
 .hx:focus-within .s.e{background:var(--acc);color:#fff}
-.hxs{flex:none;border-top:1px solid var(--line);padding:2px 8px;color:var(--mut);white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.hxg .hxs{flex:none;margin-top:auto;position:sticky;bottom:0;z-index:2;box-sizing:border-box;min-width:100%;background:var(--bg);border-top:1px solid var(--line);padding:2px 8px;color:var(--mut);cursor:default}
 .hxs b{color:var(--ink);font-weight:500}
 .hxi{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;pointer-events:none}
 .io textarea.trk{background:transparent;color:transparent;caret-color:var(--ink);position:relative}
@@ -1784,16 +1785,17 @@ function toBytes(t) {
 const fromBytes = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.slice(i, i + 8192)); return s; };
 function hexInit(el, p) {
   const d = document.createElement('div'); d.className = 'hx';
-  d.innerHTML = '<div class="hxg"></div><div class="hxs"></div><input class="fe hxi" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">';
+  d.innerHTML = '<div class="hxg"><div class="hxb"></div><div class="hxs"></div></div><input class="fe hxi" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">';
   p.append(d); p._s = { i: 0, n: 0, a: false };
   const inp = d.querySelector('.hxi'), S = p._s, by = () => toBytes((el._files || {})[p.dataset.f] || '').b, can = () => !runs.has(el) && el._files && p.dataset.f in el._files;
   const go = i => { S.i = Math.max(0, Math.min(by().length, i)); S.n = 0; hexDraw(el, p, true); };
   const put = b => { const f = p.dataset.f, v = fromBytes(b); lastUndo = null; if (!isBin(el, f) || !el._bin || !(f in el._bin)) setBin(el, [f]); el._files = { ...el._files, [f]: v }; if (el._tr) fileEdit(el, f, v); save(); };
   d.addEventListener('pointerdown', e => {
-    const c = e.target.closest('[data-i]'); if (!c && !e.target.closest('.hxg')) return;
+    const c = e.target.closest('[data-i]'); if (!c && !e.target.closest('.hxg') || e.target.closest('.hxs')) return;
     if (!c) { const r = d.querySelector('.hxg').getBoundingClientRect(); if (e.clientX > r.left + d.querySelector('.hxg').clientWidth || e.clientY > r.top + d.querySelector('.hxg').clientHeight) return; }
     S.x = [e.clientX, e.clientY, c ? +c.dataset.i : by().length, !!c && c.tagName === 'U'];
   });
+  d.querySelector('.hxs').addEventListener('mousedown', e => e.preventDefault()); // odabrani bajt ostaje u fokusu
   d.addEventListener('click', e => { if (!S.x || Math.hypot(e.clientX - S.x[0], e.clientY - S.x[1]) > 8) return; const [, , i, a] = S.x; S.x = null; S.a = a; inp.focus({ preventScroll: true }); go(i); });
   inp.addEventListener('focus', () => hexDraw(el, p)); inp.addEventListener('blur', () => { S.n = 0; hexDraw(el, p); });
   inp.addEventListener('keydown', e => {
@@ -1830,12 +1832,14 @@ function hexDraw(el, p, reveal) {
     h += '<div><span class="hxo">' + hx2(r, OW) + '</span>' + x + y + '</div>';
   }
   if (z0 < n) h += '<div class="hxo">… još ' + (n - z0) + ' B</div>';
-  if (p._hh !== h) { const st = G.scrollTop, sl = G.scrollLeft; p._hh = h; G.innerHTML = h; G.scrollTop = st; G.scrollLeft = sl; }
+  if (p._hh !== h) { const st = G.scrollTop, sl = G.scrollLeft; p._hh = h; G.firstChild.innerHTML = h; G.scrollTop = st; G.scrollLeft = sl; }
   // vrijednosti od odabranog mjesta
   const i = fo || !T || pos === undefined ? S.i : pos, V = new DataView(b.buffer, b.byteOffset, b.byteLength), u = (k, v) => k + ' <b>' + esc(v) + '</b>', dec = v => String(+v.toPrecision(7)).replace('.', ',');
-  const ih = [u('pomak', i)]; if (i < n) { ih.push(u('bajt', b[i])); if (i + 4 <= n) { ih.push(u('int', V.getInt32(i, true)), u('float', dec(V.getFloat32(i, true)))); } if (i + 8 <= n) ih.push(u('double', dec(V.getFloat64(i, true)))); } else ih.push('kraj datoteke');
-  Z.innerHTML = ih.join(' · ') + ' · ' + n + ' B'; inp.setAttribute('aria-label', 'Bajtovi datoteke ' + f);
-  if (reveal) { const c = G.querySelector(fo ? 'i.s' : '.cu,.wr'); if (c) { const y = c.offsetTop, hh = G.firstChild.offsetHeight; if (y < G.scrollTop + hh) G.scrollTop = Math.max(0, y - hh - 4); else if (y + c.offsetHeight > G.scrollTop + G.clientHeight) G.scrollTop = y + c.offsetHeight - G.clientHeight + 6;
+  // P pomak; B s predznakom, U bez predznaka (1, 2, 4 i 8 bajtova, manji bajt prvi)
+  const ih = [u('P', i)]; for (const [q, k] of [['B', 'Int'], ['U', 'Uint']]) for (const z of [1, 2, 4, 8]) ih.push(u(z + q, i + z <= n ? String(V['get' + (z === 8 ? 'Big' : '') + k + z * 8](i, true)) : '–'));
+  Z.title = [n + ' B', ...(i + 4 <= n ? ['float ' + dec(V.getFloat32(i, true))] : []), ...(i + 8 <= n ? ['double ' + dec(V.getFloat64(i, true))] : [])].join(' · ');
+  Z.innerHTML = ih.join('  '); inp.setAttribute('aria-label', 'Bajtovi datoteke ' + f);
+  if (reveal) { const c = G.querySelector(fo ? 'i.s' : '.cu,.wr'); if (c) { const y = c.offsetTop, hh = G.querySelector('.hxh').offsetHeight, vh = G.clientHeight - Z.offsetHeight; if (y < G.scrollTop + hh) G.scrollTop = Math.max(0, y - hh - 4); else if (y + c.offsetHeight > G.scrollTop + vh) G.scrollTop = y + c.offsetHeight - vh + 6;
     // i po širini: odabrani bajt (ili znak) desno od stupca s pomakom
     const e = fo && S.a ? G.querySelector('u.s') || c : c, g = G.getBoundingClientRect(), k = e.getBoundingClientRect(), L = g.left + G.querySelector('span.hxo').offsetWidth + 4, R = g.left + G.clientWidth - 6; if (k.left < L) G.scrollLeft -= L - k.left; else if (k.right > R) G.scrollLeft += k.right - R; } }
 }

@@ -304,6 +304,9 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .ed .zb-curg .CodeMirror-linenumber{color:#ffd23c;font-weight:700}
 .zt{margin:0 12px 12px;border:1px solid #ffd23c55;border-radius:8px;background:var(--bg);overflow:auto;max-height:55vh}
 .zt[hidden]{display:none}
+.zt thead th{position:sticky;top:0;z-index:2;background:var(--bg);box-shadow:inset 0 -1px var(--line)}
+/* mali zaslon: tablica varijabli je kartica lijevo od Ulaza */
+@media(max-width:700px){.cb.stepping .zt{display:none}.cb.stepping.tz .zt{display:block;height:var(--ioh,calc(var(--fs)*7.125));min-height:48px;max-height:none!important;overscroll-behavior:contain}.cb.stepping.tz .pns{display:none}.cb.stepping.tz .io{padding-bottom:4px}}
 .zt table{width:100%;border-collapse:collapse;font:calc(var(--fs)*.75)/1.5 "JetBrains Mono",Consolas,monospace}
 .zt th{text-align:left;font:500 13px Roboto,sans-serif;color:var(--mut);padding:6px 12px;border-bottom:1px solid var(--line)}
 .zt td{padding:6px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -350,11 +353,11 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .zt tr.off table.arr td{opacity:1}
 .zt table.arr .cur::after{content:none!important}
 .zt tr:not(.off) td.val:hover table.arr .cur{outline:none}
-@media(min-width:1100px){
-.cb.stepping{display:grid;grid-template-columns:minmax(0,1fr) 12px var(--ztw,minmax(280px,34%));grid-template-areas:"h h h" "ed vs zt" "hs hs hs" "bar bar bar" "io io io"}
+@media(min-width:701px){
+.cb.stepping{display:grid;grid-template-columns:minmax(0,1fr) 12px var(--ztw,minmax(min(280px,42%),34%));grid-template-areas:"h h h" "ed vs zt" "hs hs hs" "bar bar bar" "io io io"}
 .cb.stepping .cbh{grid-area:h}.cb.stepping .ed{grid-area:ed}.cb.stepping .bar{grid-area:bar}.cb.stepping .io{grid-area:io}.cb.stepping .hs{grid-area:hs}
 .cb.stepping .vs{grid-area:vs;display:block}
-.cb.stepping .zt{grid-area:zt;margin:10px 12px 10px 0;align-self:start;position:sticky;top:32px;max-height:calc(100vh - 242px)}
+.cb.stepping .zt{grid-area:zt;margin:10px 6px 10px 0;align-self:start;position:sticky;top:32px;max-height:calc(100vh - 242px)}
 }
 @media(max-width:700px){.cbh .kb{display:none}}
 /* zaglavlje je uvijek u jednom retku: kraći datum i bez riječi Predmet, zatim samo logo, a na mobitelu su gumbi u izborniku */
@@ -1131,11 +1134,8 @@ function makeCode(lang, code, input = '') {
   // korak po korak: izvedeni retci se ne mijenjaju, ostali se mogu mijenjati
   cm.on('beforeChange', (c, ch) => {
     const T = el._tr; if (!T || ch.origin === 'setValue') return;
-    const done = doneLines(T);
-    // novi redak iza upravo izvedenog retka: dopušteno ako je taj redak izveden samo jednom i ostaje isti
-    const l0 = ch.from.line + 1, last = T.steps[T.k - 1];
-    if (ch.text.length > 1 && !ch.text[0] && ch.from.line === ch.to.line && ch.from.ch === ch.to.ch && ch.from.ch === c.getLine(ch.from.line).length && last && last.l === l0 && T.steps.slice(0, T.k).filter(s => s.l === l0).length === 1) return;
-    for (let l = ch.from.line + 1; l <= ch.to.line + 1; l++) if (done.has(l)) {
+    const done = doneLines(T), l = shiftSteps(el, c, ch, done);
+    if (l) {
       ch.cancel(); if (ch.origin !== '+zbfmt') status(el, 'Redak ' + l + ' je već izveden i ne može se mijenjati (Esc izlazi iz koraka).', true); return;
     }
   });
@@ -1231,7 +1231,7 @@ function makeCode(lang, code, input = '') {
     h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up, { once: true }); h.addEventListener('pointercancel', up, { once: true });
   });
   drag(el.querySelector('.hs'), 'dragging', (ev, e0) => {
-    const box = [...el.querySelectorAll('.pn>textarea,.pn>pre')].find(x => x.offsetHeight) || el.querySelector('.in');
+    const box = [...el.querySelectorAll('.pn>textarea,.pn>pre,.zt')].find(x => x.offsetHeight) || el.querySelector('.in');
     if (e0._h == null) e0._h = box.offsetHeight;
     const max = Math.max(60, (el.classList.contains('full') ? innerHeight : board.clientHeight) - (el.offsetHeight - box.offsetHeight) - 2 + el.querySelector('.ed').offsetHeight - 120);
     const h = Math.round(Math.min(max, Math.max(48, e0._h - (ev.clientY - e0.clientY))));
@@ -1241,7 +1241,7 @@ function makeCode(lang, code, input = '') {
   drag(el.querySelector('.vs'), 'hdragging', ev => {
     const r = el.getBoundingClientRect();
     const w = Math.round(Math.min(r.width - 320, Math.max(220, r.right - ev.clientX - 6)));
-    el.style.setProperty('--ztw', w + 'px'); el._ztW = w;
+    el.style.setProperty('--ztw', 'min(' + w + 'px,calc(100% - 320px))'); el._ztW = w;
   });
   filesInit(el);
   el.querySelector('.run').addEventListener('click', () => run(el));
@@ -1879,13 +1879,14 @@ function hexDraw(el, p, reveal) {
 }
 function fdraw(el) {
   const L = el.querySelector('.ftl'), box = el.querySelector('.pns'); if (!L || el.querySelector('.fnm')) return;
-  const F = fkeys(el), cur = curF(el), dot = f => (el._fnew && el._fnew.has(f) ? NEWDOT : '');
-  if (cur && el._fnew && small.matches) el._fnew.delete(cur);
-  const html = [':in', '', ...F].map(f => '<button class="ft' + (f === cur ? ' on' : '') + '" role="tab" aria-selected="' + (f === cur) + '" data-f="' + esc(f) + '">' + (f === ':in' ? 'Ulaz' : f ? esc(f) : 'Izlaz') +
-    dot(f) + '</button>' + (f && f !== ':in' && f === cur ? fmnHtml(f) : '')).join('');
+  const tz = !!(el._tr && el._tz); el.classList.toggle('tz', tz);
+  const F = fkeys(el), cur = curF(el), sel = tz ? ':zt' : cur, dot = f => (el._fnew && el._fnew.has(f) ? NEWDOT : '');
+  if (cur && !tz && el._fnew && small.matches) el._fnew.delete(cur);
+  const html = [...(el._tr ? [':zt'] : []), ':in', '', ...F].map(f => '<button class="ft' + (f === sel ? ' on' : '') + '" role="tab" aria-selected="' + (f === sel) + '" data-f="' + esc(f) + '">' + (f === ':zt' ? 'Varijable' : f === ':in' ? 'Ulaz' : f ? esc(f) : 'Izlaz') +
+    dot(f) + '</button>' + (f && f !== ':in' && f === sel ? fmnHtml(f) : '')).join('');
   if (el._fhtml !== html) {
     const fo = document.activeElement && document.activeElement.classList.contains('ft') && L.contains(document.activeElement), sl = L.scrollLeft;
-    el._fhtml = html; L.innerHTML = html; L.scrollLeft = sl; if (fo) L.querySelector('.ft.on').focus({ preventScroll: true });
+    el._fhtml = html; L.innerHTML = html; L.scrollLeft = sl; if (fo && L.querySelector('.ft.on')) L.querySelector('.ft.on').focus({ preventScroll: true });
   }
   for (const p of box.querySelectorAll('.fp')) if (!F.includes(p.dataset.f)) p.remove();
   F.forEach((f, i) => {
@@ -1941,7 +1942,8 @@ function fileEdit(el, f, v) {
   paintFe(el, false, pnOf(el, f)); retrace(el);
 }
 function showFile(el, f) {
-  el._ft = f; fdraw(el); paintFe(el, true);
+  if (f === ':zt') { el._tz = true; fdraw(el); el.querySelector('.ftl').scrollLeft = 0; layoutCode(el); return; }
+  el._tz = false; el._ft = f; fdraw(el); paintFe(el, true);
   const b = el.querySelector('.ft.on'), L = el.querySelector('.ftl'), p = pnOf(el, f), box = el.querySelector('.pns');
   if (small.matches && b) { if (b.offsetLeft - L.offsetLeft < L.scrollLeft) L.scrollLeft = b.offsetLeft - L.offsetLeft; else L.scrollLeft = Math.max(L.scrollLeft, b.offsetLeft - L.offsetLeft + b.offsetWidth + 30 - L.clientWidth); }
   if (!small.matches && p) { const x = p.offsetLeft - box.offsetLeft; if (x < box.scrollLeft) box.scrollLeft = x; else if (x + p.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = x + p.offsetWidth - box.clientWidth; }
@@ -2039,11 +2041,11 @@ function filesInit(el) {
     if (e.target.closest('.fmn')) { const r = e.target.getBoundingClientRect(); if ($('#fmenu')) fmClose(); else fileMenu(el, curF(el), r.left, r.bottom + 4); return; }
     const b = e.target.closest('.ft'); if (b) showFile(el, b.dataset.f);
   });
-  L.addEventListener('dblclick', e => { const b = e.target.closest('.ft'); if (b && b.dataset.f && b.dataset.f !== ':in') nameFile(el, b.dataset.f); });
-  L.addEventListener('contextmenu', e => { const b = e.target.closest('.ft'); if (!b || !b.dataset.f || b.dataset.f === ':in' || el._tr || runs.has(el)) return; e.preventDefault(); e.stopPropagation(); showFile(el, b.dataset.f); fileMenu(el, b.dataset.f, e.clientX, e.clientY); });
+  L.addEventListener('dblclick', e => { const b = e.target.closest('.ft'); if (b && b.dataset.f && !/^:/.test(b.dataset.f)) nameFile(el, b.dataset.f); });
+  L.addEventListener('contextmenu', e => { const b = e.target.closest('.ft'); if (!b || !b.dataset.f || /^:/.test(b.dataset.f) || el._tr || runs.has(el)) return; e.preventDefault(); e.stopPropagation(); showFile(el, b.dataset.f); fileMenu(el, b.dataset.f, e.clientX, e.clientY); });
   L.addEventListener('keydown', e => {
     const b = e.target.closest('.ft'); if (!b || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const A = [':in', '', ...fkeys(el)], i = A.indexOf(b.dataset.f) + (e.key === 'ArrowRight' ? 1 : -1); e.preventDefault(); e.stopPropagation(); if (i >= 0 && i < A.length) showFile(el, A[i]); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const A = [...(el._tr ? [':zt'] : []), ':in', '', ...fkeys(el)], i = A.indexOf(b.dataset.f) + (e.key === 'ArrowRight' ? 1 : -1); e.preventDefault(); e.stopPropagation(); if (i >= 0 && i < A.length) showFile(el, A[i]); }
     else if (b.dataset.f && b.dataset.f !== ':in' && !el._tr && e.key === 'F2') { e.preventDefault(); nameFile(el, b.dataset.f); }
     else if (b.dataset.f && b.dataset.f !== ':in' && !el._tr && e.key === 'Delete') { e.preventDefault(); delFile(el, b.dataset.f); }
   });
@@ -2058,7 +2060,7 @@ function enterStep(el, t) {
   if (!t.steps.length) { status(el, t.err || 'Nema koraka za prikaz.', true); if (t.err) print(el, t.err + '\n', true); return; }
   el._tr = { steps: t.steps, out: t.out, err: t.err, k: 0, hl: null, fns: t.steps.some(s => s.v.some(x => x[2])) || hasFns(el.dataset.lang, el._cm.getValue()), input: el.querySelector('.in').value, inPos: 0, seed: el._seed, edits: [], fl: t.fl || null, f0: t.f0 || {} };
   const inp = el.querySelector('.in'); inp.classList.add('trk'); inp._good = inp.value;
-  el.classList.add('stepping');
+  el.classList.add('stepping'); el._tz = true; fdraw(el);
   requestAnimationFrame(() => { layoutCode(el); toView(el); });
   el._cm.refresh();
   el.querySelector('.zt').hidden = false;
@@ -2396,9 +2398,29 @@ function editVar(el, tr) {
 }
 // retci koji su do trenutnog koraka već izvedeni
 function doneLines(T) { const s = new Set(); for (let i = 0; i < T.k; i++) if (T.steps[i].l > 0) s.add(T.steps[i].l); return s; }
+// korak po korak: novi redak može se dodati bilo gdje, ali izvedeni retci moraju ostati isti; vraća izvedeni redak koji bi se promijenio (ili 0)
+// i pomiče brojeve redaka u koracima dok ne stigne novo izvođenje
+function shiftSteps(el, c, ch, done) {
+  const T = el._tr, a = ch.from.line, b = ch.to.line, norm = s => (el.dataset.lang === 'py' ? s.trimEnd() : s.trim());
+  const nw = ch.text.slice(); nw[0] = c.getLine(a).slice(0, ch.from.ch) + nw[0]; nw[nw.length - 1] += c.getLine(b).slice(ch.to.ch);
+  const mp = new Map(); let p = 0;
+  for (let l = a; l <= b; l++) {
+    const t = norm(c.getLine(l)); let j = p; while (j < nw.length && norm(nw[j]) !== t) j++;
+    if (j < nw.length) { mp.set(l + 1, a + j + 1); p = j + 1; }
+    else if (done.has(l + 1)) return l + 1;
+    else mp.set(l + 1, Math.min(l, a + nw.length - 1) + 1);
+  }
+  const d = nw.length - 1 - (b - a), f = l => (l <= a ? l : l > b + 1 ? l + d : mp.get(l));
+  if (d || [...mp].some(([x, y]) => x !== y)) {
+    T.steps = T.steps.map(s => (s.l > a ? { ...s, l: f(s.l) } : s));
+    if (T.hl !== null) { c.removeLineClass(T.hl, 'background', 'zb-cur'); c.removeLineClass(T.hl, 'gutter', 'zb-curg'); T.hl = null; }
+  }
+  return 0;
+}
 // korak po korak: retci u kojima se pisalo (razmaci i ; dodaju se kad se redak napusti ili kad se ide na korak)
 function markDirty(el, chs) {
-  const T = el._tr, cm = el._cm; T.dirty = T.dirty || new Set();
+  const T = el._tr, cm = el._cm; T.dirty = T.dirty || new Set(); T.added = T.added || new Set();
+  for (const c of chs) if (c.origin !== 'setValue' && c.origin !== '+zbfmt') for (let l = c.from.line; l < c.from.line + c.text.length; l++) { const h = l < cm.lineCount() && cm.getLineHandle(l); if (h) T.added.add(h); }
   for (const c of chs) if (c.text.length === 1 && /^(?:\+input|\*compose|\+delete|paste)/.test(c.origin || '')) { const h = cm.getLineHandle(c.from.line); if (h) T.dirty.add(h); }
 }
 function tidy(el, leave) {
@@ -2454,11 +2476,19 @@ function retrace(el, now, then) {
           T.hl = null; T.rl = null; T.codeChanged = false; T.quiet = true;
         }
         if (got.bin) setBin(el, got.bin);
+        T.was = doneLines(T);
         Object.assign(T, { steps: got.steps, out: got.out, err: got.err, input, fl: got.fl || null });
         if (got.ee) T.edits = T.edits.filter(x => !(x.k === got.ee.k && x.n === got.ee.n && x.f === got.ee.f));
         // nakon promjene koda prikaz i kursor ostaju gdje jesu (bez skoka na trenutni redak)
         const q = T.quiet; T.quiet = false;
-        showStep(el, Math.min(T.k, got.steps.length - 1), q);
+        // novi redak koji se trebao izvesti prije trenutnog koraka: program se izvodi ispočetka do tog retka
+        let k1 = Math.min(T.k, got.steps.length - 1);
+        if (q && T.added) {
+          const L = new Set([...T.added].map(h => el._cm.getLineNumber(h)).filter(l => l !== null && !T.was.has(l + 1)).map(l => l + 1)), j = got.steps.findIndex(s => L.has(s.l));
+          if (j >= 0 && j < k1) k1 = j;
+          T.added.clear();
+        }
+        showStep(el, k1, q);
         if (got.ee) status(el, 'Vrijednost varijable ' + got.ee.n + ' nije promijenjena: ' + got.ee.msg, true);
         if (then) then();
       }
@@ -2800,6 +2830,10 @@ function showStep(el, k, quiet) {
   });
   el.querySelector('.zt thead tr').innerHTML = (withFn ? '<th class="fn">Funkcija</th>' : '') + '<th>Tip</th><th>Varijabla</th><th>Vrijednost</th>';
   el.querySelector('.zt tbody').innerHTML = rows || '<tr><td colspan="' + (withFn ? 4 : 3) + '" class="empty">Još nema varijabli.</td></tr>';
+  { // promijenjena varijabla ostaje vidljiva kad se tablica pomiče
+    const z = el.querySelector('.zt'), r = z.querySelector('tr.chg');
+    if (r && z.scrollHeight > z.clientHeight + 1) { const a = z.getBoundingClientRect(), b = r.getBoundingClientRect(), t = a.top + z.querySelector('thead').offsetHeight; if (b.top < t) z.scrollTop -= t - b.top; else if (b.bottom > a.bottom) z.scrollTop += Math.min(b.bottom - a.bottom + 2, b.top - t); }
+  }
   el.querySelector('[data-s=prev]').disabled = k === 0;
   el.querySelector('[data-s=next]').disabled = k === n - 1;
   if (el._flow) ZFlow.highlight(el, s.l, s.p);

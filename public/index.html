@@ -3654,9 +3654,9 @@ function putNotes(n) {
   if (n.trim() && !('\n' + old + '\n').includes('\n' + n + '\n')) notesTx.value = old.trim() ? old.replace(/\s+$/, '') + '\n' + n : n;
   save(); return () => { notesTx.value = old; save(); };
 }
-// preuzimanje ploče: EduCodeBoard (naziv ploče).txt
+// preuzimanje ploče: naziv.ecb.txt (bez točaka na rubovima naziva, da ne bude „2026..ecb.txt”)
 function boardFile() {
-  return 'EduCodeBoard (' + cur.replace(/[\\/:*?"<>|]+/g, '-') + ').txt';
+  return (cur.replace(/[\\/:*?"<>|]+/g, '-').replace(/^[.\s]+|[.\s]+$/g, '') || 'ploča') + '.ecb.txt';
 }
 let dlNs; // undefined: još se ne zna, null: ovdje nije moguće
 const dlUse = window.claude && claude.use ? claude.use('downloads').then(d => { dlNs = d; if (!d) $('#dlAll').hidden = true; return d; }, () => { dlNs = null; $('#dlAll').hidden = true; return null; }) : null;

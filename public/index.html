@@ -256,7 +256,8 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .ib2.pri{border-color:#ffd23c;color:#ffd23c}
 .sc{display:none;gap:8px;flex-wrap:wrap}
 .cb.stepping .sc{display:flex}
-.cb.stepping .run,.cb.stepping .stp{display:none}
+.cb.stepping .run,.cb.stepping .stp,.cb.stepping .cbh select{display:none}
+.cb.stepping .cbh .fx{margin-left:auto}
 .bar{flex-wrap:wrap;padding:6px 12px;min-height:0}
 .bar:has(.st:empty){display:none}
 .ed .zb-cur{background:rgba(255,210,60,.12)}
@@ -384,6 +385,7 @@ html.light #lm{box-shadow:0 12px 32px #0003}
 html.light .CodeMirror .zph{background:#f0b40026;outline-color:#c99400}
 html.light .run{color:#fff}html.light .run.stop,html.light .danger{color:#fff}
 html.light :is(.inm,.fem) .used{color:#a0a8b0}
+html.light :is(.inm,.fem) .mk{border-left-color:#d97706;box-shadow:none}
 html.light .ib2.pri{border-color:#c99400;color:#946c00}
 html.light .ed .zb-cur{background:rgba(240,180,0,.16)}
 html.light .ed .zb-part{background:rgba(240,180,0,.35);color:#000}
@@ -1191,7 +1193,7 @@ function makeCode(lang, code, input = '') {
   el.querySelector('.sc').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !el._tr) return;
     const a = b.dataset.s, T = el._tr;
-    if (a === 'exit') { exitStep(el); filesUndo(el, T.f0); }
+    if (a === 'exit') exitStep(el);
     else showStep(el, a === 'prev' ? T.k - 1 : a === 'next' ? T.k + 1 : T.steps.length - 1);
   });
   el.querySelector('.zt').addEventListener('click', e => {
@@ -1206,7 +1208,7 @@ function makeCode(lang, code, input = '') {
     if (e.key === 'Escape' && window.ZComplete && ZComplete.isOpen()) return; // Esc najprije zatvara prijedloge
     if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); showStep(el, el._tr.k + 1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); showStep(el, el._tr.k - 1); }
-    else if (e.key === 'Escape') { e.preventDefault(); const f0 = el._tr.f0; exitStep(el); filesUndo(el, f0); }
+    else if (e.key === 'Escape') { e.preventDefault(); exitStep(el); }
   }, true);
   el.querySelector('.x').addEventListener('click', () => removeCode(el));
   el.querySelector('.fx').addEventListener('click', () => setFull(el, !el.classList.contains('full')));
@@ -1699,7 +1701,7 @@ function run(el, trace) {
     else if (m.t === 'done') {
       clearTimeout(r.timer); runs.delete(el); setRunning(el, false);
       if (r.py) pyBusy = null; else w.terminate();
-      if (r.files) { setFiles(el, r.files, f0); filesUndo(el, f0); }
+      if (r.files) setFiles(el, r.files, f0);
       save();
       if (r.trace && el._pending) { const t = el._pending; el._pending = null; return enterStep(el, t); }
       status(el, m.ok ? 'Gotovo · ' + m.ms + ' ms' + (lang === 'java' ? ' · pojednostavljena Java u pregledniku' : lang === 'cs' ? ' · pojednostavljeni C# u pregledniku' : '') : 'Greška', !m.ok);
@@ -1800,17 +1802,11 @@ function showFile(el, f) {
   if (small.matches && b) { if (b.offsetLeft - L.offsetLeft < L.scrollLeft) L.scrollLeft = b.offsetLeft - L.offsetLeft; else L.scrollLeft = Math.max(L.scrollLeft, b.offsetLeft - L.offsetLeft + b.offsetWidth + 30 - L.clientWidth); }
   if (!small.matches && p) { const x = p.offsetLeft - box.offsetLeft; if (x < box.scrollLeft) box.scrollLeft = x; else if (x + p.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = x + p.offsetWidth - box.clientWidth; }
 }
-const sameF = (a, b) => { const x = Object.keys(a), y = Object.keys(b); return x.length === y.length && x.every(k => b[k] === a[k]); };
 // novo stanje nakon izvođenja; • na karticama koje je program promijenio
 function setFiles(el, now, was) {
   el._fnew = was ? new Set(Object.keys(now).filter(k => was[k] !== now[k])) : null;
   if (Object.keys(now).length) el._files = now; else delete el._files;
   fdraw(el);
-}
-function filesUndo(el, f0) {
-  const now = el._files || {}; if (!f0 || sameF(f0, now)) return;
-  const L = [...new Set([...Object.keys(now), ...Object.keys(f0)])].filter(k => now[k] !== f0[k]);
-  toast((L.length === 1 ? 'Program je promijenio datoteku ' : 'Program je promijenio datoteke: ') + L.slice(0, 4).join(', ') + (L.length > 4 ? ' …' : ''), () => { if (!el.isConnected) return; if (el._tr) exitStep(el); setFiles(el, f0); save(); });
 }
 // datoteke u koraku k: početno stanje i sve promjene do tog koraka
 function filesStep(el, k) {
@@ -1824,6 +1820,10 @@ function filesStep(el, k) {
   el._fnew = new Set(n > n0 ? T.fl.slice(n0, n).map(x => x[1]).filter(f => !own.has(f)) : []);
   if (Object.keys(F).length) el._files = { ...F }; else delete el._files;
   fdraw(el); paintFe(el, true);
+  // tek otvorena datoteka: pokaži njezinu karticu da se kursor odmah vidi
+  const s = T.steps[k], q = T.pk < k && k < T.steps.length - 1 ? T.steps[T.pk] : k ? T.steps[k - 1] : null, has = (x, f) => x && (x.fr && f in x.fr || x.fw && f in x.fw);
+  const op = s && Object.keys({ ...s.fr, ...s.fw }).filter(f => f in F && !has(q, f)).pop(), ae = document.activeElement; T.pk = k;
+  if (op !== undefined && !(ae && ae.classList.contains('fe') && el.contains(ae))) showFile(el, op);
 }
 // naziv nove datoteke: prvi koji program spominje, a još ne postoji
 function newName(el) {

@@ -49,13 +49,14 @@ const FS = {
     else if (o.trunc) { if (nd.t) this.log.push(['s', n, '']); nd.t = ''; this.wr.add(n); }
     const f = { n, nd, r: !!o.r, w: !!o.w, app: !!o.app, pos: o.ate ? nd.t.length : 0, eof: false, fail: false };
     if (f.r && !f.w) { this.rd[n] = 0; delete this.wd[n]; } else if (!f.r) { delete this.rd[n]; this.wd[n] = f.app ? nd.t.length : f.pos; }
+    else if (f.app) { if (!(n in this.rd)) this.wd[n] = nd.t.length; } else if (!(n in this.rd) && !(n in this.wd) || o.trunc) { delete this.wd[n]; this.rd[n] = f.pos; }
     this.op.push(f); return f;
   },
   put(f, s) {
     const nd = f.nd, live = this.m.get(f.n) === nd; if (f.app) f.pos = nd.t.length;
     if (f.pos >= nd.t.length) { s = '\0'.repeat(f.pos - nd.t.length) + s; nd.t += s; f.pos = nd.t.length; if (live && s) { const L = this.log[this.log.length - 1]; if (L && L[0] === 'a' && L[1] === f.n && !this.lock) L[2] += s; else this.log.push(['a', f.n, s]); this.lock = false; } }
     else { nd.t = nd.t.slice(0, f.pos) + s + nd.t.slice(f.pos + s.length); f.pos += s.length; if (live) this.log.push(['s', f.n, nd.t]); }
-    this.wr.add(f.n); this.wd[f.n] = f.pos;
+    this.wr.add(f.n); if (f.r) delete this.rd[f.n]; this.wd[f.n] = f.pos;
   },
   at(f, p) { f.pos = p; if (f.r) { this.rd[f.n] = p; delete this.wd[f.n]; } else this.wd[f.n] = p; },
   del(n) { n = this.name(n); this.used = true; if (!this.m.delete(n)) return false; this.log.push(['d', n]); this.wr.add(n); return true; },
@@ -1094,7 +1095,7 @@ self.__zbFileLoad = rt => {
       str: undefined
     }, K = { ifstream: 0, ofstream: 1, fstream: 2 };
     delete common.str;
-    const seek = (r, x, p, d) => { const f = st(x); if (f.nd) { f.eof = false; if (!f.fail) { const n = f.nd.t.length; f.pos = Math.min(n, Math.max(0, (d ? [0, f.pos, n][d.v] : 0) + p.v)); if (f.r) FS.rd[f.n] = f.pos; } } return x; }, tell = (r, x) => { const f = st(x); return I(f.nd && !f.fail ? f.pos : -1); };
+    const seek = (r, x, p, d) => { const f = st(x); if (f.nd) { f.eof = false; if (!f.fail) { const n = f.nd.t.length; FS.at(f, Math.min(n, Math.max(0, (d ? [0, f.pos, n][d.v] : 0) + p.v))); } } return x; }, tell = (r, x) => { const f = st(x); return I(f.nd && !f.fail ? f.pos : -1); };
     const inp = {
       get: (r, x, c, n, d) => {
         if (n) return common_getline(x, c, n, d, true);
@@ -1176,7 +1177,7 @@ self.__zbFileLoad = rt => {
   }, rt.normalPointerType(rt.charTypeLiteral));
   add('feof', (r, _, p) => I(F(p, 'feof').eof ? 1 : 0)); add('ferror', (r, _, p) => I(F(p, 'ferror').fail ? 1 : 0)); add('clearerr', (r, _, p) => { const f = F(p, 'clearerr'); f.eof = f.fail = false; }, V);
   add('fflush', () => I(0)); add('rewind', (r, _, p) => { const f = F(p, 'rewind'); if (!f.std && f !== inS) { f.eof = f.fail = false; FS.at(f, 0); } }, V);
-  add('fseek', (r, _, p, o, w) => { const f = F(p, 'fseek'); if (f === inS || f.std) return I(-1); const k = [0, f.pos, f.nd.t.length][w.v] + o.v; if (!(k >= 0)) return I(-1); f.eof = false; f.pos = k; if (f.r) FS.rd[f.n] = k; return I(0); });
+  add('fseek', (r, _, p, o, w) => { const f = F(p, 'fseek'); if (f === inS || f.std) return I(-1); const k = [0, f.pos, f.nd.t.length][w.v] + o.v; if (!(k >= 0)) return I(-1); f.eof = false; FS.at(f, k); return I(0); });
   add('ftell', (r, _, p) => I(F(p, 'ftell').pos));
   add('fscanf', (r, _, p, fm, ...a) => {
     const f = F(p, 'fscanf'), fmt = strOf(rt, fm); if (!rdable(f)) return I(-1); let n = 0, k = 0;

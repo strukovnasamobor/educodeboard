@@ -211,9 +211,9 @@ html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 .pn.hex textarea,.pn:not(.hex) .hx{display:none}
 .hx{position:relative;box-sizing:border-box;height:var(--ioh,calc(var(--fs)*7.125));min-height:48px;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:calc(var(--fs)*.68)/1.55 "JetBrains Mono",Consolas,monospace;color:var(--ink);overflow:hidden;cursor:text}
 .hx:focus-within{border-color:var(--acc)}
-.hxg{flex:1;min-height:0;overflow:auto;overscroll-behavior-x:contain;display:flex;flex-direction:column;align-items:flex-start;scrollbar-width:thin}
+.hxg{flex:1;min-height:0;overflow:auto;overscroll-behavior-x:contain;display:grid;grid-template-columns:minmax(max-content,1fr);grid-template-rows:1fr auto;scrollbar-width:thin}
 .hxg div{white-space:pre;width:max-content}
-.hxb{flex:none;min-width:100%;padding-right:8px;box-sizing:border-box}
+.hxg .hxb{width:auto;padding-right:8px;box-sizing:border-box}
 .hxg .hxh{min-width:100%}
 .hxh{position:sticky;top:0;z-index:1;background:var(--bg);color:var(--acc);border-bottom:1px solid var(--line)}
 .hxo{color:var(--acc)}
@@ -229,8 +229,8 @@ html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
 .hxg .cu{box-shadow:inset 3px 0 #ffd23c}
 .hxg .s{outline:1px solid var(--acc);background:#4ea1ff40}
 .hx:focus-within .s.e{background:var(--acc);color:#fff}
-.hxg .hxs{flex:none;margin-top:auto;position:sticky;bottom:0;z-index:2;box-sizing:border-box;min-width:100%;background:var(--bg);border-top:1px solid var(--line);padding:2px 8px;color:var(--mut);cursor:default}
-.hxg .hxs{left:0;width:100%;display:flex;align-items:center;gap:0 1ch;overflow-x:auto;scrollbar-width:none}
+.hxg .hxs{position:sticky;bottom:0;z-index:2;box-sizing:border-box;min-width:100%;background:var(--bg);border-top:1px solid var(--line);padding:2px 8px;color:var(--mut);cursor:default}
+.hxg .hxs{width:auto;display:flex;align-items:center;gap:0 1ch}
 .hxs>*{flex:none}
 .hxs b{color:var(--ink);font-weight:500}
 .hxs select{background:var(--bg);color:var(--brandt);border:1px solid var(--line);border-radius:6px;padding:0 2px;height:20px;font:inherit;font-size:12px;box-sizing:content-box;cursor:pointer}
@@ -1794,7 +1794,7 @@ const fromBytes = b => { let s = ''; for (let i = 0; i < b.length; i += 8192) s 
 const HXT = { bajt: [1, 'getUint8'], 'mali cijeli': [2, 'getInt16'], cijeli: [4, 'getInt32'], 'veliki cijeli': [8, 'getBigInt64'], realni: [4, 'getFloat32'], decimalni: [8, 'getFloat64'], 'pozitivni mali cijeli': [2, 'getUint16'], 'pozitivni cijeli': [4, 'getUint32'], 'pozitivni veliki cijeli': [8, 'getBigUint64'], 'pozitivni realni': [4, 'getFloat32', 1], 'pozitivni decimalni': [8, 'getFloat64', 1] };
 function hexInit(el, p) {
   const d = document.createElement('div'); d.className = 'hx';
-  d.innerHTML = '<div class="hxg"><div class="hxb"></div><div class="hxs"><span></span><span></span><select aria-label="Tip podatka">' + Object.keys(HXT).map(t => '<option>' + t + '</option>').join('') + '</select><span></span></div></div><input class="fe hxi" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">';
+  d.innerHTML = '<div class="hxg"><div class="hxb"></div><div class="hxs"><span></span><select aria-label="Tip podatka">' + Object.keys(HXT).map(t => '<option>' + t + '</option>').join('') + '</select><span></span></div></div><input class="fe hxi" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">';
   p.append(d); p._s = { i: 0, n: 0, a: false };
   const inp = d.querySelector('.hxi'), S = p._s, by = () => toBytes((el._files || {})[p.dataset.f] || '').b, can = () => !runs.has(el) && el._files && p.dataset.f in el._files;
   const go = i => { S.i = Math.max(0, Math.min(by().length, i)); S.n = 0; hexDraw(el, p, true); };
@@ -1848,11 +1848,10 @@ function hexDraw(el, p, reveal) {
   if (p._hh !== h) { const st = G.scrollTop, sl = G.scrollLeft; p._hh = h; G.firstChild.innerHTML = h; G.scrollTop = st; G.scrollLeft = sl; }
   // vrijednosti od odabranog mjesta
   const i = fo || !T || pos === undefined ? S.i : pos, V = new DataView(b.buffer, b.byteOffset, b.byteLength), u = (k, v) => k + ' <b>' + esc(v) + '</b>', dec = v => String(+v.toPrecision(7)).replace('.', ',');
-  // pozicija, bajt na tom mjestu i vrijednost odabranog tipa (manji bajt prvi)
-  const TY = HXT[Z.lastChild.previousSibling.value] || HXT.cijeli, zv = i + TY[0] <= n ? V[TY[1]](i, true) : null, [s1, s2, , s3] = Z.children, tx = zv === null || TY[2] && (zv < 0 || Object.is(zv, -0)) ? '–' : typeof zv === 'number' && /Float/.test(TY[1]) ? (Number.isFinite(zv) ? (TY[0] === 4 ? dec(zv) : String(zv).replace('.', ',')) : Number.isNaN(zv) ? 'nije broj' : zv < 0 ? '-∞' : '∞') : String(zv);
+  // pozicija i vrijednost odabranog tipa (manji bajt prvi)
+  const TY = HXT[Z.lastChild.previousSibling.value] || HXT.cijeli, zv = i + TY[0] <= n ? V[TY[1]](i, true) : null, [s1, , s3] = Z.children, tx = zv === null || TY[2] && (zv < 0 || Object.is(zv, -0)) ? '–' : typeof zv === 'number' && /Float/.test(TY[1]) ? (Number.isFinite(zv) ? (TY[0] === 4 ? dec(zv) : String(zv).replace('.', ',')) : Number.isNaN(zv) ? 'nije broj' : zv < 0 ? '-∞' : '∞') : String(zv);
   const sl = Z.querySelector('select'); sl.style.width = 'calc(' + sl.value.length + 'ch + 26px)';
-  s1.innerHTML = u('pozicija', i); s2.innerHTML = u('bajt', i < n ? b[i] : '–'); s3.innerHTML = '<b>' + esc(tx) + '</b>';
-  if (i !== Z._i) { Z._i = i; Z.scrollLeft = 0; }
+  s1.innerHTML = u('pozicija', i); s3.innerHTML = '<b>' + esc(tx) + '</b>';
   Z.title = 'Datoteka: ' + n + ' B · odabrani tip: ' + TY[0] + ' B'; inp.setAttribute('aria-label', 'Bajtovi datoteke ' + f);
   if (reveal) { const c = G.querySelector(fo ? 'i.s' : '.cu,.wr'); if (c) { const y = c.offsetTop, hh = G.querySelector('.hxh').offsetHeight, vh = G.clientHeight - Z.offsetHeight; if (y < G.scrollTop + hh) G.scrollTop = Math.max(0, y - hh - 4); else if (y + c.offsetHeight > G.scrollTop + vh) G.scrollTop = y + c.offsetHeight - vh + 6;
     // i po širini: odabrani bajt (ili znak) desno od stupca s pomakom

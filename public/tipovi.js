@@ -192,14 +192,55 @@ function apply(out, to, SD, LL) {
 const canon = c => { c = c.replace(/\bunsigned(\s+)char\b(?=\s+[A-Za-z_])/g, (w, s) => 'char'); const m = mask(c, 'cpp'); const ed = []; for (const x of m.matchAll(/\b(?:(?:unsigned|signed|long|short|int)\b[ \t]*)+/g)) { const w = x[0].trim(); if (/\n/.test(w)) continue; const u = /unsigned/.test(w), l = (w.match(/long/g) || []).length, s = /short/.test(w); if (l && /^\s*double\b/.test(m.slice(x.index + x[0].length)) || /^\s*char\b/.test(m.slice(x.index + x[0].length)) || /^#/.test(m.slice(m.lastIndexOf('\n', x.index) + 1).trimStart())) continue; const t = (u ? 'unsigned ' : '') + (s ? 'short' : l > 1 ? 'long long' : l ? 'long' : 'int'); if (t !== w) ed.push([x.index, x.index + w.length, t]); } for (const [a, b, t] of ed.reverse()) c = c.slice(0, a) + t + c.slice(b); return c; };
 const strip = c => { if (!/pozitivni|mali|veliki/.test(c)) return c; let r = '', p = 0; for (const x of mask(c, 'pseudo').matchAll(R(ADJ))) { r += c.slice(p, x.index) + ' '.repeat(x[1].length); p = x.index + x[1].length; } return r + c.slice(p); };
 const has = c => /pozitivni|mali|veliki/.test(c) && R(ADJ, 'u').test(mask(c, 'pseudo'));
+// oznake za jezike bez tih tipova: _short_x, _long_x, _unsigned_x, _unsigned_short_x, _unsigned_long_x
+const LAB = { s: '_short_', l: '_long_', ui: '_unsigned_', us: '_unsigned_short_', ul: '_unsigned_long_' }, LABK = Object.fromEntries(Object.entries(LAB).map(([k, v]) => [v, k]));
+const PROP = new Set('length size count index append push pop sort sum min max abs floor ceil round trunc join split map filter reduce forEach slice insert remove add get set keys values items format print println log write read close open next stdin stdout trunc name'.split(' '));
+// svako ime izvan teksta i komentara, i ono u f"{…}" i `${…}`: f(ime, prije, poslije) → novo ime
+function rename(t, l, f) {
+  let r = '', i = 0; const py = l === 'py', js = l === 'js';
+  const hole = a => { let d = 0, k = a; for (; k < t.length; k++) { const c = t[k]; if (c === '"' || c === "'") { const e = t.indexOf(c, k + 1); if (e < 0) return -1; k = e; } else if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) { if (!d) return k; d--; } } return -1; };
+  while (i < t.length) {
+    const s = t.slice(i, i + 400); let m;
+    if (py ? t[i] === '#' : s.startsWith('//')) { let e = t.indexOf('\n', i); if (e < 0) e = t.length; r += t.slice(i, e); i = e; continue; }
+    if (!py && s.startsWith('/*')) { let e = t.indexOf('*/', i + 2); e = e < 0 ? t.length : e + 2; r += t.slice(i, e); i = e; continue; }
+    if ((m = /^(?:[rRbBuU]?([fF])[rR]?|[rRbBuU])?("{3}|'{3}|["'])/.exec(s)) && (py || m[0].length === 1) || js && (m = /^(`)/.exec(s))) {
+      const q = m[2] || '`', in1 = m[1]; r += m[0]; i += m[0].length;
+      while (i < t.length && !t.startsWith(q, i)) {
+        if (t[i] === '\\') { r += t.slice(i, i + 2); i += 2; continue; }
+        if (in1 && py && t.startsWith('{{', i)) { r += '{{'; i += 2; continue; }
+        const h = in1 && (py ? t[i] === '{' : t.startsWith('${', i)) ? (py ? 1 : 2) : 0;
+        if (h) { const e = hole(i + h); if (e > 0) { r += t.slice(i, i + h) + rename(t.slice(i + h, e), l, f); i = e; continue; } }
+        r += t[i++];
+      }
+      r += t.slice(i, i + q.length); i += q.length; continue;
+    }
+    if ((m = /^\d[\w.]*/.exec(s))) { r += m[0]; i += m[0].length; continue; }
+    if ((m = R('^' + ID, 'u').exec(s))) { r += f(m[0], r, t.slice(i + m[0].length, i + m[0].length + 20)); i += m[0].length; continue; }
+    r += t[i++];
+  }
+  return r;
+}
+function label(t, l, SD) {
+  const N = new Map(), F = new Set(); for (const d of SD) if (d.k !== 'uc') N.set(d.n, N.has(d.n) ? wider(N.get(d.n), d.k) : d.k); for (const d of SD) if (d.fn) F.add(d.n);
+  if (l === 'java') for (const [n, k] of N) if (k[0] !== 'u') N.delete(n);
+  return rename(t, l, (n, a, b) => (n === 'x' && l === 'js' && (/^ => x\)/.test(b) && /split\(" "\)\.filter\($/.test(a) || /split\(" "\)\.filter\(x => $/.test(a)) ? n : LAB[N.get(n)] && !(/\.\s*$/.test(a) && PROP.has(n)) && !(/^\s*\(/.test(b) && !F.has(n)) ? LAB[N.get(n)] + n : n));
+}
+const LRE = R('^(_unsigned_short_|_unsigned_long_|_unsigned_|_short_|_long_)([\\p{L}_][\\p{L}\\p{N}_]*)$', 'u');
+function unlabel(t, l) {
+  const SD = [], seen = new Map(); const c = rename(t, l, (n, a, b) => { const m = LRE.exec(n); if (!m) return n; const o = seen.get(m[2]) || seen.set(m[2], { n: m[2], k: LABK[m[1]] }).get(m[2]); if (/\b(?:def|function|long|int)\s+$/.test(a) && /^\s*\(/.test(b)) o.fn = true; return m[2]; });
+  SD.push(...seen.values()); return { c, SD };
+}
 const RAW = new Map(); let busy = false;
 function wrap(tr) {
   return (code, from, to, old) => {
     const F = from === 'ps' ? 'pseudo' : from, O = to === 'ps' ? 'pseudo' : to;
-    if (busy || F === O || F === 'py' || F === 'js') return tr(code, from, to, old);
+    const LB = /^(?:py|js|java)$/.test(F) && /(?<![\p{L}\p{N}_])_(?:unsigned|short|long)_[\p{L}_]/u.test(code);
+    if (busy || F === O || (F === 'py' || F === 'js') && !LB) return tr(code, from, to, old);
     busy = true;
     try {
-      const key = F + '\n' + String(code).trim(); let c = RAW.has(key) ? RAW.get(key) : code, SD = decls(code, F);
+      const key = F + '\n' + String(code).trim(); const U = LB ? unlabel(String(code), F) : { c: code, SD: [] }; let c = RAW.has(key) ? RAW.get(key) : U.c, SD = F === 'py' || F === 'js' ? U.SD : decls(U.c, F);
+      if (F === 'java') c = c.replace(/\.nextShort\(\)/g, '.nextInt()').replace(/\bShort\.(?:parseShort|valueOf)\(/g, 'Integer.parseInt(');
+      if (F === 'java') for (const d of SD) { const u = U.SD.find(x => x.n === d.n); if (u) d.k = u.k; }
       const any = SD.some(d => d.k !== 'i') || F === 'pseudo' && has(code) || (F === 'c' || F === 'cpp') && /\b(?:short|long|unsigned)\b/.test(mask(code, F));
       if (!any) return tr(c, from, to, old);
       const LL = new Map(); if (F === 'c' || F === 'cpp') { c = canon(c); for (const d of SD) if (/^u?l$/.test(d.k)) { const w = (/unsigned/.test(d.w) ? 'unsigned ' : '') + ((d.w.match(/long/g) || []).length > 1 ? 'long long' : 'long'); if (!LL.has(d.k) || /long long/.test(w)) LL.set(d.k, w); } }
@@ -209,8 +250,7 @@ function wrap(tr) {
         let r = '', p = 0; for (const x of mask(c, F).matchAll(R(NB + '(sizeof|veličinaod|velicinaod)\\s*\\(\\s*(' + ID + ')\\s*\\)(?!\\s*/)'))) { const d = N.get(x[2]); if (!d || d.k === 'i' || d.arr && F !== 'pseudo' || !NAMES[F][d.k]) continue; r += c.slice(p, x.index) + (d.arr ? 'duljina(' + d.n + ') * ' : '') + x[1] + '(' + NAMES[F][d.k] + ')'; p = x.index + x[0].length; } c = r + c.slice(p);
       }
       if (LL.size > 1 && [...LL.values()].some(x => /long long/.test(x))) for (const k of LL.keys()) LL.set(k, (k[0] === 'u' ? 'unsigned ' : '') + 'long long');
-      const out = tr(c, from, to, old); if (O === 'py' || O === 'js') return out;
-      let r; try { r = apply(out, O, SD, LL); } catch (x) { if (self.__zbTypDbg) throw x; r = out; }
+      const out = tr(c, from, to, old); let r; try { r = O === 'py' || O === 'js' ? out : apply(out, O, SD, LL); if (/^(?:py|js|java)$/.test(O)) r = label(r, O, SD); } catch (x) { if (self.__zbTypDbg) throw x; r = out; }
       if (r !== out) { if (RAW.size > 60) RAW.delete(RAW.keys().next().value); RAW.set(O + '\n' + r.trim(), out); }
       return r;
     } finally { busy = false; }
@@ -218,6 +258,6 @@ function wrap(tr) {
 }
 // veličinaod(veliki cijeli), veličinaod(x): broj bajtova po deklariranom tipu
 const PT = { 'mali cijeli': 's', 'veliki cijeli': 'l', 'pozitivni cijeli': 'ui', 'pozitivni mali cijeli': 'us', 'pozitivni veliki cijeli': 'ul', 'pozitivni znak': 'uc' };
-self.ZTip = { wrap, strip, has, decls, kind, SIZE, NAMES, ADJ, PT, mask };
+self.ZTip = { wrap, strip, has, decls, kind, SIZE, NAMES, ADJ, PT, mask, rename };
 self.psStrip = strip;
 })();

@@ -3879,7 +3879,7 @@ function emitProgram(src, ast, fe, to) {
     const re = new RegExp('("(?:[^"\\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\\n]|\\\\.)*\'|`(?:[^`\\\\]|\\\\.)*`|#[^\\n]*|//[^\\n]*)|(?<![\\p{L}\\p{N}_])(' + [...FLP].join('|') + ')(?![\\p{L}\\p{N}_])', 'gu');
     // pomoćni kod (rijec(), ulaz …) ostaje kakav jest
     const HLP = new Set([...Object.values(ULAZ_PY), ...Object.values(RIJEC), ...Object.values(RIJEC_MORE)].flat().filter(x => x.trim()));
-    for (let i = 0; i < out.length; i++) if (!HLP.has(out[i]) && !HLP.has(out[i].trim())) out[i] = out[i].replace(re, (w, q, nm) => (q ? w : '_float_' + nm));
+    for (let i = 0; i < out.length; i++) if (!HLP.has(out[i]) && !HLP.has(out[i].trim())) out[i] = self.ZTip ? self.ZTip.rename(out[i], PY ? 'py' : 'js', nm => (FLP.has(nm) ? '_float_' + nm : nm)) : out[i].replace(re, (w, q, nm) => (q ? w : '_float_' + nm));
   }
   // C: tekst (string u drugim jezicima) je _string_ime; član strukture (.ime, ->ime) i tekst u navodnicima ostaju
   if (C && STRF.size) {
@@ -4739,7 +4739,7 @@ function translate0(code, from, to, old) {
   // Python, JavaScript nemaju float: ime _float_x je float x u jezicima koji ga imaju
   if ((from === 'py' || from === 'js') && /\b_float_[\p{L}_]/u.test(code)) {
     const sp = code.split(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|#[^\n]*|\/\/[^\n]*)/);
-    code = sp.map((x, k) => (k % 2 ? x : x.replace(/\b_float_([\p{L}_][\p{L}\p{N}_]*)/gu, (w, n) => (FLT.add(n), n)))).join('');
+    code = self.ZTip ? self.ZTip.rename(sp.join(''), from, w => (/^_float_[\p{L}_]/u.test(w) ? (FLT.add(w.slice(7)), w.slice(7)) : w)) : sp.map((x, k) => (k % 2 ? x : x.replace(/\b_float_([\p{L}_][\p{L}\p{N}_]*)/gu, (w, n) => (FLT.add(n), n)))).join('');
   }
   // C: _string_ime je tekst (string ime u drugim jezicima)
   if (from === 'c' && /\b_str(?:ing)?_\w/.test(code)) code = code.replace(/\b_string_(?=\w)/g, '_str_');
@@ -4861,5 +4861,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-26f' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-26g' };
 })();

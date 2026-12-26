@@ -1851,7 +1851,7 @@ function hexDraw(el, p, reveal) {
   // pozicija i vrijednost odabranog tipa (manji bajt prvi)
   const TY = HXT[Z.lastChild.previousSibling.value] || HXT.cijeli, zv = i + TY[0] <= n ? V[TY[1]](i, true) : null, [s1, , s3] = Z.children, tx = zv === null || TY[2] && (zv < 0 || Object.is(zv, -0)) ? '–' : typeof zv === 'number' && /Float/.test(TY[1]) ? (Number.isFinite(zv) ? (TY[0] === 4 ? dec(zv) : String(zv).replace('.', ',')) : Number.isNaN(zv) ? 'nije broj' : zv < 0 ? '-∞' : '∞') : String(zv);
   const sl = Z.querySelector('select'); sl.style.width = 'calc(' + sl.value.length + 'ch + 26px)';
-  s1.innerHTML = u('pozicija', i); s3.innerHTML = '<b>' + esc(tx) + '</b>';
+  s1.innerHTML = u('P', i); s3.innerHTML = '<b>' + esc(tx) + '</b>';
   Z.title = 'Datoteka: ' + n + ' B · odabrani tip: ' + TY[0] + ' B'; inp.setAttribute('aria-label', 'Bajtovi datoteke ' + f);
   if (reveal) { const c = G.querySelector(fo ? 'i.s' : '.cu,.wr'); if (c) { const y = c.offsetTop, hh = G.querySelector('.hxh').offsetHeight, vh = G.clientHeight - Z.offsetHeight; if (y < G.scrollTop + hh) G.scrollTop = Math.max(0, y - hh - 4); else if (y + c.offsetHeight > G.scrollTop + vh) G.scrollTop = y + c.offsetHeight - vh + 6;
     // i po širini: odabrani bajt (ili znak) desno od stupca s pomakom

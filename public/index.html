@@ -613,7 +613,7 @@ html.light .zfp .zfr button{border-color:#d0d7de}
   <div class="row"><button class="ib pr" id="shCopy">Kopiraj link</button><button class="ib" id="shSend">Podijeli</button><button class="ib" id="shPng">Preuzmi QR</button></div>
   <div class="row" id="shB"><button class="ib" id="shText">Kopiraj kao tekst</button><button class="ib" id="shTxt">Preuzmi .txt</button></div>
 </dialog>
-<dialog id="helpDlg" aria-labelledby="helpT"><div class="hh"><h2 id="helpT">Tipkovnički prečaci</h2><button type="button" class="nx" id="helpClose" title="Zatvori" aria-label="Zatvori"></button></div><div class="hl"><h3>Ploča</h3><table><tr><td><kbd>Alt</kbd> + <kbd>F11</kbd></td><td>cijeli zaslon (uključi / isključi)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>I</kbd></td><td>ovi prečaci (otvori / zatvori)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Delete</kbd></td><td>očisti ploču (uz potvrdu)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>T</kbd></td><td>svijetli / tamni način</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> nakon brisanja ili stvaranja</td><td>vrati obrisano (blok, kod u tekstu, redak, ploču), poništi stvaranje bloka ili koda u tekstu (<kbd>@cpp</kbd>, <kbd>%py</kbd>) ili pretvorbu koda u blok</td></tr><tr><td>lijepljenje teksta s <kbd>@cpp</kbd> … <kbd>@</kbd> i <kbd>%cpp</kbd> … <kbd>%</kbd></td><td>postaje blok koda i kod u tekstu (Podijeli → Kopiraj kao tekst i Preuzmi .txt daju isti zapis). U bloku iza koda: redak <kbd>&gt;&gt;</kbd> pa ulaz, redak <kbd>&lt;&lt;</kbd> pa izlaz, redak <kbd>~ime.txt</kbd> pa sadržaj datoteke. Iza koda u tekstu: <kbd>&gt;&gt;</kbd> ispred svakog ulaznog i <kbd>&lt;&lt;</kbd> ispred svakog izlaznog retka. Redak koda jednak oznaci piše se s <kbd>\</kbd> ispred</td></tr><tr><td>kopiranje i lijepljenje teksta</td><td>podebljano i podcrtano ostaje (i iz Worda, Google dokumenata, weba)</td></tr></table><h3>Tekst na ploči</h3><table><tr><td><kbd>Alt</kbd> + <kbd>+</kbd> / <kbd>Alt</kbd> + <kbd>−</kbd> ili <kbd>Alt</kbd> + kotačić miša</td><td>veća / manja slova (kao gumbi A+ i A−)</td></tr><tr><td><kbd>@</kbd> + jezik, npr. <kbd>@py</kbd></td><td>blok koda (izbornik jezika; <kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Enter</kbd> ili <kbd>Tab</kbd> potvrđuje)</td></tr><tr><td><kbd>%</kbd> + jezik, npr. <kbd>%js</kbd></td><td>kod u tekstu (pravokutnik)</td></tr><tr><td><kbd>@dijag</kbd></td><td>dijagram toka: klik na crtu dodaje lik (deklaracija, ulaz, izlaz, naredba, grananje, petlje, break, continue), klik na lik ga mijenja ili briše; poziv nepostojeće funkcije dodaje njezin dijagram iznad glavnog programa; pokreće se i izvodi korak po korak kao kod (klik na lik u koracima izvodi do njega); izbornik jezika prevodi kod u dijagram toka i dijagram u kod; dijagram se kopira kao pseudokod, a zalijepljeni <kbd>@dijag</kbd> … <kbd>@</kbd> s pseudokodom postaje dijagram</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>B</kbd> / <kbd>Ctrl</kbd> + <kbd>U</kbd></td><td>podebljano / podcrtano</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni redak ili označene retke gore / dolje</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj redak ili označene retke iznad / ispod</td></tr><tr><td>klik između redaka</td><td>novi prazan redak</td></tr><tr><td><kbd>Backspace</kbd> na početku</td><td>spoji s retkom iznad / briše prazan redak</td></tr><tr><td><kbd>Delete</kbd> na praznom retku</td><td>briše redak, blok ispod se diže</td></tr></table><h3>Kod (blok i kod u tekstu)</h3><table><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>pokreni kod</td></tr><tr><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>pokreni kod i prijeđi u novi red ispod</td></tr><tr><td><kbd>Enter</kbd></td><td>novi red u kodu (s uvlakom); retku dodaje <kbd>;</kbd>, razmake oko operatora i razmak iza zareza (<kbd>int a, b;</kbd>)</td></tr><tr><td>pisanje slova</td><td>izbornik prijedloga (<kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Tab</kbd> prihvaća, <kbd>Esc</kbd> zatvara)</td></tr><tr><td><kbd>Tab</kbd> u predlošku</td><td>skok na sljedeće mjesto <kbd>?</kbd></td></tr><tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd></td><td>uvuci / izvuci</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni retke koda; u izvođenju korak po korak, s kursorom u retku koji se sljedeći izvodi: korak naprijed / natrag bez ulaska u funkcije</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj retke koda</td></tr><tr><td><kbd>Backspace</kbd> na početku koda</td><td>briše prazan redak iznad</td></tr><tr><td><kbd>↑</kbd> / <kbd>↓</kbd> na rubu</td><td>u tekst iznad / ispod</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koda (ili iz prikaza preko cijele stranice)</td></tr><tr><td>stanka u pisanju</td><td>provjera sintakse: greška je podcrtana crvenom valovitom crtom, broj retka je crven, a poruka na hrvatskom pojavi se kad miš prijeđe preko greške ili broja retka (redak koji se upravo piše provjerava se tek nakon dulje stanke ili prelaska u drugi redak)</td></tr></table><h3>Korak po korak (blok koda)</h3><table><tr><td><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td>pokreni korak po korak (iz početka)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>→</kbd> / <kbd>Alt</kbd> + <kbd>←</kbd></td><td>korak naprijed / natrag</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↓</kbd> / <kbd>Alt</kbd> + <kbd>↑</kbd><br><span class="hn">(kursor u retku koji se sljedeći izvodi)</span></td><td>korak naprijed / natrag bez ulaska u funkcije</td></tr><tr><td><kbd>→</kbd> / <kbd>←</kbd></td><td>korak naprijed / natrag (kad kursor nije u Ulazu)</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd> / <kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>izvedi do kraja i izađi</td></tr><tr><td><kbd>Alt</kbd> + <kbd>End</kbd></td><td>izvedi do kraja i izađi</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Home</kbd></td><td>vrati na prvi korak</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Pause/Break</kbd></td><td>prekini izvođenje (i pokrenuti program, npr. beskonačnu petlju)</td></tr><tr><td>klik na broj retka ili <kbd>Ctrl</kbd> + klik na redak koda</td><td>pokreni korak po korak i izvedi do tog retka (u koracima: do sljedećeg izvođenja tog retka)</td></tr><tr><td>klik na vrijednost u tablici</td><td>promijeni vrijednost varijable</td></tr><tr><td>pisanje u kodu</td><td>mijenja kod koji još nije izveden (izvedeni retci su zaključani, njihovi brojevi su zeleni); prikaz ostaje gdje jest; razmaci i <code>;</code> dodaju se na Enter, prelaskom u drugi redak ili prije sljedećeg koraka</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koraka</td></tr></table></div></dialog>
+<dialog id="helpDlg" aria-labelledby="helpT"><div class="hh"><h2 id="helpT">Tipkovnički prečaci</h2><button type="button" class="nx" id="helpClose" title="Zatvori" aria-label="Zatvori"></button></div><div class="hl"><h3>Ploča</h3><table><tr><td><kbd>Alt</kbd> + <kbd>F11</kbd></td><td>cijeli zaslon (uključi / isključi)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>I</kbd></td><td>ovi prečaci (otvori / zatvori)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Delete</kbd></td><td>očisti ploču (uz potvrdu)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>T</kbd></td><td>svijetli / tamni način</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> nakon brisanja ili stvaranja</td><td>vrati obrisano (blok, kod u tekstu, redak, ploču), poništi stvaranje bloka ili koda u tekstu (<kbd>@cpp</kbd>, <kbd>%py</kbd>) ili pretvorbu koda u blok</td></tr><tr><td>lijepljenje teksta s <kbd>@cpp</kbd> … <kbd>@</kbd> i <kbd>%cpp</kbd> … <kbd>%</kbd></td><td>postaje blok koda i kod u tekstu (Podijeli → Kopiraj kao tekst i Preuzmi .txt daju isti zapis). U bloku iza koda: redak <kbd>&gt;&gt;</kbd> pa ulaz, redak <kbd>&lt;&lt;</kbd> pa izlaz, redak <kbd>~ime.txt</kbd> pa sadržaj datoteke. Iza koda u tekstu: <kbd>&gt;&gt;</kbd> ispred svakog ulaznog i <kbd>&lt;&lt;</kbd> ispred svakog izlaznog retka. Redak koda jednak oznaci piše se s <kbd>\</kbd> ispred</td></tr><tr><td>kopiranje i lijepljenje teksta</td><td>podebljano i podcrtano ostaje (i iz Worda, Google dokumenata, weba)</td></tr></table><h3>Tekst na ploči</h3><table><tr><td><kbd>Alt</kbd> + <kbd>+</kbd> / <kbd>Alt</kbd> + <kbd>−</kbd> ili <kbd>Alt</kbd> + kotačić miša</td><td>veća / manja slova (kao gumbi A+ i A−)</td></tr><tr><td><kbd>@</kbd> + jezik, npr. <kbd>@py</kbd></td><td>blok koda (izbornik jezika; <kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Enter</kbd> ili <kbd>Tab</kbd> potvrđuje)</td></tr><tr><td><kbd>%</kbd> + jezik, npr. <kbd>%js</kbd></td><td>kod u tekstu (pravokutnik)</td></tr><tr><td><kbd>@dijag</kbd></td><td>dijagram toka: klik na crtu dodaje lik (deklaracija, ulaz, izlaz, naredba, grananje, petlje, break, continue), klik na lik ga mijenja ili briše; poziv nepostojeće funkcije dodaje njezin dijagram iznad glavnog programa; pokreće se i izvodi korak po korak kao kod (klik na lik u koracima izvodi do njega); izbornik jezika prevodi kod u dijagram toka i dijagram u kod; dijagram se kopira kao pseudokod, a zalijepljeni <kbd>@dijag</kbd> … <kbd>@</kbd> s pseudokodom postaje dijagram</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>B</kbd> / <kbd>Ctrl</kbd> + <kbd>U</kbd></td><td>podebljano / podcrtano</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni redak ili označene retke gore / dolje</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj redak ili označene retke iznad / ispod</td></tr><tr><td>klik između redaka</td><td>novi prazan redak</td></tr><tr><td><kbd>Backspace</kbd> na početku</td><td>spoji s retkom iznad / briše prazan redak</td></tr><tr><td><kbd>Delete</kbd> na praznom retku</td><td>briše redak, blok ispod se diže</td></tr></table><h3>Kod (blok i kod u tekstu)</h3><table><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>pokreni kod</td></tr><tr><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>pokreni kod i prijeđi u novi red ispod</td></tr><tr><td><kbd>Enter</kbd></td><td>novi red u kodu (s uvlakom); retku dodaje <kbd>;</kbd>, razmake oko operatora i razmak iza zareza (<kbd>int a, b;</kbd>)</td></tr><tr><td>pisanje slova</td><td>izbornik prijedloga (<kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Tab</kbd> prihvaća, <kbd>Esc</kbd> zatvara)</td></tr><tr><td><kbd>Tab</kbd> u predlošku</td><td>skok na sljedeće mjesto <kbd>?</kbd></td></tr><tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd></td><td>uvuci / izvuci</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni retke koda; u izvođenju korak po korak, s kursorom u retku koji se sljedeći izvodi: korak naprijed / natrag bez ulaska u funkcije</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj retke koda</td></tr><tr><td><kbd>Backspace</kbd> na početku koda</td><td>briše prazan redak iznad</td></tr><tr><td><kbd>↑</kbd> / <kbd>↓</kbd> na rubu</td><td>u tekst iznad / ispod</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koda (ili iz prikaza preko cijele stranice)</td></tr><tr><td>stanka u pisanju</td><td>provjera sintakse: greška je podcrtana crvenom valovitom crtom, broj retka je crven, a poruka na hrvatskom pojavi se kad miš prijeđe preko greške ili broja retka (redak koji se upravo piše provjerava se tek nakon dulje stanke ili prelaska u drugi redak)</td></tr></table><h3>Korak po korak (blok koda)</h3><table><tr><td><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td>pokreni korak po korak (iz početka)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>→</kbd> / <kbd>Alt</kbd> + <kbd>←</kbd></td><td>korak naprijed / natrag</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↓</kbd> / <kbd>Alt</kbd> + <kbd>↑</kbd><br><span class="hn">(u kodu: kursor u retku koji se sljedeći izvodi)</span></td><td>korak naprijed / natrag bez ulaska u funkcije</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd> / <kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>izvedi do kraja i izađi</td></tr><tr><td><kbd>Alt</kbd> + <kbd>End</kbd> / <kbd>Alt</kbd> + <kbd>Home</kbd></td><td>zadnji / prvi korak (bez izlaska)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Pause/Break</kbd></td><td>prekini izvođenje (i pokrenuti program, npr. beskonačnu petlju)</td></tr><tr><td>klik na broj retka ili <kbd>Ctrl</kbd> + klik na redak koda</td><td>pokreni korak po korak i izvedi do tog retka (u koracima: do sljedećeg izvođenja tog retka)</td></tr><tr><td>klik na vrijednost u tablici</td><td>promijeni vrijednost varijable</td></tr><tr><td>pisanje u kodu</td><td>mijenja kod koji još nije izveden (izvedeni retci su zaključani, njihovi brojevi su zeleni); prikaz ostaje gdje jest; razmaci i <code>;</code> dodaju se na Enter, prelaskom u drugi redak ili prije sljedećeg koraka</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koraka</td></tr></table></div></dialog>
 <div id="lm" role="listbox" aria-label="Odabir jezika" hidden></div>
 <div id="toast" role="status"><span id="toastText"></span><button id="toastUndo">Vrati</button><button class="nx" id="toastX" title="Zatvori" aria-label="Zatvori obavijest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 
@@ -1132,12 +1132,12 @@ function makeCode(lang, code, input = '') {
   const el = document.createElement('section');
   el.className = 'cb'; el.dataset.lang = lang;
   el.innerHTML =
-    '<div class="cbh">' + '<button class="run" title="Pokreni" aria-label="Pokreni">' + PLAY + '<span class="tx">Pokreni</span></button>' +
-    '<button class="ib2 stp" title="Korak po korak: izvodi program redak po redak" aria-label="Korak po korak">' + STEP + '<span class="tx">Korak po korak</span></button>' +
-    '<span class="sc"><button class="ib2 stop" data-s="exit" title="Zaustavi izvođenje (Alt+Pause)" aria-label="Zaustavi">' + STOP + '<span class="tx">Zaustavi</span></button>' +
-    '<button class="ib2" data-s="prev" title="Prethodni korak (strelica lijevo, Alt+←); prvi korak: Alt+Home" aria-label="Natrag">' + SPREV + '<span class="tx">Natrag</span></button>' +
-    '<button class="ib2" data-s="next" title="Sljedeći korak (strelica desno)" aria-label="Korak"><span class="tx">Korak</span>' + PLAY + '</button>' +
-    '<button class="ib2 pri" data-s="end" title="Izvedi do kraja i izađi (Alt+End)" aria-label="Do kraja"><span class="tx">Do kraja</span>' + SEND + '</button></span>' +
+    '<div class="cbh">' + '<button class="run" title="Pokreni (Ctrl + Enter; Shift + Enter i prelazi u novi red ispod)" aria-label="Pokreni">' + PLAY + '<span class="tx">Pokreni</span></button>' +
+    '<button class="ib2 stp" title="Korak po korak (Alt + Enter)" aria-label="Korak po korak">' + STEP + '<span class="tx">Korak po korak</span></button>' +
+    '<span class="sc"><button class="ib2 stop" data-s="exit" title="Zaustavi izvođenje (Alt + Pause)" aria-label="Zaustavi">' + STOP + '<span class="tx">Zaustavi</span></button>' +
+    '<button class="ib2" data-s="prev" title="Prethodni korak (Alt + ←), bez ulaska u funkcije (Alt + ↑), prvi korak (Alt + Home)" aria-label="Natrag">' + SPREV + '<span class="tx">Natrag</span></button>' +
+    '<button class="ib2" data-s="next" title="Sljedeći korak (Alt + →), bez ulaska u funkcije (Alt + ↓), zadnji korak (Alt + End)" aria-label="Korak"><span class="tx">Korak</span>' + PLAY + '</button>' +
+    '<button class="ib2 pri" data-s="end" title="Izvedi do kraja i izađi (Ctrl + Enter ili Shift + Enter)" aria-label="Do kraja"><span class="tx">Do kraja</span>' + SEND + '</button></span>' +
     '<select aria-label="Programski jezik">' +
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>' + (k === 'ps' ? '<option value="dijag">Dijagram toka</option>' : '')).join('') +
     '</select><span class="kb"></span>' +
@@ -1320,12 +1320,10 @@ function makeCode(lang, code, input = '') {
   });
   el.addEventListener('keydown', e => {
     if (!el._tr || e.altKey || e.ctrlKey || e.metaKey || e.target.classList.contains('in') || e.target.classList.contains('fe') || (e.target.classList.contains('ft') && /^Arrow/.test(e.key)) || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
-    // u kodu strelice pomiču kursor (kod koji još nije izveden može se mijenjati); koraci: Alt+←/→
+    // koraci su samo Alt+←/→/↑/↓/Home/End; obične strelice pomiču kursor ili stranicu
     if (e.target.closest && e.target.closest('.CodeMirror') && e.key !== 'Escape') return;
     if (e.key === 'Escape' && window.ZComplete && ZComplete.isOpen()) return; // Esc najprije zatvara prijedloge
-    if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); showStep(el, el._tr.k + 1); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); showStep(el, el._tr.k - 1); }
-    else if (e.key === 'Escape') { e.preventDefault(); exitStep(el); }
+    if (e.key === 'Escape') { e.preventDefault(); exitStep(el); }
   }, true);
   el.querySelector('.x').addEventListener('click', () => removeCode(el));
   el.querySelector('.fx').addEventListener('click', () => setFull(el, !el.classList.contains('full')));
@@ -1542,7 +1540,7 @@ function makeInline(lang, code, st) {
     '<button class="ifx" title="Preko cijelog zaslona" aria-label="Preko cijelog zaslona" aria-pressed="false">' + FOCUS + '</button>' +
     '<button class="icp" title="Podijeli: kopiraj, preuzmi, link i QR kod" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' +
     '<button class="idel" title="Obriši inline kod" aria-label="Obriši inline kod">' + TRASH + '</button></div>' +
-    '<button class="irun" title="Pokreni (Ctrl+Enter)" aria-label="Pokreni"><span class="p">' + PLAY + '</span><span class="s">' + STOP + '</span></button>' +
+    '<button class="irun" title="Pokreni (Ctrl + Enter; Shift + Enter i prelazi u novi red ispod)" aria-label="Pokreni"><span class="p">' + PLAY + '</span><span class="s">' + STOP + '</span></button>' +
     '<div class="ilc"></div><pre class="ilo" aria-live="polite"></pre>';
   // kod se piše u pravokutniku: Enter novi red, Shift+Enter pokreće, Ctrl+Enter pokreće i izlazi ispod
   const go = () => { el._code = cm.getValue(); el._s = { inputs: [], at: [], seed: newSeed(), segs: [], wait: false, msg: '' }; };
@@ -1660,7 +1658,7 @@ function put(o, s, t) {
 }
 function inlineOn(el, on) {
   const b = el.querySelector('.irun'); if (!b) return;
-  b.classList.toggle('on', on); b.title = on ? 'Zaustavi' : 'Pokreni (Ctrl+Enter)'; b.setAttribute('aria-label', on ? 'Zaustavi' : 'Pokreni');
+  b.classList.toggle('on', on); b.title = on ? 'Zaustavi (Alt + Pause)' : 'Pokreni (Ctrl + Enter; Shift + Enter i prelazi u novi red ispod)'; b.setAttribute('aria-label', on ? 'Zaustavi' : 'Pokreni');
 }
 function runInline(el, focus) {
   stop(el);
@@ -1764,7 +1762,7 @@ function setRunning(el, on) {
   for (const fe of el.querySelectorAll('.fe')) { fe.readOnly = on; fe.classList.toggle('lock', on); }
   const b = el.querySelector('.run');
   b.classList.toggle('stop', on);
-  const t = on ? 'Zaustavi' : 'Pokreni'; b.innerHTML = (on ? STOP : PLAY) + '<span class="tx">' + t + '</span>'; b.title = t; b.setAttribute('aria-label', t);
+  const t = on ? 'Zaustavi' : 'Pokreni'; b.innerHTML = (on ? STOP : PLAY) + '<span class="tx">' + t + '</span>'; b.title = on ? 'Zaustavi (Alt + Pause)' : 'Pokreni (Ctrl + Enter; Shift + Enter i prelazi u novi red ispod)'; b.setAttribute('aria-label', t);
 }
 function status(el, s, bad) {
   const st = el.querySelector('.st'), was = !!st.textContent;
@@ -2814,15 +2812,22 @@ function stepOver(el, cm, dir) {
   const T = el._tr; if (!T || cm.somethingSelected()) return false;
   if (T.steps[T.k] && cm.getCursor().line + 1 === T.steps[T.k].l && stepWait(el, () => stepOver(el, cm, dir))) return true;
   const s = T.steps[T.k]; if (!s || !s.l || cm.getCursor().line + 1 !== s.l) return false;
-  let j = T.k + dir;
-  if (s.d !== undefined) while (j > 0 && j < T.steps.length - 1 && T.steps[j].d !== undefined && T.steps[j].d > s.d && T.steps[j].l) j += dir;
-  j = Math.max(0, Math.min(T.steps.length - 1, j));
-  if (j === T.k) return true;
-  showStep(el, j);
+  const j = overStep(el, dir); if (j === null) return true;
   const n = T.steps[j];
   if (n && n.l) cm.setCursor({ line: n.l - 1, ch: Math.min(cm.getCursor().ch, cm.getLine(n.l - 1).length) });
   return true;
 }
+function overStep(el, dir) {
+  const T = el._tr, s = T.steps[T.k]; if (!s) return null;
+  let j = T.k + dir;
+  if (s.d !== undefined) while (j > 0 && j < T.steps.length - 1 && T.steps[j].d !== undefined && T.steps[j].d > s.d && T.steps[j].l) j += dir;
+  j = Math.max(0, Math.min(T.steps.length - 1, j));
+  if (j === T.k && !(dir > 0 && waits(el))) return null;
+  showStep(el, j);
+  return j;
+}
+// Alt+End: zadnji korak, bez izlaska iz izvođenja
+function lastStep(el) { if (!el._tr || stepWait(el, () => lastStep(el))) return; showStep(el, el._tr.steps.length - 1); }
 function showStep(el, k, quiet) {
   // upravo upisani ulaz: koraci se odmah izračunaju, pa program nastavlja
   if (!quiet && waits(el) && k >= el._tr.steps.length - 1 && el.querySelector('.in').value !== el._tr.input && !el._tr.codeChanged) {
@@ -3974,7 +3979,7 @@ function lineGap(ta, y) {
   }
   return null;
 }
-// Alt+End: izvođenje do kraja, Alt+Home: prvi korak, Alt+Pause/Break: prekid izvođenja (bilo gdje na ploči)
+// Alt+End: zadnji korak, Alt+Home: prvi korak, Alt+Pause/Break: prekid izvođenja (bilo gdje na ploči)
 document.addEventListener('keydown', e => {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const k = e.key === 'Pause' || e.code === 'Pause' || e.key === 'Cancel' ? 'brk' : e.key === 'End' || e.code === 'End' ? 'end' : e.key === 'Home' || e.code === 'Home' ? 'home' : '';
@@ -3995,14 +4000,25 @@ document.addEventListener('keydown', e => {
   const c = own && own._tr ? own : document.querySelector('.cb.stepping');
   if (!c || !c._tr) return;
   e.preventDefault(); e.stopPropagation();
-  if (k === 'end') toEnd(c); else showStep(c, 0);
+  if (k === 'end') lastStep(c); else showStep(c, 0);
 }, true);
+// Ctrl+Enter / Shift+Enter kad kursor nije ni u čemu: izvođenje korak po korak ide do kraja
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.altKey || e.repeat || (e.ctrlKey || e.metaKey) === e.shiftKey || (document.activeElement && document.activeElement !== document.body)) return;
+  const c = document.querySelector('.cb.stepping'); if (!c || !c._tr) return;
+  e.preventDefault(); toEnd(c);
+});
 let lgap = null;
 document.addEventListener('keydown', e => {
-  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !/^Arrow/.test(e.key)) return;
+  const ud = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0, t = e.target;
+  // u tekstu i kodu Alt+↑/↓ pomiču redak (u kodu, na retku koji se izvodi: korak)
+  if (ud && (e.defaultPrevented || t.closest && t.closest('textarea,input,select,.CodeMirror,[contenteditable]'))) return;
   const c = (document.activeElement && document.activeElement.closest && document.activeElement.closest('.cb.stepping')) || document.querySelector('.cb.stepping');
   if (!c || !c._tr) return;
-  e.preventDefault(); showStep(c, c._tr.k + (e.key === 'ArrowRight' ? 1 : -1));
+  e.preventDefault();
+  if (ud) { const go = () => { if (c._tr) overStep(c, ud); }; if (!stepWait(c, go)) go(); return; }
+  showStep(c, c._tr.k + (e.key === 'ArrowRight' ? 1 : -1));
 });
 let lastPt = 'mouse';
 for (const t of ['pointerdown', 'pointermove']) addEventListener(t, e => { lastPt = e.pointerType || 'mouse'; }, { capture: true, passive: true });

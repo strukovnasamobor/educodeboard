@@ -2302,7 +2302,7 @@ const LOOPIN = /\b(?:while|if|for)\s*\((?:[^;(){}]*;)?\s*[!(\s]*(?:std\s*::\s*)?
 // program sam čita do kraja ulaza (while (cin >> x), hasNext, EOF …): kraj ulaza je tada dio programa
 function readsToEnd(lang, code) {
   const s = code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
-  if (lang === 'c' || lang === 'cpp') return LOOPIN.test(s) || /\bEOF\b|\bfeof\s*\(\s*stdin|\bcin\s*\.\s*(?:eof|fail|good|bad)\b|\bscanf\s*\([^;{}]*\)\s*[=!<>]/.test(s);
+  if (lang === 'c' || lang === 'cpp') return LOOPIN.test(s) || /\bEOF\b|\bfeof\s*\(\s*stdin|\bcin\s*\.\s*(?:eof|fail|good|bad)\b|\bscanf\s*\([^;{}]*\)\s*[=!<>]|\bgetchar\s*\(\s*\)\s*\)*\s*(?:[=!]=\s*-\s*1\b|>\s*-\s*1\b|>=\s*0\b)|\b(?:while|if)\s*\(\s*gets\s*\(/.test(s);
   if (lang === 'java') return /\.\s*hasNext|\.\s*ready\s*\(|\bNoSuchElement/.test(s) || (/\breadLine\s*\(/.test(s) && /\bnull\b/.test(s));
   if (lang === 'cs') return /\bReadToEnd\b|\.\s*Peek\s*\(/.test(s) || (/\bRead(?:Line)?\s*\(/.test(s) && /\bnull\b|\?\?|\?\./.test(s));
   if (lang === 'js') return /\breadFileSync\b|\.\s*on\s*\(/.test(s) || (/\b(?:prompt|input|readline)\s*\(/.test(s) && /\b(?:null|undefined)\b/.test(s));

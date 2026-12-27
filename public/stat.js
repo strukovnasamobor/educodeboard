@@ -103,7 +103,7 @@ function lower(code, lang, F, nameOf, run) {
 
 /* ---------- izvođenje ---------- */
 function prep(code, lang) {
-  lang = L0(lang); let TM = null, binds = null; const labels = {};
+  lang = L0(lang); let TM = null, binds = null; const labels = {}; if (lang === 'pseudo' && HAS.pseudo.test(code)) code = K().semi(code);
   if (lang === 'cpp') { let N = null; try { N = tplStat(code); } catch (e) { } if (N) {
     let X = self.cppTpl(code); const has = n => X.binds && Object.keys(X.binds).some(k => k.replace(/__zb\d+$/, '') === n);
     if (![...N].every(has) && self.zbForRun) try { X = self.zbForRun(code); } catch (e) { }
@@ -189,6 +189,7 @@ const wrap = tr => (code, from, to, old) => {
       const Y = self.cppTpl(String(code), 'suffix'), I = Object.keys(Y.binds || {}); for (const n of N) if (new RegExp('\\b' + n + '\\s*[<(]').test(noTpl(Y.code)) && !I.some(k => k.endsWith('_' + n))) throw new Error('predložak ' + n + ': tip za statičku varijablu nije moguće odrediti');
       TM = lmap(Y.code, Y.map); src = low = Y.code; code = Y.code;
     } }
+    if (F === 'pseudo' && HAS.pseudo.test(code)) code = K().semi(String(code));
     let X = find(String(code), F);
     // pomoćne funkcije iz prijevoda (_string_decimale …) i static char s[100] koji funkcija vraća: prevoditelj ih već poznaje
     if (X && F === 'c') { X.L = X.L.filter(l => !(/^_(?!template_)/.test(l.fn) && /^(?:t|s|k|zb_\w*)$/.test(l.V[0].name)) && !(/^char$/.test(l.ty) && l.V.length === 1 && /\[/.test(code.slice(l.V[0].a, l.e)) && new RegExp('\\breturn\\s+' + l.V[0].name + '\\s*;').test(code))); if (!X.L.length) X = null; }
@@ -256,12 +257,12 @@ function check(code, lang) {
 }
 // pseudokod za provjeru sintakse: riječ statički postaje praznina
 const blank = code => (HAS.pseudo.test(code) ? cut(code, K().toks(code, 'pseudo').filter((t, i, T) => t.k === 'id' && WORD.test(t.s) && T[i + 1] && T[i + 1].k === 'id').map(t => [t.i, t.e, ' '.repeat(t.e - t.i)])) : code);
-// imena s dijakriticima u Javi i C#-u (int brojač): prevode se pod ASCII imenom i vraćaju u ispis
+// imena s dijakriticima u Javi i C#-u te u C i C++ programima sa strukturama (int brojač): prevode se pod ASCII imenom i vraćaju u ispis
 const wrapU = tr => (code, from, to, old) => {
-  if (!/^(java|cs)$/.test(from) || !/[^\x00-\x7f]/.test(code)) return tr(code, from, to, old);
-  const E = K().toks(code, from).filter(t => t.k === 'id' && /[^\x00-\x7f]/.test(t.s)).map(t => [t.i, t.e, t.s.replace(/[^\x00-\x7f]/g, c => 'zq' + c.charCodeAt(0).toString(16).padStart(4, '0') + 'q')]);
+  if (!(/^(java|cs)$/.test(from) || /^(c|cpp)$/.test(from) && /\bstruct\b/.test(code)) || !/[^\x00-\x7f]/.test(code)) return tr(code, from, to, old);
+  const E = K().toks(code, from).filter(t => t.k === 'id' && /[^\x00-\x7f]/.test(t.s)).map(t => [t.i, t.e, t.s.replace(/[^\x00-\x7f]/g, c => (c !== c.toLowerCase() ? 'Zq' : 'zq') + c.charCodeAt(0).toString(16).padStart(4, '0') + 'q')]);
   if (!E.length) return tr(code, from, to, old);
-  const dec = s => (typeof s === 'string' ? s.replace(/zq([\da-f]{4})q/g, (w, h) => String.fromCharCode(parseInt(h, 16))) : s);
+  const dec = s => (typeof s === 'string' ? s.replace(/[zZ]q([\da-f]{4})q/g, (w, h) => String.fromCharCode(parseInt(h, 16))) : s);
   try { return dec(tr(cut(code, E), from, to, old)); } catch (e) { e.message = dec(e.message); throw e; }
 };
 self.ZStat = { noTpl, find, prep, wrap, check, blank, raise };

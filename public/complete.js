@@ -53,6 +53,7 @@
       add('getline', 'getline(cin, ?)', f('istream, string'));
       add('template', 'template <typename T>\nT ?(T ?)\n{\n    ?\n}', 'predložak: predložak funkcije');
       add('struct', 'struct ?\n{\n    ?;\n};', 'predložak: struktura');
+      add('class', 'class ?\n{\nprivate:\n    ?;\n\npublic:\n    ?\n};', 'predložak: klasa');
     }
     if (lang === 'c') {
       add('struct', 'struct ?\n{\n    ?;\n};', 'predložak: struktura');
@@ -102,6 +103,7 @@
       add('ako-inače ako-inače', ifElse(lang, 1));
       add('inače', blk(lang, 'inače'));
       add('funkcija', 'funkcija ? ?(?)\n{\n    ?\n    vrati ?;\n}', 'predložak: funkcija');
+      add('klasa', 'klasa ?\n{\n    privatni ?;\n\n    javni konstruktor(?)\n    {\n        ?\n    }\n}', 'predložak: klasa');
       add('čitanje datoteke', 'datoteka d = otvori_datoteku("?", čitanje);\ndok je ima_ulaza(d) činiti\n{\n    d.ulaz(?);\n}\nzatvori_datoteku(d);');
       add('pisanje u datoteku', 'datoteka r = otvori_datoteku("?", pisanje);\nr.izlaz(?);\nzatvori_datoteku(r);');
       add('ulaz', 'ulaz ?');
@@ -172,7 +174,7 @@
     cs: W('if else while for foreach do switch struct int double float long short byte char bool string void public private protected static class new return break continue case default true false null this using namespace var try catch finally throw in'),
     js: W('if else while for do switch let const var function return break continue case default true false null undefined new class this of in try catch finally throw'),
     py: W('if elif else while for def return break continue pass True False None import from class lambda try except finally with as global nonlocal in'),
-    ps: W('konstanta statički ako inače dok za svaki u funkcija struktura ulaz izlaz ispis početak kraj vrati do korakom činiti onda je cijeli mali_cijeli veliki_cijeli pozitivni_cijeli pozitivni_mali_cijeli pozitivni_veliki_cijeli decimalni realni znak znakovi logički par ntorka datoteka istina laž novi obriši NULL').map(x => x.replace(/_/g, ' '))
+    ps: W('klasa konstruktor javni javna privatni privatna zaštićeni zaštićena konstantna ovaj konstanta statički ako inače dok za svaki u funkcija struktura ulaz izlaz ispis početak kraj vrati do korakom činiti onda je cijeli mali_cijeli veliki_cijeli pozitivni_cijeli pozitivni_mali_cijeli pozitivni_veliki_cijeli decimalni realni znak znakovi logički par ntorka datoteka istina laž novi obriši NULL').map(x => x.replace(/_/g, ' '))
   };
   const OPW = { c: W('sizeof'), cpp: W('sizeof new delete'), java: W('instanceof new'), cs: W('is as new typeof sizeof'), js: W('typeof instanceof new delete in'), py: W('and or not in is'), ps: W('div mod ili ne I') };
   const BI = {
@@ -294,6 +296,7 @@
   }
   function psDecls(src) {
     if (window.ZKonst) src = ZStat.blank(ZKonst.blank(src));
+    src = src.replace(/(?<![\p{L}\p{N}_])(?:javn[iao]|privatn[iao]|za[šs]ti[ćc]en[iao]|konstantn[iao])(?=\s+[\p{L}])/giu, w => ' '.repeat(w.length));
     if (window.psStrip) src = psStrip(src);
     const out = [], code = src.replace(/\/\/.*$/gm, '').replace(/"(?:[^"\\\n]|\\.)*"/g, '""');
     const T = '(cijeli|decimalni|realni|znak|znakovi|logički|logicki|par|ntorka|datoteka)';
@@ -304,6 +307,7 @@
     }
     for (const m of code.matchAll(new RegExp('^\\s*' + T + '\\s+([^;(\\n]+)', 'gimu')))
       for (const d of splitTop(m[2])) { const dm = d.trim().match(/^([\p{L}_][\p{L}\p{N}_]*)\s*(\[[^\]]*\])?/u); if (dm) out.push({ label: dm[1], kind: v(m[1] + (dm[2] ? '[]' : '')) }); }
+    for (const m of code.matchAll(/(?<![\p{L}\p{N}_])(?:klasa|struktura)\s+([\p{L}_][\p{L}\p{N}_]*)/giu)) out.push({ label: m[1], kind: cl });
     for (const m of code.matchAll(/\bza\s+(?:svaki\s+)?([\p{L}_][\p{L}\p{N}_]*)/giu)) out.push({ label: m[1], kind: v('cijeli') });
     return out;
   }
@@ -421,7 +425,7 @@
     // otvorene vitičaste zagrade: što otvara svaka (klasa, struktura, funkcija …)
     const st = [];
     for (let i = 0; i < m.length; i++) {
-      if (m[i] === '{') { const h = m.slice(Math.max(0, i - 300), i).split(/[;{}]/).pop(); st.push(/\b(class|struct|struktura|namespace|interface|enum|record)\b/.test(h) && !/\(/.test(h.replace(/<[^<>]*>/g, '')) ? 'c' : /=\s*$|\[\s*\]\s*$|,\s*$/.test(h) ? 'v' : 'f'); }
+      if (m[i] === '{') { const h = m.slice(Math.max(0, i - 300), i).split(/[;{}]/).pop(); st.push(/\b(class|struct|struktura|klasa|namespace|interface|enum|record)\b/.test(h) && !/\(/.test(h.replace(/<[^<>]*>/g, '')) ? 'c' : /=\s*$|\[\s*\]\s*$|,\s*$/.test(h) ? 'v' : 'f'); }
       else if (m[i] === '}') st.pop();
     }
     return st.includes('f');
@@ -459,7 +463,7 @@
     // unutar funkcije nema predložaka funkcija, maina ni struktura
     const inFn = insideFn(lang, doc.slice(0, idx), cm.getLine(cur.line));
     if (lang === 'cpp' && hasFs(src)) push({ label: 'ios::', kind: 'način otvaranja · <fstream>', text: 'ios::', cls: 'cm-type', more: true }, /\([^()]*$/.test(cm.getLine(cur.line).slice(0, ctx.ch)) ? 0.5 : 1.6);
-    for (const s of snippets(lang)) if (!(inFn && /^predložak: (funkcija|main|predložak funkcije|struktura)$/.test(s.kind))) push(s, 1);
+    for (const s of snippets(lang)) if (!(inFn && /^predložak: (funkcija|main|predložak funkcije|struktura|klasa)$/.test(s.kind))) push(s, 1);
     for (const k of KW[lang] || []) if (!(OPW[lang] || []).includes(k)) push({ label: k, kind: K, text: k, kw: true }, 1);
     // funkcije, konstante i tipovi iz uključenih biblioteka (#include <cmath> …), pa makroi programa (#define N 5)
     if ((lang === 'c' || lang === 'cpp') && window.ZLib) {

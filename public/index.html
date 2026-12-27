@@ -669,6 +669,7 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 <script src="fio.js"></script>
 <script src="konst.js"></script>
 <script src="stat.js"></script>
+<script src="klase.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
 <script src="flow.js"></script>
@@ -706,20 +707,21 @@ const MENU = [['ps'], ['dijag'], ['c'], ['cpp'], ['cs'], ['java'], ['js'], ['py'
 
 /* pseudocode highlighting */
 CodeMirror.defineMode('pseudo', () => {
-  const KW = new Set(['početak', 'pocetak', 'statički', 'statička', 'statičko', 'staticki', 'staticka', 'staticko', 'kraj', 'ulaz', 'izlaz', 'ispis', 'za', 'do', 'korakom', 'činiti', 'ciniti', 'čini', 'cini', 'dok', 'je', 'ako', 'onda', 'inače', 'inace', 'funkcija', 'potprogram', 'vrati', 'svaki', 'struktura', 'novi', 'obriši', 'obrisi', 'konstanta']);
+  const KW = new Set(['početak', 'pocetak', 'statički', 'statička', 'statičko', 'staticki', 'staticka', 'staticko', 'kraj', 'ulaz', 'izlaz', 'ispis', 'za', 'do', 'korakom', 'činiti', 'ciniti', 'čini', 'cini', 'dok', 'je', 'ako', 'onda', 'inače', 'inace', 'funkcija', 'potprogram', 'vrati', 'svaki', 'struktura', 'novi', 'obriši', 'obrisi', 'konstanta', 'klasa', 'konstruktor', 'ovaj', 'javni', 'javna', 'javno', 'privatni', 'privatna', 'privatno', 'zaštićeni', 'zaštićena', 'zaštićeno', 'zasticeni', 'zasticena', 'zasticeno', 'konstantna', 'konstantni', 'konstantno']);
   const OP = new Set(['div', 'mod', 'ili', 'ne', 'istina', 'laž', 'laz', 'null']);
   const TY = new Set(['cijeli', 'znak', 'znakovi', 'decimalni', 'realni', 'logički', 'logicki', 'par', 'ntorka', 'vektor', 'datoteka']);
   const FN = new Set(['sqrt', 'sqr', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'min', 'max', 'rand', 'PI', 'decimale', 'duljina', 'sortiraj', 'obrni', 'ima_ulaza', 'veličinaod', 'promijeni', 'ponovi']);
   // rad s datotekama: samo ispred zagrade, a način otvaranja samo na kraju otvori(…, čitanje)
   const FF = new Set(['otvori', 'zatvori', 'redak', 'ostatak', 'ima_redaka', 'ima_znakova', 'sljedeći_znak', 'postoji', 'sadržaj', 'obriši_datoteku', 'preimenuj', 'otvori_datoteku', 'zatvori_datoteku', 'ulaz_binarno', 'ispis_binarno', 'pomakni', 'pomakni_na_kraj', 'položaj']);
-const tok = st => {
+const tok = (st, s0) => {
     if (st.match(/^"(?:[^"\\]|\\.)*"?/) || st.match(/^'(?:[^'\\]|\\.)*'?/)) return 'string';
     if (st.match(/^\d+(?:\.\d+)?/)) return 'number';
     if (st.match(/^[\p{L}_][\p{L}\p{N}_]*/u)) {
       const w = st.current();
       // mali cijeli, veliki cijeli, pozitivni cijeli … (mali, veliki i pozitivni sami za sebe su obična imena)
       if (/^(?:pozitivni|mali|veliki)$/.test(w) && st.match(/^\s+(?:(?:mali|veliki)\s+)?(?:cijeli|znak)(?![\p{L}\p{N}_])/u, false)) return 'type';
-      if (KW.has(w.toLowerCase())) return 'keyword';
+      if (/^[.>]$/.test(s0 && s0.last || '') && FF.has(w)) return 'variable';
+      if (KW.has(w.toLowerCase()) && !(/^(?:javn|privatn|za[šs]ti)/i.test(w) && !st.match(/^\s+[\p{L}_]/u, false)) && !(/^(?:konstruktor|ovaj)$/i.test(w) && !st.match(/^\s*[(;,)\-.]/, false))) return 'keyword';
       if (TY.has(w.toLowerCase())) return 'type';
       if (OP.has(w.toLowerCase()) || w === 'I') return 'operator-word';
       if (FN.has(w) || FF.has(w) && st.match(/^\s*\(/, false) || /^(?:dodavanje|(?:čitanje_pisanje|čitanje|pisanje)(?:_nakraj|_kraj|_odbaci|_binarna)*)$/.test(w) && st.match(/^\s*\)/, false)) return 'builtin';
@@ -735,9 +737,9 @@ const tok = st => {
       if (st.eatSpace()) return null;
       // // je komentar na početku retka ili iza ; { }, inače cjelobrojno dijeljenje
       if (st.match('//', false) && (!s.last || /[;{}]$/.test(s.last) || /^(onda|činiti|ciniti|čini|cini|inače|inace|početak|pocetak|kraj)$/i.test(s.last))) { st.skipToEnd(); return 'comment'; }
-      let r = tok(st);
+      let r = tok(st, s);
       // ime funkcije iza riječi funkcija
-      if (r === 'variable' && /^(funkcija|potprogram|struktura)$/i.test(s.last)) r = 'def';
+      if (/^(?:variable|builtin|keyword)$/.test(r) && /^(funkcija|potprogram|struktura|klasa)$/i.test(s.last) && !(r === 'keyword' && !/^ispis$/i.test(st.current()))) r = 'def';
       s.last = st.current();
       return r;
     },
@@ -2410,19 +2412,19 @@ function parseArr(s) {
 // par / n-torka: "(1, \"ana\")", "(1, (2, 3))", "[(1, 2), (3, 4)]" → { tup: [...] } i nizovi; null ako nema n-torke
 function parseTup(s) {
   s = String(s).trim();
-  if (!/^(?:[(\[{]|[A-Za-z_]\w*\(\s*(?:\w+=|\)))/.test(s) || !/[({]/.test(s)) return null;
+  if (!/^(?:[(\[{]|[\p{L}_][\p{L}\p{N}_]*\(\s*(?:[\p{L}\p{N}_]+=|\)))/u.test(s) || !/[({]/.test(s)) return null;
   let i = 0, any = false;
   const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; };
   const val = () => {
     ws();
     // struktura: {ime: "Ana", ocjena: 5}
     // (JavaScript, Java, C#: {"ime":"Ana"}; Python: Ucenik(ime='Ana', ocjena=5))
-    const py = /^[A-Za-z_]\w*\((?=\s*(?:\w+=|\)))/.exec(s.slice(i));
+    const py = /^[\p{L}_][\p{L}\p{N}_]*\((?=\s*(?:[\p{L}\p{N}_]+=|\)))/u.exec(s.slice(i));
     if (s[i] === '{' || py) {
       const close = py ? ')' : '}', sep = py ? '=' : ':';
       i += py ? py[0].length : 1; const o = []; ws();
       while (s[i] !== close) {
-        const k = /^(?:\w+|"\w+")/.exec(s.slice(i)); if (!k) throw 0;
+        const k = /^(?:[\p{L}\p{N}_]+|"[\p{L}\p{N}_]+")/u.exec(s.slice(i)); if (!k) throw 0;
         i += k[0].length; ws(); if (s[i++] !== sep) throw 0;
         o.push([k[0].replace(/"/g, ''), val()]); ws();
         if (s[i] === ',') { i++; ws(); } else if (s[i] !== close) throw 0;
@@ -2741,6 +2743,8 @@ function headerParts(text, lang) {
 }
 // tipovi varijabli iz izvornog koda: ključ funkcija\0ime → { t, arg, st }; glob = imena izvan svih funkcija
 function varTypes(lang, code) {
+  // klase: tipovi iz svedenog programa, pod imenima metoda i s *this
+  const KL = ZKlase.run(code, lang); if (KL) { const q = varTypes(lang, KL.code), R = new Map(); for (const [k, o] of q.res) { let [f, n] = k.split('\u0000'); if (KL.HID.has(f)) continue; const rf = /^_ref_/.test(n); if (rf && o.t) o.t = o.t.replace(/\*$/, '&'); if (n === '_this') { n = lang === 'ps' ? 'ovaj' : 'this'; o.arg = false; } R.set(KL.lab(f) + '\u0000' + n.replace(/^_ref_/, ''), o); } return { res: R, glob: q.glob }; }
   const res = new Map(), glob = new Set(), put = (f, n, o) => { const id = f + '\u0000' + n; if (lang === 'ps' && o.t) o.t = o.t.replace(/^(?:(?:pozitivni|mali|veliki)_)+/, w => w.replace(/_/g, ' ')); if (!res.has(id)) res.set(id, o); };
   let c = code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, m => '"' + ' '.repeat(Math.max(0, m.length - 2)) + '"');
   c = lang === 'py' ? c.replace(/#.*$/gm, m => ' '.repeat(m.length)) : c.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '));
@@ -2975,7 +2979,7 @@ function showStep(el, k, quiet) {
   // pokazivač / referenca: samo varijabla na koju pokazuje, s funkcijom kojoj pripada (main::&a);
   // traži se u istom okviru ili u okvirima prije njega (pozivatelji), zatim među globalnima
   const ptrTo = (vs, j) => {
-    const m = /^[\s\S]* &(([^\s\[]+)\S*)$/.exec(vs[j][1]); if (!m) return vs[j][1];
+    const m = /^[\s\S]* &(([^\s\[]+)\S*)$/.exec(vs[j][1]); if (!m) return vs[j][1]; if (m[1] === '_t' && lang !== 'c' && !vs.some(x => x[0] === '_t')) return 'privremeni objekt';
     let f = null;
     for (let q = j; q >= 0 && f === null; q--) if (vs[q][3] !== 'p' && vs[q][0] === m[2]) f = vs[q][2] || '';
     // varijabla navedena iza pokazivača (npr. u main deklarirana nakon prvog poziva funkcije): traži se u cijelom popisu

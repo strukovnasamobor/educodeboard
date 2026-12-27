@@ -17,6 +17,8 @@ importScripts('names.js');
 importScripts('files.js');
 importScripts('konst.js');
 importScripts('stat.js');
+importScripts('klase.js');
+let KLV = null; // klase u programu koji se izvodi
 let STV = null; // statičke varijable funkcija u programu koji se izvodi
 // cout << decimalni broj: kao u C++-u (%g, 6 značajnih znamenki): 1.33333, 2.5, 1e+06, 1e-05
 self.__zbFmtG = (x, p) => {
@@ -117,13 +119,13 @@ onmessage = async e => {
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang;
   // promjena konstante: program se ne pokreće (JavaScript to javlja tek kad dođe do te naredbe)
   if (!e.data.check && lang !== 'js') {
-    const B = self.ZKonst.check(code, lang)[0] || self.ZStat.check(code, lang)[0];
+    const KL = self.ZKlase.run(code, lang), kc = KL ? KL.code : code, B = (KL && KL.err[0]) || (B0 => (B0 && KL ? KL.pos(B0) : B0))(self.ZKonst.check(kc, lang)[0] || self.ZStat.check(kc, lang)[0]);
     if (B) { const m = 'Redak ' + B.l + ': ' + B.msg; if (e.data.trace) postMessage({ t: 'trace', steps: [], out: '', err: m, need: false, ee: null }); else { postMessage({ t: 'start' }); err(m); } postMessage({ t: 'done', ok: false, ms: 0 }); return; }
-    if (lang === 'pseudo') code = self.ZKonst.blank(code);
   }
-  if (lang === 'pseudo' && !e.data.check) code = psFNorm(code);
-  ENC = false;
+  ENC = false; KLV = null;
   if (/^(c|cpp|java|cs)$/.test(lang) && /[^\x00-\x7f]/.test(code)) { const x = encIds(code, e.data.check); ENC = x !== code && !e.data.check; code = x; }
+  if (!e.data.check && /^(cpp|pseudo)$/.test(lang)) { KLV = self.ZKlase.run(code, lang); if (KLV) code = KLV.code; }
+  if (lang === 'pseudo' && !e.data.check) code = psFNorm(self.ZKonst.blank(code));
   if (!e.data.check && lang === 'cpp' && /\btemplate\b/.test(code) && /\bstatic\b/.test(code)) self.zbForRun = c => { if (!self.ZDyn) importScripts('dyn.js'); return self.ZDyn.forRun(c); };
   STV = e.data.check ? null : self.ZStat.prep(code, lang); if (STV) code = STV.code;
   if (lang === 'js') code = jsMod(code);
@@ -157,7 +159,7 @@ onmessage = async e => {
     }
   } catch (x) {
     if (x && x.__need) postMessage({ t: 'need' });
-    else { ok = false; let m = String(x && x.message || x); if (STV) m = STV.msg(m); err(hrRun(ENC ? decIds(m) : m, lang, e.data.code)); }
+    else { ok = false; let m = String(x && x.message || x); if (STV) m = STV.msg(m); if (KLV) m = KLV.msg(m); err(hrRun(ENC ? decIds(m) : m, lang, e.data.code)); }
   }
   if (OPENW.size) { const w = filesEnd(); if (w && ok) err(w); }
   FS.post();
@@ -2232,6 +2234,8 @@ const MAXSTEPS = 5000;
 let EDITS = [], editErr = null;
 const editsAt = k => EDITS.filter(e => e.k === k && !e.done);
 const editFail = (e, msg) => { e.done = true; if (!editErr) editErr = { n: e.n, f: e.f, k: e.k, msg }; };
+// članovi strukture; jedan član (n: 5) ostaje cijel
+const splitMem = s => { const L = splitList(s); return L.length > 1 && /^"?[\p{L}\p{N}_]+"?:$/u.test(L[0]) ? [L.join(' ')] : L; };
 function splitList(s) {
   s = s.trim().replace(/^[\[{(]\s*/, '').replace(/\s*[\]})]$/, '');
   if (!s) return [];
@@ -2267,6 +2271,12 @@ function convVal(raw, ty, cur) {
     const ps = splitList(s.replace(/^([^=\[(]*)=([^=]*)$/, '($1, $2)'));
     if (ps[0] !== undefined && ps[0].trim() !== '?') cur.k = convVal(ps[0], '', cur.k);
     if (ps[1] !== undefined && ps[1].trim() !== '?') cur.v = convVal(ps[1], '', cur.v);
+    return cur;
+  }
+  // struktura (pseudokod, JavaScript, Java, C#): mijenjaju se navedeni atributi istog objekta
+  if (cur && typeof cur === 'object' && !Array.isArray(cur) && !isRef(cur) && /^(?:Object|[\p{L}_][\p{L}\p{N}_]*)$/u.test((cur.constructor || Object).name) && !/^(?:Map|Set|Date)$/.test((cur.constructor || Object).name)) {
+    const ks = Object.keys(cur).filter(k => typeof cur[k] !== 'function'); if (!ks.length) return cur; if (!/^\{[\s\S]*\}$/.test(s)) { splitList(s).forEach((p, i) => { if (i < ks.length && p.trim() !== '?' && cur[ks[i]] !== null && typeof cur[ks[i]] !== 'object') cur[ks[i]] = convVal(p, '', cur[ks[i]]); }); return cur; }
+    for (const p of splitMem(s)) { const m = /^\s*"?([\p{L}\p{N}_$]+)"?\s*:([\s\S]*)$/u.exec(p), k = m && (m[1] in cur ? m[1] : encIds(m[1])); if (!m || !(k in cur)) continue; const o = cur[k], t = m[2].trim(); if (t === '?' || t === '…' || o === null || typeof o === 'function' || (typeof o === 'object' && (isRef(o) || !/^[\[{(]/.test(t)))) continue; cur[k] = convVal(t, '', o); }
     return cur;
   }
   if (!ty) ty = inferTy(cur);
@@ -2326,7 +2336,7 @@ function needInput(lang, code, input) {
 }
 function trace(lang, code, input, edits, seed) {
   const steps = [];
-  if (STV) steps.push = (...a) => { for (const s of a) { const r = STV.step(s); if (r) Array.prototype.push.call(steps, r); } return steps.length; };
+  if (STV || KLV) steps.push = (...a) => { for (const s of a) { let r = STV ? STV.step(s) : s; if (r && KLV) r = KLV.step(r); if (r) Array.prototype.push.call(steps, r); } return steps.length; };
   let err = null, need = false;
   // nema više ulaza: program stane na naredbi koja čita i čeka da korisnik nešto upiše
   self.__zbNeed = readsToEnd(lang, code) && /\S/.test(input) ? null : { __need: true };
@@ -2337,7 +2347,7 @@ function trace(lang, code, input, edits, seed) {
   }
   if (self.__zbNeed) input = needInput(lang, code, input);
   FS.ed = (edits || []).filter(e => e.file !== undefined); FS.k = 0; edits = (edits || []).filter(e => e.file === undefined);
-  EDITS = (edits || []).map(e => ({ ...e, ...(ENC ? { n: encIds(e.n), f: e.f && encIds(e.f) } : {}), done: false })); if (STV) EDITS = EDITS.map(STV.edit); editErr = null;
+  EDITS = (edits || []).map(e => ({ ...e, ...(ENC ? { n: encIds(e.n), f: e.f && encIds(e.f) } : {}), done: false })); if (KLV) EDITS = EDITS.map(KLV.edit); if (STV) EDITS = EDITS.map(STV.edit); editErr = null;
   sink = []; sinkLen = 0; inPos = 0; self.__zbScanf = null; self.__zbRet = null;
   const done = () => {
     const o = sink.join(''); sink = null;
@@ -2350,7 +2360,7 @@ function trace(lang, code, input, edits, seed) {
       if (A.size) for (const s of steps) for (const x of s.v || []) if (x[0][0] === '*' && A.has(K(x))) x[0] = x[0].slice(1);
     }
     if (ENC) { const j = JSON.stringify(steps); if (/_u[0-9a-f]/.test(j)) steps.splice(0, steps.length, ...JSON.parse(decIds(j))); if (typeof err === 'string') err = decIds(err); if (typeof editErr === 'string') editErr = decIds(editErr); }
-    if (STV) err = STV.msg(err);
+    if (STV) err = STV.msg(err); if (KLV) err = KLV.msg(err);
     if (typeof err === 'string') err = hrRun(err, lang, ENC ? decIds(code) : code);
     if (OPENW.size) { const w = filesEnd(); if (w && !need) { if (!err) err = w.trim(); if (steps.length) steps[steps.length - 1].f = FS.log.length; } }
     postMessage({ t: 'trace', steps, out: o, err, need, ee: editErr, ...(FS.used ? { fl: FS.log, bin: [...FS.bin] } : {}) });
@@ -2772,7 +2782,7 @@ function traceCpp0(code, input, steps, TP) {
     let label = '', cur = null;
     // ime varijable (ili elementa niza) na koju pokazivač pokazuje
     const names = new Map(), shown = new Set(), vecs = new Set();
-    for (const sc of d.rt.scope) for (const n of Object.keys(sc.variables)) { const o = sc.variables[n]; if (o && typeof o === 'object' && 'v' in o) { names.set(o, n); if (o.v && o.v.target && Array.isArray(o.v.target) && !(ptrNames.has(n) && !own(o) && !(o.v.target.__hp && !o.v.position)) && !names.has(o.v.target)) names.set(o.v.target, n); if (o.v && Array.isArray(o.v.a) && d.rt.__zbIsV && d.rt.__zbIsV(o.t)) { names.set(o.v.a, n); vecs.add(o.v.a); o.v.a.forEach((x, i) => { if (x.t.type === 'class') names.set(x, n + '[' + i + ']'); if (x.v && Array.isArray(x.v.a)) { names.set(x.v.a, n + '[' + i + ']'); vecs.add(x.v.a); } }); } } }
+    for (const sc of d.rt.scope) for (const n of Object.keys(sc.variables)) { const o = sc.variables[n]; if (o && typeof o === 'object' && 'v' in o) { names.set(o, n); if (o.v && o.v.target && Array.isArray(o.v.target) && !(ptrNames.has(n) && !own(o) && !(o.v.target.__hp && !o.v.position)) && !names.has(o.v.target)) { names.set(o.v.target, n); if (!ptrNames.has(n) && o.v.target.length && o.v.target[0] && o.v.target[0].t && o.v.target[0].t.type === 'class') o.v.target.forEach((x, i) => { if (!names.has(x)) names.set(x, n + '[' + i + ']'); }); } if (o.v && Array.isArray(o.v.a) && d.rt.__zbIsV && d.rt.__zbIsV(o.t)) { names.set(o.v.a, n); vecs.add(o.v.a); o.v.a.forEach((x, i) => { if (x.t.type === 'class') names.set(x, n + '[' + i + ']'); if (x.v && Array.isArray(x.v.a)) { names.set(x.v.a, n + '[' + i + ']'); vecs.add(x.v.a); } }); } } }
     const show = (n, o) => {
       const t = o.t;
       // dinamička memorija: vrijednosti se vide uz pokazivač na početak (p[0], p[1] … ili *p)
@@ -2841,8 +2851,8 @@ function traceCpp0(code, input, steps, TP) {
     // struktura: {ime: "Ana", ocjena: 5} (ili samo vrijednosti po redu)
     if (d.rt.__zbIsS && d.rt.__zbIsS(o.t)) {
       const ms = Object.keys(o.v.members);
-      splitList(String(raw)).forEach((p, i) => {
-        const kv = /^(\w+)\s*:\s*([\s\S]*)$/.exec(p), k = kv ? kv[1] : ms[i], val = kv ? kv[2] : p;
+      splitMem(String(raw)).forEach((p, i) => {
+        const kv = /^([\p{L}\p{N}_]+)\s*:\s*([\s\S]*)$/u.exec(p), k = kv && kv[1] in o.v.members ? kv[1] : ms[i], val = kv ? kv[2] : p;
         if (!(k in o.v.members) || val.trim() === '?') return;
         setAny(o.v.members[k], val);
       });
@@ -3706,6 +3716,7 @@ async function checkPy(code) {
 // sintaksa pa imena: nepoznate varijable, funkcije, tipovi i članovi
 async function checkSyntax(lang, code) {
   if (!code.trim()) return [];
+  const KL = self.ZKlase.run(code, lang); if (KL) { const E = (await checkSyntax(lang, KL.code)).filter(x => !KL.err.length || !KL.HL.has(x.l)).map(KL.pos).filter((x, i, A) => !A.some((y, j) => j !== i && y.l === x.l && y.msg === x.msg && (y.c2 - y.c < x.c2 - x.c || y.c === x.c && y.c2 === x.c2 && j < i))), on = new Set(KL.err.map(x => x.l)); return [...KL.err, ...E.filter(x => !on.has(x.l))].sort((a, b) => a.l - b.l || a.c - b.c); }
   const KB = [...self.ZKonst.check(code, lang), ...self.ZStat.check(code, lang)]; if (lang === 'pseudo') code = self.ZStat.blank(self.ZKonst.blank(code));
   const E = await checkSyn(lang, code), Z = self.ZNames, line = e => (code.split('\n')[e.l - 1] || '');
   let N = [];
@@ -3898,7 +3909,7 @@ function cppStructs(code) {
       if (/^\[\s*\]/.test(q[2])) q[2] = q[2].replace(/^\[\s*\]/, '[' + top(init.slice(1, -1)).length + ']');
       out.push(x[2] + ' ' + q[1] + q[2] + ';');
       ini.push('__zbinit(' + q[1] + ');');
-      if (q[2]) top(init.slice(1, -1)).forEach((el, j) => assign(q[1] + '[' + j + ']', def, el, ini));
+      if (q[2]) top(init.slice(1, -1)).forEach((el, j) => { const w = /^(\w+)\s*(?:\(|\[|$)/.exec(el.trim()); if (w && new RegExp('\\b' + x[2] + '\\s+(?:\\w+(?:\\s*\\[[^\\]]*\\])?\\s*,\\s*)*' + w[1] + '\\b').test(m)) ini.push(q[1] + '[' + j + '] = ' + el.trim() + ';'); else assign(q[1] + '[' + j + ']', def, el, ini); });
       else assign(q[1], def, init, ini);
     }
     const nl = (code.slice(st, k + 1).match(/\n/g) || []).length;

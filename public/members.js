@@ -134,7 +134,7 @@
   const targs = t => { const i = t.indexOf('<'), j = t.lastIndexOf('>'); return i < 0 ? [] : splitTop(t.slice(i + 1, j)); };
 
   function env(lang, src, pos) {
-    const M = mask(src, lang), C = /^(c|cpp|cs|java|ps)$/.test(lang), S = new Map(), F = new Map();
+    const M = mask(src, lang), C = /^(c|cpp|cs|java|ps)$/.test(lang), S = new Map(), F = new Map(); let KC = null;
     let deep = 0;
     /* strukture i klase: ime → [{ n, ty, args }] */
     const fnArgs = s => splitTop(s).map(p => p.replace(/=.*$/, '').trim()).filter(p => p && p !== 'void');
@@ -165,6 +165,11 @@
       }
       for (const m of M.matchAll(new RegExp('\\btypedef\\s+(?:struct\\s+)?(' + TY + ')\\s*(\\**)\\s*(' + ID + ')\\s*;', 'gu'))) if (S.has(m[1]) && !m[2] && !S.has(m[3])) S.set(m[3], S.get(m[1]));
       for (const m of M.matchAll(new RegExp('(?:^|[;{}\\n]|funkcija|potprogram)\\s*' + MOD + '(' + TY + '\\s*[*&]*)\\s*(?<![\\p{L}\\p{N}_])(' + ID + ')\\s*\\([^()]*\\)\\s*\\{', 'gu'))) if (!NOT.has(m[1].trim()) && !NOT.has(m[2])) F.set(m[2], clean(m[1]));
+      // klase: privatni članovi nude se samo u metodama te klase
+      if (/^(cpp|ps)$/.test(lang) && self.ZKlase && self.ZKlase.has(src, lang)) try {
+        const KP = self.ZKlase.parse(src, lang === 'ps' ? 'pseudo' : lang); KC = q => { for (const c of KP.C.values()) { if (q > c.a && q < c.end) return c.n; for (const m of [c.ctor, ...c.M]) if (m && m.out && q > m.out.a && q < m.out.e) return c.n; } return ''; };
+        const w = KC(pos); for (const c of KP.C.values()) { const ok = x => w === c.n || x.acc === 'public', cp = p => (p.ty + ' ' + p.n).replace(/\s+/g, ' '); S.set(c.n, [...c.F.filter(ok).map(f => ({ n: f.n, ty: f.ty + '*'.repeat(f.p) + '[]'.repeat(f.dm), args: null })), ...c.M.filter(ok).map(m => ({ n: m.n, ty: m.ret === 'void' ? '' : m.ret, args: m.P.map(cp).join(', ') }))]); }
+      } catch (e) { }
     } else if (lang === 'js') {
       for (const m of M.matchAll(new RegExp('\\bclass\\s+(' + ID + ')(?:\\s+extends\\s+(' + ID + '))?\\s*\\{', 'gu'))) {
         const a = m.index + m[0].length - 1, b = M.slice(a + 1, endOf(M, a)), src0 = src.slice(a + 1), out = [...(m[2] && S.get(m[2]) || [])], add = x => { if (!out.some(y => y.n === x.n)) out.push(x); };
@@ -279,6 +284,7 @@
     function stop(b) { let d = 0, ang = 0; for (let i = b; i < M.length; i++) { const h = M[i]; if (OPEN.includes(h)) d++; else if (CLOSE.includes(h)) { if (!d) return i; d--; } else if (!d && (h === ';' || h === '\n')) return i; else if (!d && h === ',' && !ang) return i; else if (h === '<' && /[A-Za-z_]$/.test(M.slice(0, i)) && /^<[\w\s<>,*\[\].:]*>\s*[({[]/.test(M.slice(i, i + 80))) ang++; else if (h === '>' && ang) ang--; } return M.length; }
     // struktura/klasa u kojoj je mjesto p (this, self)
     function thisT(p) {
+      if (KC) return KC(p);
       if (lang === 'py') { let r = ''; for (const m of M.slice(0, p).matchAll(/^\s*class\s+(\w+)/gmu)) r = m[1]; return r; }
       let r = ''; for (const m of M.matchAll(new RegExp('\\b(?:class|struct)\\s+(' + ID + ')[^;{}()]*\\{', 'gu'))) { const a = m.index + m[0].length - 1; if (a < p && endOf(M, a) >= p) r = m[1]; }
       return r;
@@ -366,7 +372,7 @@
           else if (/^(string|to_string)$/.test(n)) t = 'string'; else if (/^(max|min)$/.test(n)) t = 2;
           if (t === 1) { const x = elem(a1()); t = x ? 'list<' + x + '>' : 'list'; } else if (t === 2) { t = a1(); if (lang === 'py' && /^list/.test(t)) t = elem(t); }
           i = e + 1;
-        } else if (/^(this|self)$/.test(n) && (n === 'this' || lang === 'py')) { t = thisT(a); if (n === 'this' && lang === 'cpp') t += '*'; }
+        } else if ((/^(this|self)$/.test(n) && (n === 'this' || lang === 'py') || n === 'ovaj' && lang === 'ps')) { t = thisT(a); if (t && (n === 'this' && lang === 'cpp' || n === 'ovaj')) t += '*'; }
         else if (n === 'cin' && lang === 'cpp') t = 'istream'; else if (/^(?:cout|cerr)$/.test(n) && lang === 'cpp') t = 'ostream';
         else { t = varT(n, a); if (!t && STAT[lang] && Object.prototype.hasOwnProperty.call(STAT[lang], n)) st = n; }
       } else return '';

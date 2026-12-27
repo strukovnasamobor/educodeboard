@@ -52,7 +52,14 @@ const closeOf = (T, i) => { const o = T[i].s, c = OPEN[o]; let d = 0; for (let j
 
 /* ---------- deklaracije i promjene vrijednosti ---------- */
 // all: i obične varijable prate se kao konstante (dec.mod: vrijednost se mijenja)
+// pseudokod bez „;” na kraju retka: dodaje ga; uz keep zamjenjuje znak novog retka pa mjesta u tekstu ostaju ista
+function semi(code, keep) {
+  const T = toks(code, 'pseudo'), at = []; let d = 0;
+  for (let j = 0; j < T.length; j++) { const s = T[j].s, n = T[j + 1] ? T[j + 1].s : ''; if (s === '(' || s === '[') d++; else if (s === ')' || s === ']') d--; if (d > 0) continue; const k = T[j + 1] ? code.slice(T[j].e, T[j + 1].i).lastIndexOf('\n') : -1; if (k >= 0 && !/^(?:[{};,]|[-+*/=<>&|!.]+|onda|činiti|ciniti|inače|inace|ponavljaj|početak|pocetak)$/i.test(s) && !/^[{,]$/.test(n) && !/^[-+*/=<>|.]/.test(n)) at.push(keep ? T[j].e + k : T[j].e); }
+  if (!at.length) return code; let o = '', p = 0; for (const i of at) { o += code.slice(p, i) + ';'; p = keep ? i + 1 : i; } return o + code.slice(p);
+}
 function scan(code, lang, all) {
+  if (lang === 'pseudo') code = semi(code, true);
   const T = toks(code, lang), PS = lang === 'pseudo', JS = lang === 'js', KW = new Set(CW[lang]), CC = lang === 'c' || lang === 'cpp';
   const D = [], bad = [], calls = [], fns = new Map(), st = [{ m: new Map(), k: 'top', fn: '' }], par = [];
   let start = true, pend = null, cur = null, sid = 0, first = '', head = null, brace = 0;
@@ -295,6 +302,6 @@ function check(code, lang) {
 }
 // pseudokod za izvođenje: riječ konstanta postaje praznina (stupci i retci ostaju)
 const blank = code => (/konstanta/.test(code) ? cut(code, toks(code, 'pseudo').filter((t, i, T) => t.k === 'id' && t.s === 'konstanta' && T[i + 1] && T[i + 1].k === 'id').map(t => [t.i, t.e, ' '.repeat(t.e - t.i)])) : code);
-self.ZKonst = { take, give, wrap, check, blank, scan, toks, SAFE };
+self.ZKonst = { semi, take, give, wrap, check, blank, scan, toks, SAFE };
 if (self.ZTranslate) self.ZTranslate.translate = wrap(self.ZTranslate.translate);
 })();

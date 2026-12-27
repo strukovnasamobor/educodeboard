@@ -587,7 +587,7 @@
         if (c === '"' || c === "'") { q = c; cur += c; continue; }
         if (c === '/' && line[k + 1] === '/' && !cur.trim()) break; // komentar
         // vitičaste zagrade u izrazu (npr. cijeli v[3] = {1, 2, 3}) ostaju dio naredbe
-        if (c === '{' && (dz || /[=,({]\s*$/.test(cur) || /(?:^|[^\p{L}\p{N}_])novi\s+[^=;]*[\])]\s*$/u.test(cur))) { dz++; cur += c; continue; }
+        if (c === '{' && (dz || /[=,({]\s*$/.test(cur) || /(?:^|[^\p{L}\p{N}_])vektor\s*<[^;{}]*>\s*$/u.test(cur) || /(?:^|[^\p{L}\p{N}_])novi\s+[^=;]*[\])]\s*$/u.test(cur))) { dz++; cur += c; continue; }
         if (c === '}' && dz) { dz--; cur += c; continue; }
         if (dz) { cur += c; continue; }
         if (c === '{' || c === '}') { if (cur.trim()) push(cur); tk.push(c); cur = ''; continue; }

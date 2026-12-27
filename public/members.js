@@ -18,6 +18,7 @@
       string: list('length():int; size():int; empty():bool; substr(početak, duljina):string; find(tekst):int; rfind(tekst):int; push_back(char); pop_back(); append(string):string; insert(položaj, tekst):string; erase(položaj, koliko):string; clear(); front():char; back():char; at(i):char; compare(string):int; c_str():char*; begin():char*; end():char*'),
       vec: list('size():int; push_back(T); pop_back(); empty():bool; clear(); front():T; back():T; at(i):T; insert(gdje, T) => insert(@.begin() + ?, ?); erase(gdje) => erase(@.begin() + ?); erase(od, do) => erase(@.begin() + ?, @.begin() + ?); resize(n); emplace_back(T); assign(n, T); swap(vector); reserve(n); capacity():int; ' + IT),
       lis: list('push_back(T); push_front(T); pop_back(); pop_front(); size():int; empty():bool; front():T; back():T; clear(); insert(gdje, T):T*; erase(gdje):T*; erase(od, do):T*; sort(); sort(usporedba); reverse(); remove(T); remove_if(uvjet); unique(); merge(list); splice(gdje, list); swap(list); emplace_back(T); emplace_front(T); assign(n, T); resize(n); ' + IT),
+      fli: list('push_front(T); pop_front(); empty():bool; front():T; clear(); insert_after(gdje, T):T*; erase_after(gdje):T*; before_begin():T*; begin():T*; end():T*; sort(); sort(usporedba); reverse(); remove(T); remove_if(uvjet); unique(); merge(forward_list); splice_after(gdje, forward_list); swap(forward_list); emplace_front(T); emplace_after(gdje, T):T*; assign(n, T); resize(n)'),
       arr: list('size():int; empty():bool; fill(T); front():T; back():T; at(i):T; swap(array); ' + IT),
       pair: list('first:K; second:V'),
       cin: list('ignore(); ignore(n, znak); getline(char*, n); get():char; peek():int; eof():bool; fail():bool; good():bool; clear()'),
@@ -308,6 +309,7 @@
       if (/\*$/.test(t)) return [null, {}];
       if (S.has(h)) return ['S', h];
       if (/^(string|String|str)$/.test(h)) return [F0.string, {}];
+      if (h === 'forward_list' && lang === 'cpp') return [F0.fli, { T: A[0] }];
       if (h === 'list' && lang === 'cpp') return [F0.lis, { T: A[0] }];
       if (/^(vector|vektor|ArrayList|List|LinkedList|list|Array)$/.test(h)) return [F0.vec, { T: A[0] }];
       if (h === 'array' && lang === 'cpp') return [F0.arr, { T: A[0] }];

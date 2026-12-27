@@ -1498,13 +1498,15 @@ function cppTpl(code, mode) {
   if (!T.length) return { code, map: null };
   const byName = {}; for (const t of T) (byName[t.name] = byName[t.name] || []).push(t);
   // tipovi varijabli (najprije u funkciji poziva, zatim u cijelom kodu) i povratni tipovi funkcija
-  const TY = '(?:const\\s+)?(?:unsigned\\s+|signed\\s+)?(?:long\\s+long|long\\s+double|long|short|int|double|float|char|bool|string|(?:vector|list|pair|set|map|deque|stack|queue)\\s*<[^;(){}]*?>)';
+  const TY = '(?:const\\s+)?(?:unsigned\\s+|signed\\s+)?(?:long\\s+long|long\\s+double|long|short|int|double|float|char|bool|string|(?:vector|list|forward_list|pair|set|map|deque|stack|queue)\\s*<[^;(){}]*?>)';
   const declsIn = s => {
     const env = {};
     for (const d of s.matchAll(new RegExp('(?:^|[;{}(,]|\\n)\\s*(' + TY + ')\\s+([^;(){}]*?)(?=[;){]|$)', 'gm'))) {
       const ty = d[1].replace(/^const\s+/, '').replace(/\s+/g, ' ');
       for (const v of splitArgs(d[2])) { const k = v.match(/^([*&]?)\s*([A-Za-z_]\w*)\s*((?:\[[^\]]*\])*)/); if (k && !(k[2] in env)) env[k[2]] = ty + (k[1] === '*' || k[3] ? '*' : ''); }
     }
+    // vector<int> v(5), list<double> d(2, 1.5)
+    for (const d of s.matchAll(/\b((?:vector|list|forward_list)\s*<[^;(){}]*>)\s+([A-Za-z_]\w*)\s*\((?!\s*(?:\)|const\b|(?:int|double|float|char|bool|string|long|vector|list|forward_list)\b))/g)) if (!(d[2] in env)) env[d[2]] = d[1].replace(/\s+/g, ' ');
     return env;
   };
   const fns = {}; for (const f of m0.matchAll(new RegExp('(' + TY + ')\\s+([A-Za-z_]\\w*)\\s*\\([^;{}]*\\)\\s*\\{', 'g'))) fns[f[2]] = f[1].replace(/^const\s+/, '');
@@ -1523,7 +1525,7 @@ function cppTpl(code, mode) {
     if ((c = e.match(/^static_cast\s*<([^<>]+)>/))) return c[1].trim();
     if ((c = e.match(/^&\s*([A-Za-z_]\w*)$/))) { const t = vt(c[1], env); return t ? t + '*' : null; }
     if ((c = e.match(/^([A-Za-z_]\w*)$/))) return vt(c[1], env);
-    if ((c = e.match(/^([A-Za-z_]\w*)\s*\[[^\]]*\]$/))) { const t = vt(c[1], env); return t ? (t === 'string' ? 'char' : t.replace(/\*$/, '').replace(/^(?:vector|list)\s*<\s*(.+?)\s*>$/, '$1')) : null; }
+    if ((c = e.match(/^([A-Za-z_]\w*)\s*\[[^\]]*\]$/))) { const t = vt(c[1], env); return t ? (t === 'string' ? 'char' : t.replace(/\*$/, '').replace(/^(?:vector|list|forward_list)\s*<\s*(.+?)\s*>$/, '$1')) : null; }
     if ((c = e.match(/^([A-Za-z_]\w*)\s*\(/)) && fns[c[1]] && closeOfP(e, e.indexOf('(')) === e.length - 1) return fns[c[1]];
     if (/\.\s*(size|length)\s*\(\s*\)$/.test(e)) return 'int';
     // izraz: tekst, double (decimalni broj ili double varijabla) ili int

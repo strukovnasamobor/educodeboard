@@ -1577,6 +1577,7 @@ function completeProgram(lang, code) {
     if (has(/\b(tuple|make_tuple|tie|get\s*<)/)) inc.push('tuple');
     if (has(/\bvector\s*</)) inc.push('vector');
     if (has(/\blist\s*</)) inc.push('list');
+    if (has(/\bforward_list\s*</)) inc.push('forward_list');
     return inc.map(i => '#include <' + i + '>').join('\n') + '\nusing namespace std;\n\n' + (fns ? fns + '\n\n' : '') + 'int main()\n{\n' + ind(body, 4) + '\n\n    return 0;\n}';
   }
   if (lang === 'java') {
@@ -2950,7 +2951,7 @@ function varTypes(lang, code) {
   for (const m of c.matchAll(/\b(struct|class)\b[^;{}()]*\{/g)) { const a = m.index + m[0].length - 1; let d = 0, k = a; for (; k < c.length; k++) { if (c[k] === '{') d++; else if (c[k] === '}' && !--d) break; } if (!/\b[Mm]ain\s*\(/.test(c.slice(a, k))) mem.push([a, k]); }
   const fnAt = i => { let best = null; for (const x of fns) if (i > x.open && i < x.close && (!best || x.open > best.open)) best = x; return best; };
   const TY = '(?:unsigned\\s+|signed\\s+)?(?:long\\s+long|long\\s+double|[A-Za-zčćđšžČĆĐŠŽ_][\\wčćđšžČĆĐŠŽ]*(?:(?:::|\\.)\\w+)*)(?:\\s*<[^;{}=]*?>)?(?:\\s*\\[[\\s,]*\\])*';
-  const LOW = /^(int|long|short|double|float|char|bool|boolean|string|byte|sbyte|uint|ulong|ushort|decimal|object|var|auto|size_t|vector|vektor|array|std|map|set|pair|tuple|list|deque|queue|stack|(?:(?:pozitivni|mali|veliki)_)*cijeli|pozitivni_znak|realni|decimalni|znakovi|znak|logički|par|ntorka|unsigned|signed)\b/;
+  const LOW = /^(int|long|short|double|float|char|bool|boolean|string|byte|sbyte|uint|ulong|ushort|decimal|object|var|auto|size_t|vector|vektor|array|std|map|set|pair|tuple|list|forward_list|deque|queue|stack|(?:(?:pozitivni|mali|veliki)_)*cijeli|pozitivni_znak|realni|decimalni|znakovi|znak|logički|par|ntorka|unsigned|signed)\b/;
   const re = new RegExp('(^|[;{}(\\n,]|\\bfor\\s*\\()\\s*((?:(?:static|const|final|readonly|public|private|protected|internal|constexpr|register|volatile)\\s+)*)(' + TY + ')\\s+(?=[*&]*\\s*[A-Za-z_])((?:[^;()]|\\((?:[^()]|\\([^()]*\\))*\\))*?)(?=;|\\)\\s*\\{|\\s*:[^:])', 'g');
   for (let m; (m = re.exec(c));) {
     re.lastIndex = m.index + m[1].length + m[2].length + m[3].length;
@@ -3723,7 +3724,7 @@ $('#dlgYes').addEventListener('click', () => {
 // < samo gdje je to zagrada tipa (#include <, vector<, List<, template<, par<), ne usporedba (i<n)
 const ACB = { pairs: '()[]{}\'\'""``', closeBefore: Array.from({ length: 94 }, (x, i) => String.fromCharCode(33 + i)).join('') + 'čćžšđČĆŽŠĐ', explode: '[]{}' };
 CodeMirror.extendMode('python', { closeBrackets: { ...ACB, triples: '\'"' } }); // Python ima svoje postavke zagrada
-const LT_TYPES = /(?:^\s*#\s*include\s*|\b(?:template|vector|pair|tuple|map|set|multiset|multimap|list|queue|stack|deque|priority_queue|unordered_map|unordered_set|array|function|less|greater|static_cast|dynamic_cast|reinterpret_cast|const_cast|numeric_limits|make_pair|get|List|ArrayList|LinkedList|Dictionary|HashMap|TreeMap|HashSet|TreeSet|Map|Set|Queue|Stack|Deque|PriorityQueue|Comparator|Func|Action|Tuple|KeyValuePair|SortedDictionary|SortedSet|Iterator|IEnumerable|Optional|par|ntorka|n-torka))$/;
+const LT_TYPES = /(?:^\s*#\s*include\s*|\b(?:template|vector|pair|tuple|map|set|multiset|multimap|list|forward_list|queue|stack|deque|priority_queue|unordered_map|unordered_set|array|function|less|greater|static_cast|dynamic_cast|reinterpret_cast|const_cast|numeric_limits|make_pair|get|List|ArrayList|LinkedList|Dictionary|HashMap|TreeMap|HashSet|TreeSet|Map|Set|Queue|Stack|Deque|PriorityQueue|Comparator|Func|Action|Tuple|KeyValuePair|SortedDictionary|SortedSet|Iterator|IEnumerable|Optional|par|ntorka|n-torka))$/;
 /* označavanje koda na mobitelu: dugo držanje označi riječ, povlačenje širi oznaku, ručice je mijenjaju,
    a gumbi režu, kopiraju i lijepe (CodeMirror to na dodir sam ne podržava) */
 const TS = (() => {

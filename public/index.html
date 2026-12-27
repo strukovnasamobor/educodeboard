@@ -614,6 +614,7 @@ html.emb #bname{padding-right:10px;opacity:1;-webkit-text-fill-color:currentColo
 a.eo{color:var(--mut);text-decoration:none;flex:none}a.eo:hover{color:var(--ink);background:#8883}#eoB{color:var(--ink);font-size:14px;white-space:nowrap}
 .cbh a.eo{height:32px;padding:0 9px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px}.cbh a.eo svg{width:18px;height:18px}
 .ilt a.eo{pointer-events:auto;width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center}.ilt a.eo svg{width:15px;height:15px}
+@media(max-width:700px){html.emb .io textarea:not(.fnm,.hxi),html.emb .io pre,html.emb .hx{height:var(--ioh,48px)}}
 @media(max-width:1000px){.cbh a.eo .tx{display:none}.cbh a.eo{width:36px;padding:0}}
 @media(min-width:761px) and (max-width:900px){#eoB .tx{display:none}}
 body.e1 .cb.full{border:0}body.e1 #board{padding:0;gap:0;scrollbar-gutter:auto}
@@ -693,6 +694,8 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 <script src="vek.js"></script>
 <script src="pred.js"></script>
 <script src="ugn.js"></script>
+<script src="jez.js"></script>
+<script src="izk.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
 <script src="flow.js"></script>
@@ -2454,7 +2457,7 @@ function parseTup(s) {
       const close = py ? ')' : '}', sep = py ? '=' : ':';
       i += py ? py[0].length : 1; const o = []; ws();
       while (s[i] !== close) {
-        const k = /^(?:[\p{L}\p{N}_]+|"[\p{L}\p{N}_]+")/u.exec(s.slice(i)); if (!k) throw 0;
+        const k = /^(?:#?[\p{L}\p{N}_]+|"[\p{L}\p{N}_]+")/u.exec(s.slice(i)); if (!k) throw 0;
         i += k[0].length; ws(); if (s[i++] !== sep) throw 0;
         o.push([k[0].replace(/"/g, ''), val()]); ws();
         if (s[i] === ',') { i++; ws(); } else if (s[i] !== close) throw 0;
@@ -3396,7 +3399,7 @@ function snapLine(cur, k, lh) {
 }
 setNotes(notesFr, true); requestAnimationFrame(() => setNotes(notesFr, true));
 
-let fs = store.get('fs', 22);
+let fs = store.get('fs', EMB ? 14 : 22); // ugrađeni prikaz počinje najmanjim slovima
 function setFs(v) {
   const ctr = centerAnchor(), a = ctr ? null : topAnchor();
   fs = Math.max(14, Math.min(44, v)); document.documentElement.style.setProperty('--fs', fs + 'px'); store.set('fs', fs);

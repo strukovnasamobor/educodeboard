@@ -1,0 +1,248 @@
+// EduCodeBoard: klase u Javi, C#-u, JavaScriptu i Pythonu.
+// C++ klasa svodi se na strukturu i funkcije (klase.js), prevede postojećim prevoditeljem i ovdje vraća u pravu klasu.
+(function () {
+'use strict';
+const KL = self.ZKlase, VK = self.ZVek; if (!KL || !VK) return;
+const NM = { java: 'Javu', cs: 'C#', js: 'JavaScript', py: 'Python' }, OO = /^(java|cs|js|py)$/, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), W = '[\\p{L}\\p{N}_]', ID = '(?<!' + W + ')', IE = '(?!' + W + ')', lineOf = (c, i) => c.slice(0, i).split('\n').length;
+const RX = (s, f) => new RegExp(s, f || 'gu');
+const L0 = l => (l === 'ps' ? 'pseudo' : l);
+class JErr extends Error { }
+/* ---------- nazivi ---------- */
+const RES = { java: 'abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static super switch synchronized this throw throws transient try void volatile while', cs: 'abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void while', js: 'break case catch class const continue debugger default delete do else export extends finally for function if import in instanceof let new return super switch this throw try typeof var void while with yield constructor', py: 'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield self' };
+const RS = Object.fromEntries(Object.entries(RES).map(([k, v]) => [k, new Set(v.split(' '))]));
+const OPM = { plus: 'plus', minus: 'minus', mul: 'puta', div: 'podijeljeno', mod: 'ostatak', eq: 'jednako', ne: 'razlicito', lt: 'manje', gt: 'vece', le: 'manjeJednako', ge: 'veceJednako', assign: 'pridruzi', index: 'element', call: 'pozovi', out: 'ispisi', in: 'ucitaj', not: 'ne' };
+const OPS = { '+': 'plus', '-': 'minus', '*': 'puta', '/': 'podijeljeno', '%': 'ostatak', '==': 'jednako', '!=': 'razlicito', '<': 'manje', '>': 'vece', '<=': 'manjeJednako', '>=': 'veceJednako', '=': 'pridruzi', '+=': 'plusJednako', '-=': 'minusJednako', '*=': 'putaJednako', '/=': 'podijeljenoJednako', '%=': 'ostatakJednako', '[]': 'element', '()': 'pozovi', '!': 'ne', '++': 'uvecaj', '--': 'umanji', '<<': 'ispisi', '>>': 'ucitaj', '&&': 'i', '||': 'ili' };
+const PYO = { '+': '__add__', '-': '__sub__', '*': '__mul__', '/': '__truediv__', '%': '__mod__', '==': '__eq__', '!=': '__ne__', '<': '__lt__', '>': '__gt__', '<=': '__le__', '>=': '__ge__' };
+/* ---------- tekst ---------- */
+// kraj zagrade koja počinje na i (preskače navodnike)
+const close = (s, i) => { const o = s[i], z = { '(': ')', '[': ']', '{': '}' }[o]; let d = 0, q = null; for (; i < s.length; i++) { const c = s[i]; if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; } if (c === '"' || c === "'" || c === '`') { q = c; continue; } if (c === o) d++; else if (c === z && !--d) return i; } return -1; };
+const split = s => { const R = []; let d = 0, q = null, p = 0, ang = 0; for (let i = 0; i < s.length; i++) { const c = s[i]; if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; } if (c === '"' || c === "'" || c === '`') q = c; else if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--; else if (c === '<' && /^<[\w.]+(?:\[\])*(?:, ?[\w.]+)*>/.test(s.slice(i))) ang++; else if (c === '>' && ang) ang--; else if (c === ',' && !d && !ang) { R.push(s.slice(p, i).trim()); p = i + 1; } } if (s.slice(p).trim()) R.push(s.slice(p).trim()); return R; };
+const simple = s => { let d = 0, q = null; for (let i = 0; i < s.length; i++) { const c = s[i]; if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; } if (c === '"' || c === "'" || c === '`') { q = c; continue; } if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--; else if (!d && /[^\p{L}\p{N}_.#$]/u.test(c)) return false; } return !/^(new|await)\b/.test(s); };
+const par = s => (simple(s) ? s : '(' + s + ')');
+
+/* ---------- C++ prije prijevoda: destruktori ---------- */
+// destruktor koji samo oslobađa memoriju nepotreban je (memoriju čisti sam jezik); s ispisom se ne može prevesti
+function noDtor(code, b) {
+  let P; try { P = KL.parse(code, 'cpp'); } catch (e) { return code; } const E = []; const m = VK.mask(code);
+  for (const c of P.C.values()) { const d = c.dtor; if (!d) continue; const bd = d.bo === undefined ? '' : m.slice(d.bo + 1, d.bz - 1), own = x => { const rest = x.replace(/\bdelete\s*(?:\[\s*\])?\s*[^;]*;/g, ';'); return rest; };
+    const cnt = [...P.C.values()].flatMap(k => k.SF || []).find(f => RX(ID + esc(f.n) + '\\s*(?:\\+\\+|--|[-+*/]?=(?!=))|(?:\\+\\+|--)\\s*' + ID + esc(f.n) + IE, 'u').test(bd));
+    if (/\b(?:cout|printf|puts|putchar)\b/.test(own(bd)) || cnt) throw new JErr('redak ' + lineOf(code, d.a) + ': destruktor klase ' + c.n + (cnt ? ' mijenja statički atribut ' + cnt.n : ' ispisuje tekst') + ', a ' + NM[b].replace(/u$/, 'a').replace('Javaa', 'Java').replace('Pythoa', 'Python') + ' nema destruktor koji se poziva na kraju bloka, pa bi ispis bio drukčiji');
+    E.push([d.a, d.e]); if (d.out) E.push([d.out.a, d.out.e]); }
+  // vector<Klasa> v(3): broj poziva konstruktora ovisi o jeziku
+  for (const c of P.C.values()) { const V = RX('\\bvector\\s*<\\s*' + esc(c.n) + '\\s*>\\s*(?:[\\p{L}_][\\p{L}\\p{N}_]*\\s*)\\(\\s*(?!\\)|const\\b|vector\\b)|\\bvector\\s*<\\s*' + esc(c.n) + '[\\s\\S]*\\.\\s*(?:resize|assign)\\s*\\(', 'u').exec(m); if (!V || RX('^(?:' + [...P.C.keys(), 'int', 'double', 'string', 'float', 'char', 'bool'].map(esc).join('|') + ')\\s*[&*]?\\s*[\\p{L}_]', 'u').test(m.slice(V.index + V[0].length))) continue; const f = c.cts.find(x => x.bo !== undefined && (/\b(?:cout|printf|puts|putchar)\b/.test(m.slice(x.bo, x.bz)) || (c.SF || []).some(k => RX(ID + esc(k.n) + '\\s*(?:\\+\\+|--|[-+*/]?=(?!=))|(?:\\+\\+|--)\\s*' + ID + esc(k.n) + IE, 'u').test(m.slice(x.bo, x.bz))))); if (f) throw new JErr('redak ' + lineOf(code, V.index) + ': vektor stvara više objekata klase ' + c.n + ' odjednom, a njezin konstruktor ispisuje tekst ili mijenja statički atribut, pa bi rezultat bio drukčiji: dodaj objekte jedan po jedan'); }
+  // vector kopira objekte u drugim trenucima nego C++, pa se ispis iz konstruktora kopije ne može ponoviti
+  if (/\bvector\s*</.test(m)) for (const c of P.C.values()) if (RX('\\bvector\\s*<\\s*' + esc(c.n) + '\\s*>').test(m)) for (const f of [...c.cts.filter(x => x.P.length === 1 && RX(ID + esc(c.n) + '\\s*&').test(x.P[0].ty)), ...c.M.filter(x => x.op === '=')]) if (f.bo !== undefined && /\b(?:cout|printf|puts|putchar)\b/.test(m.slice(f.bo, f.bz))) throw new JErr('redak ' + lineOf(code, f.a) + ': ' + (f.ct ? 'konstruktor kopije' : 'operator =') + ' klase ' + c.n + ' ispisuje tekst, a vektor u jeziku ' + NM[b].replace(/u$/, 'a') + ' ne kopira objekte kao u C++-u, pa bi ispis bio drukčiji');
+  for (const [a, e] of E.sort((x, y) => y[0] - x[0])) { let z = e; const q = code.slice(z).match(/^\s*;/); if (q) z += q[0].length; code = code.slice(0, a) + code.slice(a, z).replace(/[^\n]/g, '') + code.slice(z); }
+  // dodjela s delete[] ostaje: brisanje polja u ovim jezicima nema učinka
+  return code;
+}
+
+/* ---------- klase iz izlaza ---------- */
+// metoda koja vraća referencu na broj ili tekst (int &operator[]): čitanje i zapisivanje postaju dvije metode
+function refs(o) {
+  let c = o.code; const S = [];
+  for (const k of o.M) for (const m of k.M) { if (m.ct || m.dt) continue; const x = RX('^((?:int|double|float|char|bool|string|long long|unsigned|size_t)) \\* ?' + esc(m.f) + '\\(([^\\n]*)\\)\\n\\{\\n([\\s\\S]*?)\\n\\}\\n', 'mu').exec(c); if (!x || !/return &[^;]+;/.test(x[3]) || /return (?!&)/.test(x[3])) continue; const g = m.f + '_postavi', w = x[1] + ' ' + m.f + '(' + x[2] + ')\n{\n' + x[3].replace(/return &/g, 'return ') + '\n}\n'; S.push([k, m, g]); c = c.slice(0, x.index) + w + '\nvoid ' + g + '(' + x[2] + ', ' + x[1] + ' _v)\n{\n' + x[3].replace(/return &([^;]+);/g, (z, e, i, s) => e + ' = _v;' + (s.slice(i).trim() === z.trim() ? '' : ' return;')).replace(/_v; return;/g, '_v;\n    return;') + '\n}\n' + c.slice(x.index + x[0].length); }
+  for (const [k, m, g] of S) { const set = RX('(^|[;{}\\n])([ \\t]*)(\\()?\\*' + esc(m.f) + '\\('), st = []; let y;
+    for (let n = 0; n < 2000 && (y = set.exec(c)); n++) { const o0 = y.index + y[0].length - 1, z = close(c, o0); let e = z + 1; if (y[3]) { if (c[e] !== ')') { set.lastIndex = e; continue; } e++; } const r = /^\s*(=|[-+*\/%]=|\+\+|--)(?!=)\s*/.exec(c.slice(e)); if (!r) { set.lastIndex = e; continue; } const A = c.slice(o0 + 1, z), z2 = c.indexOf(';', e), v = c.slice(e + r[0].length, z2).trim(), cur = m.f + '(' + A + ')'; const s = g + '(' + A + ', ' + (r[1] === '=' ? v : r[1] === '++' ? cur + ' + 1' : r[1] === '--' ? cur + ' - 1' : cur + ' ' + r[1][0] + ' ' + (/^[\p{L}\p{N}_.]+$/u.test(v) ? v : '(' + v + ')')) + ')'; const a = y.index + y[1].length + y[2].length; c = c.slice(0, a) + s + c.slice(z2); set.lastIndex = a + g.length; }
+    void st; for (let n = 0; n < 2000; n++) { const y2 = RX('(\\()?\\*(?=' + esc(m.f) + '\\()', 'u').exec(c); if (!y2) break; const p = y2.index + y2[0].length, z = close(c, p + m.f.length); if (y2[1] && c[z + 1] === ')' && !RX('[\\p{L}\\p{N}_]$', 'u').test(c.slice(0, y2.index))) c = c.slice(0, y2.index) + c.slice(p, z + 1) + c.slice(z + 2); else c = c.slice(0, y2.index + (y2[1] ? 1 : 0)) + c.slice(p); }
+    if (RX('(?:>>\\s*|&)' + esc(m.f) + '\\(').test(c)) throw new JErr('upis u ' + (m.on || m.n) + ' preko reference ne prevodi se: učitaj vrijednost u varijablu pa je spremi');
+    k.M.push({ ...m, n: m.n + '_postavi', on: null, f: g, np: m.np + 1, setOf: m }); }
+  o.code = c;
+}
+function raise(out, b, o) {
+  { const K = [...new Set([...out.matchAll(/(?<![\p{L}\p{N}_])_const_([\p{L}\p{N}_]+)/gu)].map(x => x[1]))]; if (K.length) out = out.replace(/^([ \t]*\u0002K)(.*)$/gm, (w, p, j) => { const q = JSON.parse(j); q.F.forEach(f => { for (const k of K) if (typeof f.d === 'string') f.d = f.d.replace(RX('(?<![\\p{L}\\p{N}_.])' + esc(k) + IE), '_const_' + k); }); return p + JSON.stringify(q); }); }
+  const JV = b === 'java', CS = b === 'cs', JS = b === 'js', PY = b === 'py', T4 = JV || CS, I = '    ', END = PY ? '' : ';', SELF = PY ? 'self' : 'this', MAIN = JV ? 'Main' : 'Program';
+  const PC = o.C.values ? [...o.C.values()] : o.C, C = new Map(), src = o.src;
+  const K = [...out.matchAll(/^[ \t]*\u0002K(.*)$/gm)].map(m => JSON.parse(m[1]));
+  for (const c of o.M) { const k = K.find(x => x.n === c.n); if (!k) continue; C.set(c.n, { n: c.n, M: c, k, P: PC.find(x => x.n === c.n) || {}, base: c.base && c.base.n, fn: new Map(), st: [], cp: k.cp }); }
+  const anc = n => { const R = []; for (let c = C.get(n); c && !R.includes(c); c = C.get(c.base)) R.push(c); return R; }, desc = n => [...C.values()].filter(c => c.n !== n && anc(c.n).some(x => x.n === n));
+  /* funkcije */
+  const FN = new Map(); // ime → { c, m, kind }
+  for (const c of C.values()) {
+    for (const m of c.M.M) FN.set(m.f, { c, m, kind: m.ct ? 'ct' : m.dt ? 'dt' : m.st ? 'st' : 'm' });
+    for (const m of c.M.M.filter(m => m.ct)) { const x = m.cp ? '_copy' : m.f.slice(('_' + c.n + '_constructor').length); FN.set('_' + c.n + '_create' + x, { c, m, kind: 'new' }); FN.set('_' + c.n + '_new' + x, { c, m, kind: 'new' }); }
+    if (!c.M.M.some(m => m.ct)) { FN.set('_' + c.n + '_create', { c, kind: 'new' }); FN.set('_' + c.n + '_new', { c, kind: 'new' }); }
+    FN.set('_' + c.n + '_delete', { c, kind: 'del' });
+  }
+  // operatori izvan klase i prijateljske funkcije operatora
+  for (const x of out.matchAll(RX(ID + '_(' + W + '+)_operator_(' + W + '+)(?=\\()'))) if (!FN.has(x[0])) { const c = [...C.keys()].sort((p, q) => q.length - p.length).find(n => x[0].startsWith('_' + n + '_operator_')); if (c) FN.set(x[0], { c: C.get(c), m: { f: x[0], n: 'operator_' + x[0].slice(('_' + c + '_operator_').length), acc: 'public', free: true }, kind: 'm' }); }
+  const fnRe = n => (T4 ? RX('^    static (?:final )?([^\\n(=]*?) ?' + esc(n) + '\\(([^\\n]*)\\)' + (JV ? ' ' : '\\n    ') + '\\{\\n', 'mu') : JS ? RX('^function ' + esc(n) + '\\(([^\\n]*)\\) \\{\\n', 'mu') : RX('^def ' + esc(n) + '\\(([^\\n]*)\\):\\n', 'mu'));
+  const cutFn = n => { const x = fnRe(n).exec(out); if (!x) return null; let e; const s = x.index + x[0].length; if (PY) { const z = /\n(?=[^\s])/.exec(out.slice(s)); e = z ? s + z.index : out.replace(/\s+$/, '').length; } else { const z = out.indexOf('\n' + (T4 ? I : '') + '}', s - 1); e = z; } const body = out.slice(s, Math.max(s, e)); let a = x.index, com = []; for (;;) { const p = out.lastIndexOf('\n', a - 2) + 1, l = out.slice(p, a - 1); if (a > 0 && /^\s*(?:\/\/|#(?!include))/.test(l)) { com.unshift(l.trim()); a = p; } else break; } let z = PY ? e : e + (T4 ? 6 : 2); while (out[z] === '\n') z++; out = out.slice(0, a) + out.slice(z); return { n, com, ret: T4 ? x[1].trim() : '', ps: split(T4 ? x[2] : x[1]), body: body.replace(/\s+$/, '').split('\n').map(l => (T4 ? l : l.trim() ? I + l : l)).filter((l, i, L) => L.length > 1 || l.trim()) }; };
+  for (const [n, q] of FN) { const f = cutFn(n); if (!f) continue; if (q.kind === 'new' || q.kind === 'del' || q.kind === 'dt') continue; q.fn = f; q.c.fn.set(n, q); }
+  for (const c of C.values()) for (const h of c.M.H || []) while (cutFn(h));
+  /* polja: naziv u ciljnom jeziku */
+  const all0 = () => out + [...C.values()].map(c => [...c.fn.values()].map(q => q.fn.body.join('\n')).join('\n')).join('\n');
+  const cpH = new Set(); for (const c of C.values()) if (c.cp && RX('\\.kopija\\(\\)').test(all0())) anc(c.n).forEach(x => { x.cp = true; cpH.add(x.n); }); else c.cp = false;
+  for (const c of C.values()) if (c.M.M.some(m => m.cp)) c.ucp = true;
+  const asn = /\.pridruzi\(/.test(all0()); const F = new Map(), BS = new Set();
+  const out0 = out.replace(/^[ \t]*\u0002K.*$/gm, ''), seenOut = (c, m) => { const re = RX('\\.' + m + IE); if (re.test(out0)) return true; for (const d of C.values()) if (d !== c) for (const q of d.fn.values()) if (RX('\\.' + m + IE).test(q.fn.body.join('\n'))) return true; for (const q of c.fn.values()) if (q.m.free) return !T4 && false; return false; };
+  for (const c of C.values()) for (const f of c.M.F) { const kf = c.k.F.find(x => x.n === f.m); if (/^_(?:public|private|protected)_/.test(f.n)) { BS.add(f.m); continue; }
+    let n = f.n; while (RS[b].has(n) || PY && /^(?:print|input|range|str|int|float|len|list)$/.test(n) && f.st) n += '_'; const op = f.acc !== 'public' && !f.st && seenOut(c, f.m); let acc = f.acc;
+    if (JS) n = acc === 'public' ? n : acc === 'private' && !op && !cpH.has(c.n) ? '#' + n : '_' + n; if (PY) n = acc === 'public' ? n : acc === 'private' && !op ? '__' + n : '_' + n;
+    if (JS && /^_/.test(n)) while ([...F.values()].some(x => x.t === n && x.c !== c && (anc(c.n).includes(x.c) || anc(x.c.n).includes(c)))) n = '_' + c.n + n;
+    F.set(c.n + '.' + f.m, { c, f, kf, t: n, acc, op, st: f.st }); }
+  const byM = new Map(); for (const x of F.values()) if (!byM.has(x.f.m) || true) byM.set(x.f.m, [...(byM.get(x.f.m) || []), x]);
+  // ista oznaka u više klasa: JavaScript i Python mogu dobiti različite nazive, pa se svode na isti
+  for (const [, L] of byM) if (L.length > 1 && new Set(L.map(x => x.t)).size > 1) { const t = L.map(x => x.t).find(t => !/^#|^__/.test(t)); for (const x of L) x.t = t; }
+  /* nazivi metoda */
+  const ovl = new Map(); for (const c of C.values()) for (const m of c.M.M) if (!m.ct && !m.dt) { const k = c.n + '.' + (m.on || m.n); ovl.set(k, (ovl.get(k) || 0) + 1); }
+  const pm = (c, m) => { const L = [...(c.P.cts || []), ...(c.P.M || [])]; if (m.ct) return L.filter(x => x.ct)[c.M.M.filter(x => x.ct).indexOf(m)] || {}; const same = c.M.M.filter(x => (x.on || x.n) === (m.on || m.n) && !x.ct && !x.dt), S = (c.P.M || []).filter(x => (x.op ? 'operator' + x.op : x.n).replace(/\s+/g, '') === (m.on || m.n).replace(/\s+/g, '')); return S[same.indexOf(m)] || S[0] || {}; };
+  const ON = new Map(Object.entries(self.ZOop.OPN)), opOf = m => (m.on ? (/^operator(?![\p{L}\p{N}_])/u.test(m.on) ? m.on.replace(/^operator\s*/, '') : '') : m.free ? ((x => { const k = [...ON].filter(([, v]) => x === v || x.startsWith(v + '_')).sort((p, q) => q[1].length - p[1].length)[0]; return k ? k[0] : x.startsWith('out') ? '<<' : x.startsWith('in') ? '>>' : ''; })(m.n.replace(/^operator_/, ''))) : '');
+  // tipovi parametara iz svedenog programa
+  const sig = f => { const x = RX('^[^\\n(;=]*?' + ID + esc(f) + '\\(([^\\n)]*)\\)\\s*\\{', 'mu').exec(o.code); return x ? split(x[1]).map(p => p.replace(RX('(' + W + '+)$', 'u'), '').trim()) : []; };
+  const virt = (c, m) => { const p = pm(c, m); return !!(p.vt || p.ov || p.vir); };
+  const mName = q => { const { c, m } = q; if (q.name) return q.name; const op = opOf(m); let n; if (m.setOf) { const g = FN.get(m.setOf.f); n = /^operator/.test(m.setOf.on || '') ? 'postavi' : 'postavi_' + mName(g); q.setx = g; } else if (op) { const un = (q.fn ? q.fn.ps.length : m.np + 1) === 1; if (m.free && q.fn && !RX(ID + esc(c.n) + IE).test(sig(m.f)[0] || '')) q.rev = true; n = op === '-' && un ? 'suprotno' : OPS[op] || 'operator'; const cnt = [...c.fn.values()].filter(x => opOf(x.m) === op && x !== q && (x.fn.ps.length === 1) === un).length; if (/^(?:\+\+|--)$/.test(op) && !un) n += 'Poslije'; if (cnt && !T4) n += '_' + m.f.split('_').pop(); q.op = op; q.un = un; } else { n = m.on || m.n; if (!T4 && ovl.get(c.n + '.' + n) > 1) n = m.f.slice(c.n.length + 2).replace(/^static_/, ''); if (!CS && !virt(c, m) && !m.st && anc(c.n).slice(1).some(a => a.M.M.some(x => (x.on || x.n) === (m.on || m.n)))) n += c.n; while (RS[b].has(n)) n += '_'; const tos = n === 'toString' && !m.st && m.acc === 'public' && q.fn && q.fn.ps.length === 1; if (CS && tos) n = 'ToString'; if (JV && /^(?:getClass|notify|notifyAll|wait|toString|finalize)$/.test(n) && !tos) n += '_'; }
+    if (!op && m.acc === 'private' && !seenCall(c, m)) n = JS ? '#' + n : PY ? '__' + n : n; if (!op && m.acc === 'protected' && !T4) n = '_' + n; return (q.name = n); };
+  const seenCall = (c, m) => RX(ID + esc(m.f) + '\\(').test(out) || [...C.values()].some(d => d !== c && [...d.fn.values()].some(q => RX(ID + esc(m.f) + '\\(').test(q.fn.body.join('\n'))));
+  for (const c of C.values()) c.cts = c.M.M.filter(m => m.ct && FN.get(m.f).fn);
+  // JavaScript i Python imaju samo jedan konstruktor: više njih postaju metode konstruktor_…
+  for (const c of C.values()) c.multi = !T4 && (c.cts.length > 1);
+  if (!T4) { for (let g = 0; g < C.size; g++) for (const c of C.values()) if (c.multi) for (const x of [...anc(c.n), ...desc(c.n)]) if (x.cts.length && x !== c && (c.multi)) x.multi = true; }
+  const ctN = q => 'konstruktor' + (q.m.cp ? '_kopije' : '') + (q.m.cp ? '' : q.m.f).slice(('_' + q.c.n + '_constructor').length);
+  for (const q of FN.values()) if (q.fn && q.kind !== 'ct') mName(q);
+  const NEW = (q, a) => (PY ? '' : 'new ') + q.c.n + (q.c.multi && q.m ? '().' + ctN(q) + '(' : '(') + a.join(', ') + ')';
+  /* izrazi */
+  const callRe = [...FN.keys()].sort((x, y) => y.length - x.length).map(esc).join('|');
+  const upR = BS.size ? RX('\\.(?:' + [...BS].map(esc).join('|') + ')' + IE) : null, upd = s => (upR ? s.replace(upR, '') : s);
+  const names = q => new Set((q ? [...q.fn.ps.map(p => p.match(RX('(' + W + '+)$', 'u'))[1]), ...[...q.fn.body.join('\n').matchAll(RX('(?<![.\\p{L}\\p{N}_])' + '(?:' + W + '|[\\]>])[\\]>]* +(' + W + '+) *(?==[^=]|;|:)'))].map(x => x[1])] : []));
+  function rw(t, q, self) {
+    const c = q && q.c, me = self || (q && !q.stat ? (q.kind === 'st' ? null : '_this') : null);
+    if (callRe) { const re = RX(ID + '(' + callRe + ')\\('); for (let g = 0; g < 5000; g++) {
+      const L = [...t.matchAll(re)]; if (!L.length) break; const x = L[L.length - 1], z = close(t, x.index + x[0].length - 1); if (z < 0) throw new JErr('izraz se ne može prevesti'); let a = split(t.slice(x.index + x[0].length, z)), r; const d = FN.get(x[1]), K1 = d.kind;
+      const put = s => { t = t.slice(0, x.index) + s + t.slice(z + 1); };
+      if (K1 === 'new') { put(NEW(d, a)); continue; }
+      if (K1 === 'st') { const n = mName(d); put((T4 && c === d.c ? '' : d.c.n + '.') + n + '(' + a.join(', ') + ')'); continue; }
+      if (K1 === 'del' || K1 === 'dt') { const ls = t.lastIndexOf('\n', x.index) + 1; let le = t.indexOf('\n', z); if (le < 0) le = t.length; t = t.slice(0, ls) + t.slice(le + 1); continue; }
+      const o0 = a.shift() || '', base = upR && upR.test(o0); if (upR) upR.lastIndex = 0; const ob = upd(o0);
+      if (K1 === 'ct') {
+        const semi = t[z + 1] === ';' ? 1 : 0;
+        if (ob === '_this' && c) { if (d.c !== c) { t = t.slice(0, x.index) + (PY ? 'super().' + (d.c.multi ? ctN(d) : '__init__') + '(' : d.c.multi ? 'super.' + ctN(d) + '(' : CS ? '\u0004base(' : 'super(') + a.join(', ') + ')' + t.slice(z + 1); continue; } put((PY ? 'self.' + ctN(d) : JS ? 'this.' + ctN(d) : CS ? '\u0004this' : 'this') + '(' + a.join(', ') + ')'); continue; }
+        // Tocka t = new Tocka(); konstruktor(t, …) → Tocka t = new Tocka(…)
+        const pv = t.slice(0, x.index), dr = RX('(^|\\n)([^\\n]*(?<![\\p{L}\\p{N}_.])' + esc(o0) + ' = )' + (PY ? 'None' : 'null') + END + '\\n[ \\t]*$', 'u').exec(pv);
+        if (dr) { t = pv.slice(0, dr.index) + dr[1] + dr[2] + NEW(d, a) + t.slice(z + 1); continue; } void semi;
+        put(ob + ' = ' + NEW(d, a)); continue;
+      }
+      const n = mName(d), op = d.op; let rc = ob;
+      if (d.rev) { const w = s => (simple(s) ? s : '(' + s + ')'); if (CS || PY) { const s = w(ob) + ' ' + op + ' ' + w(a[0]); put(/(?:=|\breturn|\()\s*$/.test(t.slice(0, x.index)) && /^\s*(?:;|\n|\)|$)/.test(t.slice(z + 1)) ? s : '(' + s + ')'); } else put(d.c.n + '.' + n + '(' + [ob, ...a].join(', ') + ')'); continue; }
+      if (c && q.kind === 'ct' && ob === '_this' && virt(d.c, d.m) && desc(c.n).some(y => y.M.M.some(m => !m.ct && !m.dt && (m.on || m.n) === (d.m.on || d.m.n)))) throw new JErr('konstruktor klase ' + c.n + ' poziva virtualnu metodu ' + (d.m.on || d.m.n) + ': u C++-u se pokreće verzija klase ' + c.n + ', a u ' + NM[b].replace(/u$/, 'i').replace('C#', 'C#-u').replace('JavaScript', 'JavaScriptu').replace('Python', 'Pythonu') + ' verzija izvedene klase');
+      if (op && (CS || PY)) { const A = [ob, ...a], w = s => (simple(s) || /^"/.test(s) ? s : '(' + s + ')'); if (d.un && op === '-') { put('(-' + w(ob) + ')'); continue; } if (d.un && op === '!' && CS) { put('(!' + w(ob) + ')'); continue; } if (A.length === 2 && PYO[op]) { const l = t.slice(0, x.index), rr = t.slice(z + 1), bare = /(?:=|\breturn|\()\s*$/.test(l) && /^\s*(?:;|\n|\)|$)/.test(rr); const s = w(ob) + ' ' + op + ' ' + w(a[0]); put(bare ? s : '(' + s + ')'); continue; } if (op === '[]') { put(par(ob) + '[' + a.join(', ') + ']'); continue; } if (op === '()' && PY) { put(par(ob) + '(' + a.join(', ') + ')'); continue; } }
+      if (d.setx && opOf(d.m.setOf) === '[]' && (CS || PY) && !(c && c === d.c && ob === '_this' && false)) { put(par(ob) + '[' + a.slice(0, -1).join(', ') + '] = ' + a[a.length - 1]); continue; }
+      const inh = c && ob === '_this' && d.c !== c && anc(c.n).includes(d.c);
+      if (inh && base && RX(ID + '(?:' + anc(c.n).slice(1).map(a => esc(a.n)).join('|') + ')\\s*::\\s*' + (op ? 'operator' : esc(d.m.n)) + '', 'u').test(src.slice(c.P.a, c.P.end)) && [c, ...desc(c.n), ...anc(c.n)].some(y => y !== d.c && y.M.M.some(m => (m.on || m.n) === (d.m.on || d.m.n)))) rc = PY ? 'super()' : CS ? 'base' : 'super';
+      else if (ob === '_this' && T4) rc = ''; put((rc ? par(rc) + '.' : '') + n + '(' + a.join(', ') + ')');
+    } }
+    // sliceanje: X._public_Lik.kopija()
+    if (upR) t = t.replace(RX('((?:' + W + '|\\.|\\[[^\\]\\n]*\\])+)\\.(?:' + [...BS].map(esc).join('|') + ')\\.kopija\\(\\)'), (w, e) => { const y = w.slice(e.length + 1).split('.')[0].replace(/^_(?:public|private|protected)_/, ''); if (!T4) throw new JErr('dodjela izvedenog objekta varijabli tipa ' + y + ' (kopira se samo dio klase ' + y + ') ne prevodi se u ' + NM[b]); return 'new ' + y + '(' + e + ')'; });
+    t = upd(t);
+    const nm = names(q), stF = x => { const pre = T4 && c === x.c && !nm.has(x.t) ? '' : x.c.n + '.'; return pre + x.t; };
+    for (const x of F.values()) if (x.st) t = t.replace(RX(ID + '(?:_const_)?' + esc(x.f.m) + IE), () => stF(x));
+    t = t.replace(/(?<![\p{L}\p{N}_])_this\.(_(?:public|private|protected)_[\p{L}\p{N}_]+)/gu, (w, m) => { const L = byM.get(m); if (!L) return w; const x = L.find(x => c && anc(c.n).includes(x.c)) || L[0]; return T4 ? (nm.has(x.t) ? 'this.' : '') + x.t : SELF + '.' + x.t; });
+    if (T4) t = t.replace(RX('(?<![\\p{L}\\p{N}_])_this\\.(' + W + '+)'), (w, m) => (nm.has(m) ? w : m));
+    t = t.replace(/\.(_(?:public|private|protected)_[\p{L}\p{N}_]+)/gu, (w, m) => { const L = byM.get(m); if (!L) return w; return '.' + (L.find(x => x.c === c) || L[0]).t; });
+    for (const [m, L] of byM) if (/^_public_/.test(m) === false && false) void L;
+    void me; return t.replace(RX(ID + '_ref_(?=' + W + ')'), '').replace(RX(ID + '_this' + IE), SELF);
+  }
+  /* sastavljanje klase */
+  const text = [];
+  for (const c of C.values()) {
+    const L = [], abs = [...c.fn.values()].some(q => pm(c, q.m).pv) || anc(c.n).some(a => a !== c && [...a.fn.values()].some(q => pm(a, q.m).pv && !anc(c.n).slice(0, anc(c.n).indexOf(a)).some(y => [...y.fn.values()].some(z => (z.m.on || z.m.n) === (q.m.on || q.m.n))))) && false;
+    const FL = c.k.F.filter(f => !BS.has(f.n)).map(f => F.get(c.n + '.' + f.n) || (() => { const x = { c, f: { m: f.n, n: f.n, acc: 'public' }, kf: f, t: f.n, acc: 'public' }; return x; })()), SF = [...F.values()].filter(x => x.c === c && x.st);
+    const always = x => c.cts.length && c.cts.every(m => { const bd = FN.get(m.f).fn.body; return bd.some(l => RX('^' + I + I + '_this\\.' + esc(x.f.m) + ' = ', 'u').test(l) && !l.slice(l.indexOf('=')).includes('_this.' + x.f.m)) || bd.some(l => RX('^' + I + I + '_' + W + '+_constructor' + W + '*\\(_this\\.' + esc(x.f.m) + '[,)]', 'u').test(l)) || bd.some(l => RX('^' + I + I + '_' + esc(c.n) + '_constructor' + W + '*\\(_this[,)]', 'u').test(l)); });
+    const A = x => (JV ? { public: 'public ', private: x.op ? '' : 'private ', protected: 'protected ' }[x.acc] : CS ? { public: 'public ', private: x.op ? 'internal ' : 'private ', protected: x.op ? 'protected internal ' : 'protected ' }[x.acc] : '');
+    const cmt = x => { const N = []; if (x.op && x.acc === 'private' || JS && x.acc === 'private' && x.t[0] !== '#' ) N.push('private'); else if (JS && x.acc === 'protected' && !x.st) N.push('protected'); else if (PY && x.acc === 'private' && !/^__/.test(x.t)) N.push('private'); if (x.kf && x.kf.tr) N.push(x.kf.tr.trim()); return N.length ? '  ' + (PY ? '# ' : '// ') + N.join('; ') : ''; };
+    const pvd = c.pvd = [];
+    // statički atributi
+    for (const x of SF) { const re = T4 ? RX('^    ((?:static|const|readonly|final) (?:final |readonly )?[^\\n=;]*?) ' + esc(x.f.m) + '( = [^\\n]*)?;\\n?', 'mu') : JS ? RX('^(?:let|const|var) ' + esc(x.f.m) + '( = [^\\n]*)?;\\n?', 'mu') : RX('^(?:_const_)?' + esc(x.f.m) + '( = [^\\n]*)\\n?', 'mu'), y = re.exec(out); if (!y) continue; out = out.slice(0, y.index) + out.slice(y.index + y[0].length); const v = rw(y[T4 ? 2 : 1] || '', { c, kind: 'st', fn: { ps: [], body: [] } });
+      if (PY && RX(ID + esc(c.n) + '\\(').test(v)) { pvd.push(c.n + '.' + x.t.replace(/^__/, '_' + c.n + '__') + v); continue; } L.push(I + (T4 ? A(x) + y[1] + ' ' : JS ? 'static ' : '') + x.t + v + END + cmt(x)); }
+    for (const x of FL) { const d = rw(x.kf.d, { c, kind: 'm', fn: { ps: [], body: [] } }), al = always(x); x.al = al; if (T4) L.push(I + A(x) + x.kf.ty + ' ' + x.t + (x.kf.nd && !al ? ' = ' + d : '') + ';' + cmt(x)); else if (JS) L.push(I + x.t + (al ? '' : ' = ' + d) + ';' + cmt(x)); }
+    const gap = () => { if (L.length) L.push(''); };
+    const psT = (q, k) => q.fn.ps.slice(k).map(p => p.replace(/^final /, '').replace(RX(ID + '_ref_(?=' + W + ')'), '')).join(', ');
+    const body = q => rw(q.fn.body.join('\n'), q).split('\n').filter((l, i, X) => X.length > 1 || l.trim());
+    const emit = (hd, B, pre) => { gap(); if (pre) L.push(...pre); if (PY) L.push(I + 'def ' + hd + ':', ...(B.some(l => l.trim()) ? B : [I + I + 'pass'])); else if (CS) L.push(I + hd, I + '{', ...B, I + '}'); else L.push(I + hd + ' {', ...B, I + '}'); };
+    const pinit = () => FL.filter(x => !x.al).map(x => I + I + 'self.' + x.t + ' = ' + rw(x.kf.d, { c, kind: 'm', fn: { ps: [], body: [] } }) + cmt(x));
+    const accM = (q, p) => (T4 ? (JV ? { public: 'public ', private: seenCall(c, q.m) ? '' : 'private ', protected: 'protected ' }[q.m.acc] : { public: 'public ', private: seenCall(c, q.m) ? 'internal ' : 'private ', protected: 'protected ' }[q.m.acc]) : '');
+    /* konstruktori */
+    if (!T4 && (c.multi || !c.cts.length)) { const bs = c.base && C.has(c.base); if (JS) { /* početne vrijednosti stoje uz atribute */ } else if (FL.length || bs) emit('__init__(self)', [...(bs ? [I + I + 'super().__init__()'] : []), ...pinit()]); }
+    for (const m of c.cts) { const q = FN.get(m.f); let B = body(q), hd; const com = q.fn.com.map(l => I + l);
+      if (T4) { const bi = B.findIndex(l => l.includes('\u0004')); let bs = ''; if (bi >= 0) { bs = ' : ' + B[bi].trim().replace('\u0004', '').replace(/;$/, ''); B.splice(bi, 1); if (/^ : base\(\)$/.test(bs)) bs = ''; } B = B.filter(l => !/^\s*super\(\);$/.test(l)); hd = accM(q) + c.n + '(' + psT(q, 1) + ')' + bs; }
+      else if (c.multi) { B.push(I + I + 'return ' + SELF + END); hd = ctN(q) + '(' + [...(PY ? ['self'] : []), ...(psT(q, 1) ? [psT(q, 1)] : [])].join(', ') + ')'; }
+      else { hd = (PY ? '__init__' : 'constructor') + '(' + [...(PY ? ['self'] : []), ...(psT(q, 1) ? [psT(q, 1)] : [])].join(', ') + ')'; if (JS && c.base && C.has(c.base) && !B.some(l => /^\s*super\(/.test(l))) B.unshift(I + I + 'super();'); if (PY) { const s = B.findIndex(l => /^\s*super\(\)\.__init__/.test(l)); if (s < 0 && c.base && C.has(c.base)) B.unshift(I + I + 'super().__init__()'); B.splice(s < 0 && !(c.base && C.has(c.base)) ? 0 : 1 + Math.max(0, s), 0, ...pinit()); for (const x of FL) if (x.al && cmt(x)) { const i = B.findIndex(l => l.startsWith(I + I + 'self.' + x.t + ' = ')); if (i >= 0) B[i] += cmt(x); } } }
+      emit(hd, B, com); }
+    /* metode */
+    const cs2 = new Set();
+    for (const q of [...c.fn.values()].filter(q => q.kind !== 'ct')) { const p = pm(c, q.m), n = mName(q), com = q.fn.com.map(l => I + l); let ps = psT(q, q.kind === 'st' ? 0 : 1), B; const over = !q.m.free && anc(c.n).slice(1).some(a => a.M.M.some(m => !m.ct && !m.dt && (m.on || m.n) === (q.m.on || q.m.n) && virt(a, m)));
+      if (q.rev) { const N1 = q.fn.ps.map(p => p.replace(/^final /, '').replace(RX(ID + '_ref_(?=' + W + ')'), '')), op = q.op; if (CS) { emit('public static ' + q.fn.ret + ' operator ' + op + '(' + N1.join(', ') + ')', body(q), com); cs2.add(op); q.cs = [N1[0].split(' ').pop(), N1[1]]; q.cs0 = N1[0]; } else if (PY) { const x = N1[0], y = N1[1]; emit('__r' + (PYO[op] || '__' + n + '__').slice(2) + '(self, ' + x + ')', body(q).map(l => l.replace(RX(ID + esc(y) + IE), 'self')), com); } else emit((JV ? 'public ' : '') + 'static ' + (JV ? q.fn.ret + ' ' : '') + n + '(' + N1.join(', ') + ')', body(q), com); continue; }
+      const S0 = q.kind === 'st' ? '' : (q.fn.ps[0] || '').match(RX('(' + W + '+)$', 'u'))[1], selfN = S0 && S0 !== '_this' ? S0 : null; if (selfN) q.fn.body = q.fn.body.map(l => l.replace(RX(ID + esc(selfN) + IE), '_this'));
+      if (p.pv) { if (JV) { gap(); L.push(I + accM(q) + 'abstract ' + q.fn.ret + ' ' + n + '(' + ps + ');'); } else if (CS) { gap(); L.push(I + accM(q) + 'abstract ' + q.fn.ret + ' ' + n + '(' + ps + ');'); } else if (PY) { c.pyabs = true; emit(n + '(' + ['self', ...(ps ? [ps] : [])].join(', ') + ')', [], [...com, I + '@abstractmethod']); } else emit(n + '(' + ps + ')', [I + I + 'throw new Error("Metoda ' + n + ' je apstraktna.");'], com); continue; }
+      const op = q.op;
+      if (CS && op && (PYO[op] && !q.un || op === '-' || op === '!' && q.un)) { const nm = names(q); let me = ['a', 'lijevi', 'lijevi_'].find(x => !nm.has(x)); B = body({ ...q, fn: { ...q.fn, body: q.fn.body.map(l => l.replace(RX(ID + '_this' + IE), '\u0005')) } }).map(l => l.split('\u0005').join(me)); for (const [k, v] of FN) void k, v; emit('public static ' + q.fn.ret + ' operator ' + op + '(' + c.n + ' ' + me + (ps ? ', ' + ps : '') + ')', B, com); cs2.add(op); q.cs = [me, ps]; continue; }
+      B = body(q);
+      // vlastita metoda kopija() koja vraća new K(*this) isto je što i metoda koju dodaje prijevod
+      if (n === 'kopija' && !ps && c.cp && B.some(l => RX('(?:^|[^.' + 'A-Za-z0-9_])(?:(?:this|self)\\.)?kopija\\(\\)').test(l))) { if (!RX('^\\s*return (?:(?:this|self)\\.)?kopija\\(\\);?\\s*$').test(B.join('\n').trim())) throw new JErr('metoda kopija klase ' + c.n + ' ima isti naziv kao metoda koju dodaje prijevod; preimenuj je'); if (!T4) continue; B = [I + I + 'return new ' + c.n + '(this);']; c.ukop = true; }
+      if (CS && op === '[]') { const sx = [...c.fn.values()].find(x => x.setx === q); emit('public ' + q.fn.ret + ' this[' + ps + ']', [I + I + 'get', I + I + '{', ...B.map(l => I + l), I + I + '}', ...(sx ? [I + I + 'set', I + I + '{', ...body(sx).map(l => (I + l).replace(/(?<![\p{L}\p{N}_])_v(?![\p{L}\p{N}_])/gu, 'value')), I + I + '}'] : [])], com); continue; }
+      if (CS && q.setx && opOf(q.m.setOf) === '[]') continue; if (q.setx) { const L0 = [...c.fn.values()].map(x => x.name); B = B.map(l => l.replace(/(?<![\p{L}\p{N}_])_v(?![\p{L}\p{N}_])/gu, 'vrijednost')); ps = ps.replace(/_v$/, 'vrijednost'); void L0; }
+      const nn = PY && q.setx && opOf(q.m.setOf) === '[]' ? '__setitem__' : PY && op && (PYO[op] && !q.un || op === '-' || op === '[]' || op === '()') ? (op === '-' && q.un ? '__neg__' : op === '[]' ? '__getitem__' : op === '()' ? '__call__' : PYO[op]) : n;
+      if (T4) emit(accM(q) + (q.kind === 'st' ? 'static ' : '') + (CS ? (over || n === 'ToString' && ps === '' ? 'override ' : p.vt && !q.m.st ? 'virtual ' : !q.m.st && !q.m.free && anc(c.n).slice(1).some(a => a.M.M.some(m => !m.ct && !m.dt && (m.on || m.n) === (q.m.on || q.m.n))) ? 'new ' : '') : '') + q.fn.ret + ' ' + n + '(' + ps + ')', B, [...com, ...(JV && over ? [I + '@Override'] : [])]);
+      else if (JS) emit((q.kind === 'st' ? 'static ' : '') + n + '(' + ps + ')', B, com); else emit(nn + '(' + [...(q.kind === 'st' ? [] : ['self']), ...(ps ? [ps] : [])].join(', ') + ')', B, [...com, ...(q.kind === 'st' ? [I + '@staticmethod'] : []), ...(/^__/.test(nn) && [...c.fn.values()].filter(y => y.op === op && !y.un === !q.un && y.fn && !y.setx && !y.rev).length > 1 ? ['# tip ' + (sig(q.m.f)[q.m.free ? 1 : 1] || '').replace(/\bconst\b|[&*\s]/g, '')] : [])]);
+    }
+    if (CS) for (const [x, y] of [['==', '!='], ['<', '>'], ['<=', '>=']]) for (const [s, d] of [[x, y], [y, x]]) if (cs2.has(s) && !cs2.has(d)) { const q = [...c.fn.values()].find(q => q.op === s); const [me, ps] = q.cs, p2 = ps.match(RX('(' + W + '+)$', 'u'))[1]; emit('public static bool operator ' + d + '(' + (q.cs0 || c.n + ' ' + me) + ', ' + ps + ')', [I + I + 'return ' + (/=$/.test(s) && /^[!=]/.test(s) ? '!(' + me + ' ' + s + ' ' + p2 + ')' : p2 + ' ' + s + ' ' + me) + ';']); cs2.add(d); }
+    /* kopiranje */
+    const need = c.cp, SL = PY ? 'self' : '', FC = FL.map(x => [x, x.kf.cp || '_this.' + x.f.m]), KN = ['k', 'o', 'drugi', 'izvor', 'original'].find(n => !FL.some(x => x.t === n || x.t === '_' + n)) || 'k', un = '\u0006', cx = { c, kind: 'm', fn: { ps: ['x _k'], body: [] } }, hasB = c.base && C.has(c.base);
+    const src2 = e => rw(e.replace(/(?<![\p{L}\p{N}_])_this\./gu, '_k.'), cx).replace(/(?<![\p{L}\p{N}_])_k\./gu, KN + '.');
+    if (need && !c.ucp) { if (T4) { if (!c.M.M.some(m => m.ct)) emit('public ' + c.n + '()', []); emit((CS ? 'public ' : '') + c.n + '(' + c.n + ' ' + KN + ')' + (CS && hasB ? ' : base(' + KN + ')' : ''), [...(JV && hasB ? [I + I + 'super(' + KN + ');'] : []), ...FC.map(([x, e]) => I + I + x.t + ' = ' + src2(e) + ';')]); } }
+    if (need && c.ucp && !T4) emit('kopija(' + SL + ')', [I + I + 'return ' + NEW(FN.get(c.M.M.find(m => m.cp).f), [SELF]) + END]); else if (need) { if (T4 && c.ukop) ; else if (T4) emit((CS ? (hasB ? 'new ' : '') + 'public ' : 'public ') + c.n + ' kopija()', [I + I + 'return new ' + c.n + '(this);']); else { const D = FC.filter(([x, e]) => e !== '_this.' + x.f.m), dl = D.map(([x, e]) => I + I + 'k.' + x.t + ' = ' + rw(e, cx) + END); if (PY) { c.copy = true; emit('kopija(self)', hasB ? [I + I + 'k = super().kopija()', ...dl, I + I + 'return k'] : dl.length ? [I + I + 'k = copy.copy(self)', ...dl, I + I + 'return k'] : [I + I + 'return copy.copy(self)']); } else emit('kopija()', [hasB ? I + I + 'const k = super.kopija();' : I + I + 'const k = Object.assign(Object.create(Object.getPrototypeOf(this)), this);', ...dl, I + I + 'return k;']); } }
+    if (asn && !c.M.M.some(m => m.on === 'operator=')) { const D = FC.map(([x, e]) => I + I + (T4 ? '' : SELF + '.') + x.t + ' = ' + src2(e) + END); if (RX('\\.pridruzi\\(').test(all0())) emit((T4 ? 'public void ' : '') + 'pridruzi(' + (PY ? 'self, ' : T4 ? c.n + ' ' : '') + KN + ')', [...(hasB ? [I + I + (PY ? 'super().' : CS ? 'base.' : 'super.') + 'pridruzi(' + KN + ')' + END] : []), ...D]); }
+    void un; const bn = c.base && C.has(c.base) ? c.base : '', isAbs = [...c.fn.values()].some(q => pm(c, q.m).pv) || !!(c.P.abs && (c.P.abs === true || c.P.abs.length)); void abs;
+    const hd = JV ? (isAbs ? 'abstract ' : '') + 'class ' + c.n + (bn ? ' extends ' + bn : '') + ' {' : CS ? (isAbs ? 'abstract ' : '') + 'class ' + c.n + (bn ? ' : ' + bn : '') : JS ? 'class ' + c.n + (bn ? ' extends ' + bn : '') + ' {' + (isAbs ? ' // apstraktna' : '') : 'class ' + c.n + (bn ? '(' + bn + ')' : isAbs ? '(ABC)' : '') + ':';
+    while (L.length && !L[0].trim()) L.shift(); text.push([c, [hd, ...(CS ? ['{'] : []), ...(PY && !L.length ? [I + 'pass'] : L), ...(PY ? [] : ['}']), ...(pvd.length ? ['', ...pvd] : [])].join('\n')]);
+  }
+  /* ostatak programa */
+  if (PY) for (const x of text) x[1] = pyOver(x[1], C);
+  out = rw(out.replace(/^([ \t]*\u0002K).*$/gm, '$1'), null);
+  if (T4) { let rest = out.replace(/^[ \t]*\u0002K.*\n+/gm, ''); let CT = text.map(x => x[1]);
+    // obične strukture izlaze iz glavne klase da ih klase mogu koristiti
+    const ST = []; rest = rest.replace(JV ? /^    static class (_struct_[^\n{]*) \{\n([\s\S]*?)\n    \}\n+/gm : /^    class ([^\n{]*)\n    \{\n([\s\S]*?)\n    \}\n+/gm, (w, n, bd) => { ST.push('class ' + n + (JV ? ' {' : '\n{') + '\n' + bd.replace(/^    /gm, '') + '\n}'); return ''; });
+    const mb = [...rest.matchAll(/^    (?:public |private )?(?:static|const|readonly)(?: final| readonly)? [^\n=({;]*?(?<![\p{L}\p{N}_])([\p{L}_][\p{L}\p{N}_]*)\s*(\(|=|;)/gmu)].filter(x => !/^(main|Main)$/.test(x[1]));
+    CT = CT.map(t => { for (const x of mb) t = t.replace(RX('(?<![\\p{L}\\p{N}_.])' + esc(x[1]) + IE + (x[2] === '(' ? '(?=\\()' : '(?!\\()')), (w, i) => { if (x[2] !== '(' && RX('(?:^|[(,;{]\\s*)[\\p{L}_][^\\n=;()]* ' + esc(x[1]) + '\\s*[,;=)]', 'mu').test(t)) return w; void i; x.used = true; return MAIN + '.' + w; }); return t; });
+    if (CS) for (const x of mb) if (x.used) rest = rest.replace(x[0], w => w.replace(/^    (?:private )?/, '    public '));
+    const at = rest.search(JV ? /^public class Main/m : /^class Program/m); out = rest.slice(0, at) + [...ST, ...CT].join('\n\n') + '\n\n' + rest.slice(at); }
+  else { let i = 0; out = out.replace(/^[ \t]*\u0002K(.*)$/gm, () => text[i++][1]); if (PY) { const H = []; if ([...C.values()].some(c => c.pyabs)) H.push('from abc import ABC, abstractmethod'); if ([...C.values()].some(c => c.copy)) H.push('import copy'); if (!/@dataclass/.test(out)) out = out.replace(/^from dataclasses import [^\n]*\n+/m, ''); if (H.length) out = H.join('\n') + '\n' + (/^(?:import|from) /.test(out) ? '' : '\n') + out; out = out.replace(/\n{3,}(?=[^\n])/g, '\n\n'); } }
+  if (PY) out = out.replace(/^([ \t]*)global ([^\n]*)\n/gm, (w, sp, g) => { const G = g.split(', ').filter(x => !/\./.test(x)); return G.length ? sp + 'global ' + G.join(', ') + '\n' : ''; });
+  out = kao(out, b);
+  return out.replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '');
+}
+// dynamic_cast: _kao_Krug(p) → p instanceof Krug, p as Krug, isinstance(p, Krug)
+function pyOver(s, C) {
+  const T = s.split('\n'), G = new Map(); T.forEach((l, i) => { const m = /^    def (__\w+__)\(self, ([^)=]*)\):$/.exec(l); if (!m || m[1] === '__init__') return; let e = i + 1; while (e < T.length && (/^ {8}/.test(T[e]) || !T[e].trim())) e++; while (!T[e - 1].trim()) e--; (G.get(m[1]) || G.set(m[1], []).get(m[1])).push({ i, e, p: m[2] }); });
+  const L = [...G.values()].filter(g => g.length > 1); if (!L.length) return s; const del = new Set(), rep = new Map();
+  for (const g of L) { const K = g.map(m => m.i).map(i => /# tip (.*)$/.exec(T[i - 1] || '')); if (K.some(x => !x)) continue; const p0 = g[0].p, B = []; const A = g.map((m, k) => ({ m, t: K[k][1] })).sort((a, b) => (C.has(b.t) - C.has(a.t)) || (b.t === 'string') - (a.t === 'string'));
+    A.forEach(({ m, t }, k) => { const b = T.slice(m.i + 1, m.e).map(l => l.replace(RX('(?<![\\p{L}\\p{N}_.])' + esc(m.p) + IE), p0)); if (k < A.length - 1) B.push('        if isinstance(' + p0 + ', ' + (C.has(t) ? t : t === 'string' ? 'str' : '(int, float)') + '):', ...b.map(l => (l.trim() ? '    ' + l : l)), ...(/^\s*return\b/.test(b[b.length - 1]) ? [] : ['            return'])); else B.push(...b); });
+    g.forEach((m, k) => { for (let j = m.i - 1; j < m.e; j++) del.add(j); if (k && !T[m.e]) del.add(m.e); }); rep.set(g[0].i, [T[g[0].i], ...B]); }
+  return T.flatMap((l, i) => (rep.has(i) ? rep.get(i) : del.has(i) ? [] : [l])).join('\n');
+}
+function kao(s, b) {
+  const PY = b === 'py', N = new Set([...s.matchAll(/(?<![\p{L}\p{N}_])_kao_([\p{L}\p{N}_]+)/gu)].map(x => x[1])), J = new Set([...s.matchAll(/(?<![\p{L}\p{N}_])_je_([\p{L}\p{N}_]+)/gu)].map(x => x[1])); if (!N.size && !J.size) return s;
+  const cut = n => { for (let k = 0; k < 50; k++) { const x = RX('^([ \\t]*)[^\\n=.]*(?<![\\p{L}\\p{N}_.])' + esc(n) + '\\([^\\n;]*?\\)[ \\t]*' + (PY ? ':' : '(?:\\{|\\n[ \\t]*\\{)') + '[ \\t]*\\n', 'mu').exec(s); if (!x || /\bif\b|\bwhile\b/.test(x[0])) return; let e; if (PY) { const q = RX('^(?:[ \\t]*\\n|' + x[1] + '[ \\t]+[^\\n]*(?:\\n|$))*', 'u').exec(s.slice(x.index + x[0].length)); e = x.index + x[0].length + q[0].length; } else { const q = s.indexOf('\n' + x[1] + '}', x.index + x[0].length - 1); e = q + x[1].length + 2; while (s[e] === '\n') e++; } s = s.slice(0, x.index).replace(/(?:^|(?<=\n))[ \t]*@\w+[ \t]*\n$/, '') + s.slice(e); s = s.replace(/\n\n(?=[ \t]*\})/g, '\n'); } };
+  for (const n of N) cut('_kao_' + n);
+  for (const n of N) for (;;) { const x = RX('(?:(?:Main|Program)\\.)?(?<![\\p{L}\\p{N}_])_kao_' + esc(n) + '\\(', 'u').exec(s); if (!x) break; const o = x.index + x[0].length - 1, z = close(s, o), a = s.slice(o + 1, z), v = simple(a) ? a : '(' + a + ')', w = b === 'cs' ? a + ' as ' + n : PY ? a + ' if isinstance(' + a + ', ' + n + ') else None' : v + ' instanceof ' + n + ' ? ' + (b === 'java' ? '(' + n + ') ' : '') + v + ' : null', full = /(?:[^=!<>]=|\breturn)\s*$/.test(s.slice(0, x.index)) && /^;|^\n/.test(s.slice(z + 1)); s = s.slice(0, x.index) + (full ? w : '(' + w + ')') + s.slice(z + 1); }
+  for (const n of J) cut('_je_' + n);
+  return s;
+}
+/* ---------- iz klase.js: svedeni C++ → ciljni jezik ---------- */
+function out(code, b, tr, F, G, r) {
+  code = noDtor(code, b);
+  const o = KL.lower(code, 'cpp', false, b); if (!o) return null; o.bad = o.bad.filter(x => !/^Vektor objekata klase/.test(x.msg)); if (o.bad.length) throw new JErr('redak ' + lineOf(code, o.bad[0].i) + ': ' + o.bad[0].msg.replace(/\.$/, '')); o.src = code;
+  refs(o); const D = self.ZDyn, oo = D.oo, fc = D.force; D.oo = new Map(o.M.map(c => [c.n, c.M.some(m => m.ct)])); D.force = true; let s; try { s = tr(o.code, 'cpp', G, ...r); } finally { D.oo = oo; D.force = fc; }
+  return raise(s, b, o);
+}
+self.ZJez = { out, raise, noDtor };
+if (!self.ZTranslate) return;
+const tr0 = self.ZTranslate.translate, MEM = new Map(), nrm = s => String(s).replace(/\s+$/, ''), f0 = KL.forget; KL.forget = () => { f0(); MEM.clear(); }; self.ZJez.mem = k => MEM.get(k);
+const hasK = c => { try { const P = KL.parse(c, 'cpp'); return [...P.C.values()].some(k => k.M.length || k.cts.length || k.dtor || k.SF.length || k.base || k.F.some(f => f.acc !== 'public' || f.def !== undefined)); } catch (e) { return KL.has(c, 'cpp'); } };
+self.ZTranslate.translate = Object.assign(function (code, F, G, ...r) {
+  const a = L0(F), b = L0(G); if (!OO.test(b) || !/^(cpp|c|pseudo)$/.test(a) || !KL.has(String(code), a) && !(a === 'c' && KL.fromC(String(code)).M.some(m => m.M.length))) return tr0(code, F, G, ...r);
+  const key = b + '\u0001' + a + '\u0001' + nrm(code), old = MEM.get(key); if (old !== undefined) return old;
+  let c = a === 'cpp' ? String(code) : tr0(code, F, 'cpp', ...r); if (!hasK(c)) return tr0(code, F, G, ...r);
+  const s = tr0(c, 'cpp', G, ...r); if (MEM.size > 200) MEM.clear(); MEM.set(a + '\u0001' + b + '\u0001' + nrm(s), code); return s;
+}, tr0);
+})();

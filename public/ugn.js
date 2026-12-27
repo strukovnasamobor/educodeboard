@@ -123,6 +123,7 @@ function dyncast(S, l, run, ctx) {
 function dcUp(out, l) {
   const PS = l === 'pseudo'; if (!/_kao_/.test(out)) return out;
   for (;;) { const m = mask(out), x = R((PS ? '\\n[ \\t]*(?:javna\\s+)?(?:(?:virtualna|nadjačana|konstantna)\\s+)*funkcija\\s+logički\\s+' : '\\n[ \\t]*(?:virtual\\s+)?bool\\s+') + '_je_' + NM + '\\s*\\(\\)[^;{}]*\\{', 'u').exec(m) || R('\\n[ \\t]*' + (PS ? 'funkcija\\s+' : '') + NM + '\\s*\\*\\s*_kao_' + NM + '\\s*\\([^(){};]*\\)\\s*\\{', 'u').exec(m); if (!x) break; let z = endOf(m, x.index + x[0].length - 1) + 1; let a = x.index; if (/\n[ \t]*$/.test(out.slice(0, a))) a = out.slice(0, a).search(/\n[ \t]*$/); out = out.slice(0, a) + out.slice(z); }
+  if (PS) { out = out.replace(R('\n[ \t]*(?:(?:javna|virtualna|nadjačana|konstantna)\\s+)*funkcija\\s+logički\\s+_je_' + NM + '\\s*\\(\\)\\s*;', 'gu'), ''); for (;;) { const m = mask(out), x = R('\nfunkcija\\s+logički\\s+' + NM + '::_je_' + NM + '\\s*\\(\\)[^;{}]*\\{', 'u').exec(m); if (!x) break; let z = endOf(m, x.index + x[0].length - 1) + 1; if (out[z] === '\n') z++; out = out.slice(0, x.index) + out.slice(z); } }
   out = out.replace(/\n[ \t]*(?:public|private|protected):[ \t]*(?=\n\s*(?:\}|(?:public|private|protected):))/g, '').replace(/\n{3,}/g, '\n\n').replace(/\n\n(?=[ \t]*\};?)/g, '\n');
   return out.replace(R(ID + '_kao_(' + NM + ')\\s*\\('), (w, n) => (PS ? 'dinamički_kao<' : 'dynamic_cast<') + n + ' *>(');
 }
@@ -187,6 +188,7 @@ function down(code, l, run) {
 const disp = H => { const M = new Map(); for (const r of [...H].reverse()) if (r.H) M.set(r.H, (M.get(r.O) || r.O) + '::' + r.N); return M; };
 const backOf = P => { const M = disp(P.H), N = [...M.keys()].sort((a, b) => b.length - a.length), re = N.length && R(ID + '(' + N.map(esc).join('|') + ')' + IE); return s => { if (typeof s !== 'string') return s; if (re) s = s.replace(R(ID + '(' + N.map(esc).join('|') + ')::(~?)\\1' + IE), (w, a, b) => M.get(a) + '::' + b + M.get(a).split('::').pop()).replace(re, w => M.get(w)); if (P.ctx.st) for (const q of P.ctx.st) s = s.replace(R('\\*?' + W(q.g)), q.n); return s; }; };
 const errRun = (c, e) => { const L = lineOf(c, e.i), o = bol(c, e.i); return { code: c, err: [{ l: L, c: e.i - o, c2: Math.max(e.i - o + 1, Math.min(e.e, (c + '\n').indexOf('\n', e.i)) - o), msg: e.message }], wn: [], step: s => s, edit: e => e, msg: s => s, lab: f => f, pos: e => e, F: new Map(), HID: new Set(), SV: new Map(), HL: new Set(), M: [] }; };
+KL.enumC = c => { const P = down(c, 'c', true); return P && P.code.split('\n').length === c.split('\n').length ? P.code : c; };
 const run0 = KL.run;
 KL.run = (code, lang) => {
   const l = L0(lang); if (!has(code, l)) return run0(code, lang); const c = l === 'pseudo' ? self.ZKonst.semi(code) : code; let P; try { P = down(c, l, true); } catch (e) { if (!(e instanceof UErr)) throw e; return errRun(c, e); } if (!P) return run0(code, lang);

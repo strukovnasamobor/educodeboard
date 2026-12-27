@@ -244,7 +244,7 @@ function fromC(code) {
 const MEM = new Map(), nrm = s => String(s).replace(/\s+$/, '');
 if (self.ZTranslate) { const tr = self.ZTranslate.translate, f0 = KL.forget; KL.forget = () => { f0(); MEM.clear(); };
   self.ZTranslate.translate = Object.assign(function (code, F, G, ...r) {
-    const a = L0(F), b = L0(G); if (a === b || !has(code, a)) return tr(code, F, G, ...r); const key = b + '\u0001' + a + '\u0001' + nrm(code), old = MEM.get(key); if (old !== undefined) return old; let out;
+    const a = L0(F), b = L0(G); if (a === b || !has(code, a) || self.ZJez && /^(java|cs|js|py)$/.test(b)) return tr(code, F, G, ...r); const key = b + '\u0001' + a + '\u0001' + nrm(code), old = MEM.get(key); if (old !== undefined) return old; let out;
     const me = self.ZTranslate.translate; void me; const one = (c, x, y) => {
       if (x === 'c') { const q = fromC(c); if (!q) return null; return up(tr(q.code, 'c', y, ...r), y, q.XO); }
       const c1 = x === 'pseudo' ? self.ZKonst.semi(String(c)) : c; let P; try { P = down(c1, x, false); } catch (e) { if (e instanceof VErr) throw new Error('redak ' + lineOf(c1, e.i) + ': ' + e.message.replace(/\.$/, '')); throw e; } if (!P) return null; if (P.bad.length) throw new Error('redak ' + lineOf(c1, P.bad[0].i) + ': ' + P.bad[0].msg.replace(/\.$/, ''));

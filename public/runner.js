@@ -125,7 +125,7 @@ onmessage = async e => {
   ENC = false; KLV = null; self.zbVis = null;
   if (/^(c|cpp|java|cs)$/.test(lang) && /[^\x00-\x7f]/.test(code)) { const x = encIds(code, e.data.check); ENC = x !== code && !e.data.check; code = x; }
   if (!e.data.check && (/^(cpp|pseudo)$/.test(lang) || lang === 'c' && /\benum\b/.test(code) && !/\b_vptr\b/.test(code))) { KLV = self.ZKlase.run(code, lang); if (KLV) code = KLV.code; self.zbVis = KLV && KLV.vis ? KLV.vis(lang === 'pseudo') : null; }
-  if (!e.data.check && lang === 'c' && /\b_vptr\b/.test(code)) { KLV = self.ZOop.runC(code, self.ZKonst.toks); if (KLV) code = KLV.code; }
+  if (!e.data.check && lang === 'c' && /\b_vptr\b/.test(code)) { if (/\benum\b/.test(code)) try { code = self.ZKlase.enumC(code); } catch { /* poruku daje JSCPP */ } KLV = self.ZOop.runC(code, self.ZKonst.toks); if (KLV) code = KLV.code; }
   if (lang === 'pseudo' && !e.data.check) code = psFNorm(self.ZKonst.blank(code));
   if (!e.data.check && lang === 'cpp' && /\btemplate\b/.test(code) && /\bstatic\b/.test(code)) self.zbForRun = c => { if (!self.ZDyn) importScripts('dyn.js'); return self.ZDyn.forRun(c); };
   STV = e.data.check ? null : self.ZStat.prep(code, lang); if (STV) code = STV.code;
@@ -864,7 +864,8 @@ function cppVec(code) {
     const nm = /^\w+/.exec(m.slice(k))[0], a = ws(k + nm.length);
     if (m[a] === '(' && x[1]) {
       const c = close(a); if (c < 0) continue; const arg = m.slice(a + 1, c);
-      if (TYARG.test(arg)) { const b = ws(c + 1); if (m[b] === '{') rets.push({ n, name: nm }); continue; }
+      const w0 = /^\s*(?:const\s+)?([A-Za-z_]\w*)\s*[&*]*\s+[&*]*\w+/.exec(arg) || /^\s*(\d)/.exec(arg), nt = w0 && !/^(?:const|unsigned|long|short|int|double|float|char|bool|string|void|auto|pair|tuple|__zbv\d+c?)$/.test(w0[1]) && (/\d/.test(w0[1][0]) || !new RegExp('\\b(?:struct|class|enum|typename)\\s+' + w0[1] + '\\b').test(m));
+      if (TYARG.test(arg) && !nt) { const b = ws(c + 1); if (m[b] === '{') rets.push({ n, name: nm }); continue; }
     }
     if (c0 || !x[1]) { vars.set(nm, n); continue; }
     // parametar funkcije
@@ -1528,7 +1529,7 @@ function cppRefs(code) {
     let d = 0, k = st, args = [], a0 = st;
     for (; k < m.length; k++) { const ch = m[k]; if ('([{'.includes(ch)) d++; else if (')]}'.includes(ch)) { if (d === 0) break; d--; } else if (ch === ',' && d === 0) { args.push([a0, k]); a0 = k + 1; } }
     args.push([a0, k]);
-    if (/^\s*[{;]/.test(m.slice(k + 1)) && new RegExp('\\w[\\w\\s*&]*\\s' + f + '\\s*\\($').test(m.slice(Math.max(0, c.index - 40), c.index + c[0].length)) && !/\b(?:else|return|do)\s*$/.test(m.slice(0, c.index))) continue;
+    if (/^\s*[{;]/.test(m.slice(k + 1)) && new RegExp('\\w[\\w\\s*&]*' + (/^\s*(?:const\b|\w+\s*[*&]*\s+[*&]*\w+\s*$)/.test(m.slice(...args[0])) ? '[\\s*&]' : '\\s') + f + '\\s*\\($').test(m.slice(Math.max(0, c.index - 40), c.index + c[0].length)) && !/\b(?:else|return|do)\s*$/.test(m.slice(0, c.index))) continue;
     for (const i of fnRefs[f]) if (args[i]) { const [x, y] = args[i]; const t = code.slice(x, y).trim(), x0 = x + code.slice(x, y).match(/^\s*/)[0].length; if (/^\w+$/.test(t)) eds2.push([x0, x0, '&']); else if (/^\*\w+\(/.test(t) && closeP(t, t.indexOf('(')) === t.length - 1) eds2.push([x0, x0 + 1, '']); else eds2.push([x0, x0, '&('], [x0 + t.length, x0 + t.length, ')']); }
   }
   return { code: edit(code, eds2), refs };
@@ -1574,7 +1575,7 @@ function cppPre(code) {
 // greška u retku dodanog primjerka predloška: broj retka predloška
 const tplErr = (x, map) => { if (map && x && typeof x.message === 'string') x.message = x.message.replace(/^(\d+)(?=:\d+)/, l => map[l] || l); return x; };
 // pseudokod s dinamičkom memorijom (novi, obriši, NULL) izvodi se kao C++; retci ostaju isti
-function pDyn(code) { if (self.ZKlase && self.ZKlase.oop) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (/(?:^|[;{\n])[ \t]*(?!(?:ispis|izlaz|ulaz|vrati|obri[šs]i|do|dok|ako|je)(?![\p{L}]))[\p{L}_][\p{L}\p{N}_]*[ \t]+\*[ \t]*[\p{L}_][\p{L}\p{N}_]*[ \t]*\[[^\]\n]+\][ \t]*(?:[;,=]|\/\/|\r?\n|$)/u.test(code) || /(?<![\p{L}\p{N}_])_zp_(?:ulb|isb)\(/u.test(code)) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (!self.ZDyn) { if (!/novi|obri|NULL|promijeni|struktura|vektor/.test(code)) return false; importScripts('dyn.js'); } return self.ZDyn.uses(code, 'pseudo'); }
+function pDyn(code) { if (self.ZKlase && self.ZKlase.oop) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (/(?:^|[;{\n])[ \t]*(?!(?:ispis|izlaz|ulaz|vrati|obri[šs]i|do|dok|ako|je)(?![\p{L}]))[\p{L}_][\p{L}\p{N}_]*[ \t]+\*[ \t]*[\p{L}_][\p{L}\p{N}_]*[ \t]*\[[^\]\n]+\][ \t]*(?:[;,=]|\/\/|\r?\n|$)/u.test(code) || /(?<![\p{L}\p{N}_])_zp_(?:ulb|isb)\(/u.test(code) || self.ZKlase && /[(,=][ \t]*&[ \t]*[\p{L}_][\p{L}\p{N}_]*\(/u.test(code)) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (!self.ZDyn) { if (!/novi|obri|NULL|promijeni|struktura|vektor|znakovi\s*\*/.test(code)) return false; importScripts('dyn.js'); } return self.ZDyn.uses(code, 'pseudo'); }
 function pDynMap(TP) { const K = self.ZDyn.K, o = TP.map || {}, m = {}; TP.code.split('\n').forEach((l, i) => { const n = o[i + 1] || i + 1; m[i + 1] = Math.max(1, n - K); }); TP.map = m; return TP; }
 function pDynErr(x) { if (x && typeof x.message === 'string') x.message = self.ZDyn.dec(x.message).replace(/ReferenceError|variable (\S+) does not exist/g, (m, n) => (n ? 'nepoznato ime ' + n : m)); return x; }
 // for (tip x : polje), predlošci struktura i predlošci s pokazivačima postaju običan C++ (ZDyn.forRun)
@@ -1591,7 +1592,7 @@ function cLits(code) {
   }
   if (!/\)\s*\{/.test(code)) return code;
   let m = maskC(code); const ed = [];
-  for (const x of m.matchAll(/(?<=(?:[(,={]|\breturn)\s*)\(\s*(?:const\s+)?(?:struct\s+)?(\w+(?:\s+\w+)*)\s*(\[\s*\w*\s*\])?\s*\)(?=\s*\{)/g)) ed.push([x.index, x.index + x[0].length, (x[2] ? 'new ' + x[1] + '[]' : '*new ' + x[1])]);
+  for (const x of m.matchAll(/(?<=(?:[(,={]|\breturn)\s*)\(\s*(?:const\s+)?(?:struct\s+)?(\w+(?:\s+\w+)*)\s*((?:\*\s*)*)(\[\s*\w*\s*\])?\s*\)(?=\s*\{)/g)) if (x[3] || !x[2]) ed.push([x.index, x.index + x[0].length, (x[3] ? 'new ' + x[1] + x[2].replace(/\s/g, '') + '[]' : '*new ' + x[1])]);
   return ed.length ? edit(code, ed) : code;
 }
 function cppReady(code) {
@@ -1665,6 +1666,7 @@ function javaDoubles(js, code) {
   for (const m of maskC(code).matchAll(/\b\w+\s*<\s*(?:([\w.]+)\s*,\s*)?(?:Double|Float)\s*>\s+(\w+)\s*[=;,)]/g)) vt[m[2]] = (m[1] ? 'map' : 'list') + ':double';
   for (const m of maskC(code).matchAll(/\b(double|float|int|long|short|byte|String|boolean|char)\s*(\[\s*\])?\s+(\w+)\s*\(/g))
     fr[m[3]] = (m[2] ? 'arr:' : '') + ({ double: 'double', float: 'double', String: 'string', boolean: 'bool', char: 'char' }[m[1]] || 'int');
+  const oo = /\b__new_\w+\(/.test(js);
   const DBL = /^(sqrt|pow|random|sin|cos|tan|asin|acos|atan|atan2|exp|log|log10|cbrt|hypot|toRadians|toDegrees|floor|ceil|rint|signum)$/;
   const ty = n => {
     if (!n) return '';
@@ -1676,7 +1678,7 @@ function javaDoubles(js, code) {
         if (n.computed) { const t = ty(n.object); return t.startsWith('arr:') ? t.slice(4) : t === 'string' ? 'char' : ''; }
         if (n.property.name === 'length') return 'int';
         if (n.object.type === 'Identifier' && n.object.name === 'Math' && /^(PI|E)$/.test(n.property.name)) return 'double';
-        return '';
+        return oo ? vt[n.property.name] || '' : '';
       case 'CallExpression': {
         const c = n.callee;
         if (c.type === 'Identifier') return c.name === 'Number' ? 'double' : c.name === '__int' ? 'int' : c.name === '__fmt' ? 'string' : fr[c.name] || '';
@@ -1688,6 +1690,7 @@ function javaDoubles(js, code) {
         if (o === 'String') return 'string';
         if (/^(get|getOrDefault|remove|set|put|getFirst|getLast)$/.test(m) && /^(list|map):double$/.test(ty(c.object))) return 'double';
         if (m === 'nextDouble') return 'double';
+        if (oo && fr[m]) return fr[m];
         if (/^(nextInt|nextLong|indexOf|lastIndexOf|compareTo|size|length)$/.test(m)) return 'int';
         if (/^(substring|toUpperCase|toLowerCase|trim|replace|next|nextLine|concat|repeat|toString)$/.test(m)) return 'string';
         return '';
@@ -1845,12 +1848,13 @@ class HashSet extends Set {
 const cmp = (a, b) => {
   // par / n-torka: član po član (C# ValueTuple, C++ pair)
   if (a instanceof ZTuple && b instanceof ZTuple) { for (let i = 0; i < Math.min(a.__it.length, b.__it.length); i++) { const c = cmp(a.__it[i], b.__it[i]); if (c) return c; } return a.__it.length - b.__it.length; }
+  if (a && b && typeof a === 'object' && !(a instanceof ZEnum) && typeof a.compareTo === 'function') return a.compareTo(b);
   return a < b ? -1 : a > b ? 1 : 0;
 };
 // sort(a), sort(a, usporedba), sort(a, od, do), sort(a, od, do, usporedba)
 const jsort = (a, x, y, c) => {
   if (typeof x === 'function' || (x && typeof x === 'object')) { c = x; x = undefined; }
-  if (c && typeof c === 'object' && c.compare) c = c.compare.bind(c);
+  if (c && typeof c === 'object' && (c.compare || c.Compare)) c = (c.compare || c.Compare).bind(c);
   const f = c || (typeof a[0] === 'number' ? (p, q) => p - q : cmp);
   if (x === undefined) { a.sort(f); return; }
   const part = a.slice(x, y).sort(f); part.forEach((v, k) => { a[x + k] = v; });
@@ -2056,16 +2060,18 @@ function csRefs(cs, js) {
   let m = maskJs(js);
   // tijela funkcija s ref parametrima
   const bodies = [];
-  for (const f in fr) { const h = m.match(new RegExp('\\bfunction\\s+' + f + '\\s*\\([^)]*\\)\\s*\\{')); if (h) bodies.push([h.index + h[0].length, closeOf(m, h.index + h[0].length - 1), fr[f].map(x => x[1])]); }
+  // i metode klasa (jOop): f(…) {, f__o_int(…) {
+  const defs = f => [...m.matchAll(new RegExp('(?:\\bfunction\\s+|(?<![\\w.]))' + f + '(?:__[oh]_\\w+)?\\s*\\([^)]*\\)\\s*\\{', 'g'))].filter(x => !/\.\.\.__z/.test(x[0]));
+  for (const f in fr) for (const h of defs(f)) bodies.push([h.index + h[0].length, closeOf(m, h.index + h[0].length - 1), fr[f].map(x => x[1])]);
   const refIn = pos => { const b = bodies.find(([a, z]) => pos >= a && pos < z); return b ? b[2] : []; };
   const eds = [];
   // pozivi: argumenti na mjestu ref parametra
-  for (const f in fr) for (const c of m.matchAll(new RegExp('(?<![\\w.])' + f + '\\s*\\(', 'g'))) {
+  for (const f in fr) for (const c of m.matchAll(new RegExp((/\b__new_\w+\(/.test(js) ? '(?<!\\w)' : '(?<![\\w.])') + f + '(?:__h_\\w+)?\\s*\\(', 'g'))) {
     if (/function\s+$/.test(m.slice(Math.max(0, c.index - 12), c.index))) continue;
     const st = c.index + c[0].length;
     let d = 0, k = st, args = [], a0 = st;
     for (; k < m.length; k++) { const ch = m[k]; if ('([{'.includes(ch)) d++; else if (')]}'.includes(ch)) { if (d === 0) break; d--; } else if (ch === ',' && d === 0) { args.push([a0, k]); a0 = k + 1; } }
-    args.push([a0, k]);
+    args.push([a0, k]); if (/^\)\s*\{/.test(m.slice(k, k + 20))) continue;
     for (const [i] of fr[f]) {
       if (!args[i]) continue;
       const [x, y] = args[i], t = js.slice(x, y).trim(), sp = js.slice(x, y).match(/^\s*/)[0];
@@ -2080,9 +2086,7 @@ function csRefs(cs, js) {
   m = maskJs(js);
   // u tijelu: x -> x.v
   const eds2 = [];
-  for (const f in fr) {
-    const h = m.match(new RegExp('\\bfunction\\s+' + f + '\\s*\\([^)]*\\)\\s*\\{'));
-    if (!h) continue;
+  for (const f in fr) for (const h of defs(f)) {
     const a = h.index + h[0].length, z = closeOf(m, a - 1);
     for (const [, n] of fr[f]) for (const x of m.slice(a, z).matchAll(new RegExp('(?<![\\w.\u0001])' + n + '\\b(?!\\s*(\\(|=>))', 'g'))) eds2.push([a + x.index, a + x.index + n.length, n + '.v']);
   }
@@ -2121,8 +2125,44 @@ Object.assign(JRT, JFILES);
 Object.assign(JRT.System, { out: { __out: true }, err: { __out: true }, lineSeparator: () => '\n' });
 // klasa iz programa ima prednost pred ugrađenom istog imena
 const envNames = (names, js) => { const own = new Set([...js.matchAll(/\bclass\s+(\w+)/g)].map(m => m[1])); return names.filter(n => !own.has(n)); };
+// klase iz programa u Javi i C#-u (vidi jOop u lang.js)
+const OID = new WeakMap(); OID.n = 0;
+const ZNC = { __nc: true };
+const ooScore = (v, t) => {
+  const cn = x => { const r = x instanceof ZEnum ? [x.__t] : []; for (let p = Object.getPrototypeOf(x); p && p !== Object.prototype; p = Object.getPrototypeOf(p)) r.push(p.constructor.name); return r; };
+  t = t.replace(/^(?:ref|out) /, '').replace(/<.*$/, '').replace(/\.\.\.$/, '[]');
+  if (v === null || v === undefined) return /^(int|long|short|byte|double|float|char|boolean)$/.test(t) ? -1 : 2;
+  if (typeof v === 'number') return Number.isInteger(v) ? /^(int|Integer)$/.test(t) ? 9 : /^(long|short|byte|Long)$/.test(t) ? 8 : /^(double|float|Double)$/.test(t) ? 7 : t === 'Object' || t === 'object' ? 1 : /^[A-Z]$/.test(t) ? 1 : -1 : /^(double|Double)$/.test(t) ? 9 : t === 'float' ? 8 : t === 'Object' || /^[A-Z]$/.test(t) ? 1 : -1;
+  if (typeof v === 'string') return t === 'String' ? (v.length === 1 ? 6 : 9) : /^(char|Character)$/.test(t) && v.length === 1 ? 7 : t === 'Object' || t === 'object' || /^[A-Z]$/.test(t) ? 1 : -1;
+  if (typeof v === 'boolean') return /^bool/i.test(t) ? 9 : -1;
+  if (isRef(v)) return 5;
+  if (Array.isArray(v)) return /\[\]$/.test(t) || /List$/.test(t) ? 8 : t === 'Object' ? 1 : -1;
+  const L = cn(v), i = L.indexOf(t); return i >= 0 ? 9 - i * 0.1 : /\[\]$|^(int|long|double|float|char|boolean|String)$/.test(t) ? -1 : typeof v === 'object' && /^[A-Z]\w+$/.test(t) && !L.length ? 0.5 : t === 'Object' || t === 'object' || /^[A-Z]$/.test(t) ? 0.4 : L.length && /^I[A-Z]|able$/.test(t) ? 0.3 : -1;
+};
+const ooPick = (a, L) => { let b = null, bs = -1; for (const [q, T, D] of L) { const vr = T.length && /\.\.\.$/.test(T[T.length - 1]); if (a.length > T.length && !vr || T.some((t, i) => i >= a.length && !D[i] && !(vr && i === T.length - 1))) continue; let s = 0.1; for (let i = 0; i < a.length && s >= 0; i++) { const x = ooScore(a[i], T[Math.min(i, T.length - 1)]); s = x < 0 ? -1 : s + x; } if (s > bs) { bs = s; b = q; } } return b; };
+const ooF = (c, k) => { for (let p = c; p && p !== Function.prototype; p = Object.getPrototypeOf(p)) if (Object.prototype.hasOwnProperty.call(p, '__ops') && p.__ops[k]) return [p, p.__ops[k]]; return null; };
+const isObj = v => v !== null && typeof v === 'object' && !isRef(v);
+const OORT = {
+  __mix: (C, L) => { for (const I of L) for (let p = I.prototype; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) for (const k of Object.getOwnPropertyNames(p)) if (!(k in C.prototype) || C.prototype[k] === Object.prototype[k]) Object.defineProperty(C.prototype, k, { value: p[k], writable: true, configurable: true, enumerable: false }); C.__ifs = [...(C.__ifs || []), ...L]; return C; },
+  __isI: (o, I) => { if (!o || typeof o !== 'object') return false; const up = K => K === I || Object.getPrototypeOf(K) !== Function.prototype && Object.getPrototypeOf(K) && up(Object.getPrototypeOf(K)) || (K.__ifs || []).some(up); return !!up(o.constructor); },
+  __oid: (o, n) => n + '@' + (OID.get(o) || (OID.set(o, (0x1b6d3586 + OID.n++ * 0x2f0e14) .toString(16)), OID.get(o))),
+  __NC: ZNC, __nop() {}, __pst: (o, f) => { f(); return o; },
+  __abs: n => { throw new Error('klasa ' + n + ' je apstraktna: objekt te klase ne može se stvoriti'); },
+  __as: (v, K) => (v instanceof K ? v : null),
+  __ovl: (o, n, a, L, P) => { const q = ooPick(a, L); if (q === null) throw new Error('nema odgovarajuće inačice ' + n + '(' + a.map(x => (isObj(x) ? x.constructor.name : typeof x === 'number' ? (Number.isInteger(x) ? 'int' : 'double') : typeof x)).join(', ') + ')'); return (P ? P[q] : o[q]).apply(o, a); },
+  __bop: (op, a, b) => {
+    if (isObj(a) || isObj(b)) for (const x of [a, b]) if (isObj(x)) { const f = ooF(x.constructor, op), q = f && ooPick([a, b], f[1]); if (q) return f[0][q](a, b); }
+    switch (op) { case '+': return a + b; case '-': return a - b; case '*': return a * b; case '/': return a / b; case '%': return a % b; case '==': return a === b; case '!=': return a !== b; case '<': return a < b; case '>': return a > b; case '<=': return a <= b; case '>=': return a >= b; case '&': return a & b; case '|': return a | b; case '^': return a ^ b; case '<<': return a << b; case '>>': return a >> b; }
+  },
+  __uop: (op, a) => { if (isObj(a)) { const f = ooF(a.constructor, 'u' + op), q = f && ooPick([a], f[1]); if (q) return f[0][q](a); } return op === '-' ? -a : op === '+' ? +a : op === '!' ? !a : op === '~' ? ~a : op === '++' ? a + 1 : a - 1; },
+  __gi: (o, i) => (o && o.__get ? o.__get(i) : o[i]), __si: (o, i, v) => (o && o.__set ? (o.__set(i, v), v) : (o[i] = v)),
+  __enum: (n, L) => { const E = {}, A = L.map(([k, v]) => { const o = new ZEnum(n, k, v); E[k] = o; return o; }); const H = (k, v) => Object.defineProperty(E, k, { value: v, enumerable: false }); H('values', () => { const r = new ArrayList(); A.forEach(x => r.push(x)); return r; }); H('valueOf', s => { if (s === undefined) return E; const x = A.find(o => o.__n === s); if (!x) throw new Error('No enum constant ' + n + '.' + s); return x; }); H('__of', v => (v instanceof ZEnum ? v : A.find(o => o.__v === v) || new ZEnum(n, String(v), v))); H('__zbf', true); return E; }
+};
+class ZEnum { constructor(t, n, v) { Object.defineProperties(this, { __t: { value: t }, __n: { value: n }, __v: { value: v } }); } toString() { return this.__n; } toJSON() { return this.__n; } valueOf() { return this.__v; } [Symbol.toPrimitive](h) { return h === 'number' ? this.__v : this.__n; } name() { return this.__n; } ordinal() { return this.__v; } ToString() { return this.__n; } equals(o) { return this === o || o instanceof ZEnum && o.__v === this.__v; } compareTo(o) { return this.__v - o.__v; } }
+Object.assign(JRT, OORT);
+const jsOf = (code, lang) => { self.__zbOO = lang; try { return lang === 'cs' ? jOps(ZTip.narrow(csVals(csRefs(code, jChars(cs2js(ZTip.narrowCast(code, 'cs')), code)).js, code), code, 'cs')) : ZTip.narrow(javaDoubles(jChars(java2js(ZTip.narrowCast(code, 'java')), code), code), code, 'java'); } finally { self.__zbOO = null; } };
 function runCs(code, input) {
-  const js = ZTip.narrow(csVals(csRefs(code, jChars(cs2js(ZTip.narrowCast(code, 'cs')), code)).js, code), code, 'cs'), R = csEnv(input), names = envNames(Object.keys(R), js);
+  const js = jsOf(code, 'cs'), R = csEnv(input), names = envNames(Object.keys(R), js);
   const hasMain = /function\s+main\s*\(/.test(js);
   try {
     new Function('__scanner', ...names, '"use strict";\n' + js + (hasMain ? '\nmain([]);' : ''))(scanner(input), ...names.map(n => R[n]));
@@ -2193,12 +2233,12 @@ function jChars(js, code) {
   return src(0, ast.start) + gen(ast) + js.slice(ast.end);
 }
 function javaEnv(code) {
-  const js = ZTip.narrow(javaDoubles(jChars(java2js(ZTip.narrowCast(code, 'java')), code), code), code, 'java');
+  const js = jsOf(code, 'java');
   return { js: js + (/function\s+main\s*\(/.test(js) ? '\nmain([]);' : ''), names: envNames(Object.keys(JRT), js) };
 }
 
 function runJava(code, input) {
-  const js = ZTip.narrow(javaDoubles(jChars(java2js(ZTip.narrowCast(code, 'java')), code), code), code, 'java');
+  const js = jsOf(code, 'java');
   const names = envNames(Object.keys(JRT), js);
   const hasMain = /function\s+main\s*\(/.test(js);
   try {
@@ -2398,6 +2438,14 @@ function trace(lang, code, input, edits, seed) {
   done();
 }
 
+// objekt klase iz programa: {x: 1, y: 2}; privatni #x (JavaScript) daje umetnuta metoda __zbP
+const isInst = v => { const c = v && Object.getPrototypeOf(v) && v.constructor; return typeof c === 'function' && c !== Object && !(v instanceof ZEnum) && !/\[native code\]/.test(Function.prototype.toString.call(c)) && /__new_|__zbP\(/.test(Function.prototype.toString.call(c)); };
+const INS = new Set();
+function instShow(v, f) {
+  if (INS.has(v) || INS.size > 12) return '…';
+  INS.add(v);
+  try { const o = { ...(v.__zbP ? v.__zbP() : {}), ...v }; return '{' + Object.keys(o).filter(k => typeof o[k] !== 'function').map(k => k + ': ' + (o[k] === undefined ? '?' : f(o[k]))).join(', ') + '}'; } finally { INS.delete(v); }
+}
 function rep(v, java) {
   if (v === UNSET) return '?';
   if (v === null) return 'null';
@@ -2413,6 +2461,7 @@ function rep(v, java) {
   else if (Array.isArray(v)) s = '[' + Array.from(v, x => (x === undefined ? '?' : rep(x, java))).join(', ') + ']';
   else if (v instanceof Map) s = '{' + [...v].map(([k, x]) => rep(k, java) + (java ? '=' : ': ') + rep(x, java)).join(', ') + '}';
   else if (v instanceof Set) s = '{' + [...v].map(x => rep(x, java)).join(', ') + '}';
+  else if (typeof v === 'object' && isInst(v)) { s = instShow(v, x => rep(x, java)); return s.length > 6000 ? s.slice(0, 5997) + '…' : s; }
   else if (typeof v === 'object') { try { s = JSON.stringify(v); } catch { s = String(v); } }
   else s = String(v);
   return s.length > (Array.isArray(v) ? 6000 : 80) ? s.slice(0, 77) + '…' : s;
@@ -2463,10 +2512,26 @@ function instrument(src, java) {
     };
     imp(ast);
   }
+  // statički atributi klasa: naziv | vrijednost | klasa (kao u C++-u); privatni JS atributi: umetnuta metoda __zbP
+  const statics = [];
+  (function cl(n, q) {
+    if (!n || typeof n.type !== 'string') return;
+    if (/^Class(Declaration|Expression)$/.test(n.type) && n.id) {
+      const top = n.type === 'ClassDeclaration' ? ast.body.includes(n) : q, nm = top && (n.type === 'ClassDeclaration' ? n.id.name : q);
+      const pr = [];
+      for (const m of n.body.body) if (m.type === 'PropertyDefinition' && !m.computed) { const k = m.key, pn = k.type === 'PrivateIdentifier' ? '#' + k.name : k.name; if (!pn || /^__/.test(pn)) continue; if (m.static && nm) { if (!(m.value && /^(ClassExpression|FunctionExpression|ArrowFunctionExpression)$/.test(m.value.type)) && !/^#/.test(pn)) statics.push('["' + pn + '",()=>' + nm + '.' + pn + ',' + JSON.stringify(java ? nm.split('.').pop() : nm) + ',__v=>{' + nm + '.' + pn + '=__v}]'); } else if (!m.static && k.type === 'PrivateIdentifier') pr.push(k.name); }
+      if (!java) ins.push([n.body.start + 1, '__zbP(){return{' + (n.superClass ? '...(super.__zbP?super.__zbP():{}),' : '') + pr.map(x => '"#' + x + '":#' + x + ' in this?this.#' + x + ':undefined').join(',') + '}}']);
+      for (const m of n.body.body) cl(m.value, m.type === 'PropertyDefinition' && m.static && nm ? nm + '.' + (m.key.name || '') : null);
+      return;
+    }
+    for (const k in n) { const c = n[k]; if (Array.isArray(c)) c.forEach(x => cl(x)); else if (c && typeof c.type === 'string') cl(c); }
+  })(ast);
   const getters = ctx => {
     const parts = [];
     for (const n of globals) if (!ctx.locals.has(n)) parts.push('["' + n + '",()=>' + n + ',"",__v=>{' + n + '=__v}]');
     for (const n of ctx.locals) parts.push('["' + n + '",()=>' + n + ',' + JSON.stringify(ctx.label) + ',__v=>{' + n + '=__v}]');
+    if (ctx.cls) parts.unshift('["this",()=>this,' + JSON.stringify(ctx.label) + ',null]');
+    parts.unshift(...statics);
     return '[' + parts.join(',') + ']';
   };
   const st = (line, ctx, p) => '__st(' + line + ',' + getters(ctx) + (p === undefined ? '' : ',' + p) + ');';
@@ -2504,10 +2569,12 @@ function instrument(src, java) {
       ins.push([n.end - 0.5, ')']);
     }
     // metoda klase: ime metode; konstruktor Java/C# klase (prevedena struktura) se ne prati
-    if (n.type === 'MethodDefinition') { if (java && n.kind === 'constructor') return; n.value.__mname = n.kind === 'constructor' ? n.key.name === 'constructor' ? 'konstruktor' : n.key.name : n.key.name; }
+    if (/^Class(Declaration|Expression)$/.test(n.type)) for (const m of n.body.body) m.__cn = n.id ? n.id.name : 'klasa';
+    if (n.type === 'MethodDefinition') { if (java && n.kind === 'constructor') return; const k = String(n.key.name || ''); n.value.__mname = n.__cn + '.' + (n.kind === 'constructor' ? 'constructor' : /^__new_/.test(k) ? n.__cn : /^__op\d/.test(k) ? 'operator' : k === '__get' || k === '__set' ? 'this[]' : (n.key.type === 'PrivateIdentifier' ? '#' : '') + k); n.value.__cls = !n.static; }
     if (isFn(n)) {
-      const name = n.id ? n.id.name : n.__mname || '';
-      const c2 = { label: java && name === 'main' ? '' : name || 'funkcija', locals: java && name === 'main' ? new Set() : declared(n) };
+      if (java && n.params.some(p => p.type === 'RestElement' && p.argument.name === '__z')) return;
+      const name = (n.id ? n.id.name : n.__mname || '').replace(/__[oh]_\w+$/, '');
+      const c2 = { label: java && name === 'main' ? '' : name || 'funkcija', locals: java && name === 'main' ? new Set() : declared(n), cls: n.__cls || n.type === 'ArrowFunctionExpression' && ctx.cls };
       if (java && name === 'main') { for (const x of declared(n)) globals.add(x); }
       if (n.body.type === 'BlockStatement') {
         // okvir poziva: tablica pokazuje varijable svih funkcija koje se upravo izvode
@@ -2577,7 +2644,7 @@ function quietArrays(run) {
 function traceJs(lang, code, input, steps) {
   const cs = lang === 'cs', java = lang === 'java' || cs, pseudo = lang === 'pseudo';
   let src = code, names = [], vals = [];
-  if (cs) { const js = ZTip.narrow(csVals(csRefs(code, jChars(cs2js(ZTip.narrowCast(code, 'cs')), code)).js, code), code, 'cs'), R = csEnv(input); src = js + (/function\s+main\s*\(/.test(js) ? '\nmain([]);' : ''); names = envNames(Object.keys(R), js); vals = names.map(n => R[n]); }
+  if (cs) { const js = jsOf(code, 'cs'), R = csEnv(input); src = js + (/function\s+main\s*\(/.test(js) ? '\nmain([]);' : ''); names = envNames(Object.keys(R), js); vals = names.map(n => R[n]); }
   else if (java) { const e = javaEnv(code); src = e.js; names = e.names; vals = names.map(n => JRT[n]); }
   let ptrs = new Set(), vty = {};
   if (java) vty = declTypes(code);
@@ -2629,12 +2696,16 @@ function traceJs(lang, code, input, steps) {
     return val;
   };
   const snap = () => {
-    const v = [], seen = new Set(), inst = {};
+    const v = [], seen = new Set(), inst = {}, own = new Map();
+    for (const f of frames) for (const [n, g] of f.gs || []) if (n !== 'this') { try { const x = g(); if (x && typeof x === 'object' && !own.has(x)) own.set(x, n); if (Array.isArray(x)) x.forEach((y, i) => { if (y && typeof y === 'object' && !own.has(y)) own.set(y, n + '[' + i + ']'); }); } catch { } }
     for (const f of frames) {
       if (!f.gs || HN.has(f.label)) continue;
       // isti poziv funkcije više puta istodobno (rekurzija): f, f #2, f #3 …
       const fl = f.label ? (inst[f.label] = (inst[f.label] || 0) + 1) > 1 ? f.label + ' #' + inst[f.label] : f.label : '';
       for (const [n0, g, label, set] of f.gs) {
+        // statički atribut: jednom, u stupcu funkcije piše klasa
+        const stc = label && label !== f.label && n0 !== 'this'; if (stc) { if (seen.has(label + '.' + n0)) continue; seen.add(label + '.' + n0); }
+        if (n0 === 'this') { let x; try { x = g(); } catch { continue; } if (x) v.push(['this', one(x) + (own.has(x) ? ' &' + own.get(x) : ''), fl, 'p']); continue; }
         const n = java && n0.endsWith('_zb') ? n0.slice(0, -3) : n0;
         if (!label && seen.has(n)) continue;
         if (!label && HN.has(n)) continue;
@@ -2643,7 +2714,7 @@ function traceJs(lang, code, input, steps) {
         try { x = g(); } catch { continue; }
         // promjena iz tablice
         for (const e of editsAt(steps.length)) {
-          if ((e.n !== n && e.n !== '*' + n) || e.f !== (label ? fl : '')) continue;
+          if ((e.n !== n && e.n !== '*' + n) || e.f !== (stc ? label : label ? fl : '')) continue;
           e.done = true;
           try {
             const ty = (vty[n] || '').replace(/^(ptr|ref):/, '');
@@ -2655,8 +2726,8 @@ function traceJs(lang, code, input, steps) {
         if ((java && n === 'args') || x === undefined || typeof x === 'function' || (x && typeof x === 'object' && (typeof x.nextInt === 'function' || x.__zbf))) continue;
         if (!label) seen.add(n);
         // pokazivač: *p | vrijednost &a ; referenca (C#): x | vrijednost &a
-        if (isRef(x)) v.push([(ptrs.has(n) || x.ptr) ? '*' + n : n, refShow(x, one), label ? fl : '', 'p']);
-        else v.push([ptrs.has(n) ? '*' + n : n, lang === 'java' && /double/.test(vty[n] || '') ? (Array.isArray(x) ? '[' + x.map(jd).join(', ') + ']' : String(jd(x))) : one(x), label ? fl : '', ptrs.has(n) ? 'p' : undefined]);
+        if (isRef(x)) v.push([(ptrs.has(n) || x.ptr) ? '*' + n : n, refShow(x, one), stc ? label : label ? fl : '', 'p']);
+        else v.push([ptrs.has(n) ? '*' + n : n, lang === 'java' && /double/.test(vty[n] || '') && (typeof x === 'number' || Array.isArray(x)) ? (Array.isArray(x) ? '[' + x.map(jd).join(', ') + ']' : String(jd(x))) : one(x), stc ? label : label ? fl : '', ptrs.has(n) ? 'p' : undefined]);
       }
     }
     return v;
@@ -3182,6 +3253,28 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
                 cur[:] = out
                 return cur
             return tuple(out)
+        # objekt klase iz programa: {x: 1, y: 2} mijenja navedene atribute istog objekta
+        if hasattr(cur, '__dict__') and getattr(type(cur), '__module__', None) == '__main__':
+            P, d, q, a = [], 0, None, 1
+            for i, c in enumerate(s):
+                if q:
+                    q = None if c == q else q
+                elif c in ('"', "'"):
+                    q = c
+                elif c in '([{':
+                    d += 1
+                elif c in ')]}':
+                    d -= 1
+                if (c == ',' and d == 1 and not q) or i == len(s) - 1:
+                    P.append(s[a:i])
+                    a = i + 1
+            nm = {dem(cur, k): k for k in cur.__dict__}
+            for p in P:
+                k, z, w = p.partition(':')
+                k, w = nm.get(k.strip()), w.strip()
+                if z and k and w not in ('?', '…', ''):
+                    cur.__dict__[k] = conv(w, cur.__dict__[k])
+            return cur
         try:
             return ast.literal_eval(s)
         except Exception:
@@ -3204,7 +3297,7 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
         inst = {}
         byl = {}
         for f in reversed(chain):
-            fn = f.f_code.co_name
+            fn = qn(f)
             inst[fn] = inst.get(fn, 0) + 1
             byl[fn if inst[fn] == 1 else fn + ' #' + str(inst[fn])] = f
         for e in todo:
@@ -3241,7 +3334,15 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
             s = rq(v)
         except Exception:
             s = '?'
-        return s if len(s) <= (6000 if isinstance(v, (list, tuple)) else 80) else s[:77] + '...'
+        return s if len(s) <= (6000 if isinstance(v, (list, tuple)) or s.startswith('{') else 80) else s[:77] + '...'
+    INST = []
+    # privatni atribut __x objekta (Python ga pamti kao _Klasa__x)
+    def dem(v, k):
+        for c in type(v).__mro__:
+            p = '_' + c.__name__.lstrip('_') + '__'
+            if k.startswith(p):
+                return '__' + k[len(p):]
+        return k
     # None (još nema vrijednosti) se u tablici prikazuje kao ?, kao u C-u
     def rq(v, d=0):
         if v is None:
@@ -3249,24 +3350,66 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
         if d < 20 and type(v) in (list, tuple):
             b = ', '.join(rq(x, d + 1) for x in v)
             return '[' + b + ']' if type(v) is list else '(' + b + (',' if len(v) == 1 else '') + ')'
+        if getattr(type(v), '__module__', None) == '__main__' and hasattr(v, '__dict__') and not isinstance(v, (BaseException, type)) and not hasattr(type(v), '__members__'):
+            if id(v) in INST or len(INST) > 12:
+                return '…'
+            INST.append(id(v))
+            try:
+                return '{' + ', '.join(dem(v, k) + ': ' + rq(x, d + 1) for k, x in v.__dict__.items()) + '}'
+            finally:
+                INST.pop()
         if d < 20 and type(v) is dict:
             return '{' + ', '.join(rq(k, d + 1) + ': ' + rq(x, d + 1) for k, x in v.items()) + '}'
         return repr(v)
     def ok(k, v):
         return not k.startswith('__') and not isinstance(v, skip)
+    # naziv metode: Tocka.pomakni
+    def qn(f):
+        c = f.f_code
+        q = getattr(c, 'co_qualname', c.co_name)
+        if '<locals>' in q:
+            q = q.split('<locals>.')[-1]
+        return q
+    # self: vrijednost i naziv varijable u kojoj je objekt
+    def sw(k, v, lab, fr):
+        nm = None
+        ds = [g]
+        while fr is not None:
+            if fr.f_code.co_filename == '<zb>' and fr.f_code.co_name != '<module>':
+                ds.append(fr.f_locals)
+            fr = fr.f_back
+        for d in ds:
+            for a, b in list(d.items()):
+                if a == 'self' or a.startswith('__'):
+                    continue
+                if b is v:
+                    nm = a
+                elif type(b) is list:
+                    for i, x in enumerate(b):
+                        if x is v:
+                            nm = a + '[' + str(i) + ']'
+                            break
+                if nm:
+                    break
+            if nm:
+                break
+        return [k, r(v) + (' &' + nm if nm else ''), lab, 'p']
     def snap(frame):
         vs = [[k, r(v), ''] for k, v in list(g.items()) if ok(k, v) and not (HID and k == 'rijeci') and not (ULZ and k == '_ulaz') and not (STR and k in ('_ulaz', '_poz'))]
+        for c in [x for x in list(g.values()) if isinstance(x, type) and x.__module__ == '__main__' and not hasattr(x, '__members__')]:
+            vs += [[dem(c, k) if False else k.replace('_' + c.__name__.lstrip('_') + '__', '__'), r(v), c.__name__] for k, v in list(vars(c).items()) if not (k.startswith('__') and k.endswith('__')) and k != '_abc_impl' and not isinstance(v, skip + (property, staticmethod, classmethod)) and not callable(v)]
         chain = []
+        frame0 = frame
         while frame is not None:
             if frame.f_code.co_filename == '<zb>' and frame.f_code.co_name != '<module>' and not (frame.f_code.co_name in HFN):
                 chain.append(frame)
             frame = frame.f_back
         inst = {}
         for f in reversed(chain):
-            fn = f.f_code.co_name
+            fn = qn(f)
             inst[fn] = inst.get(fn, 0) + 1
             lab = fn if inst[fn] == 1 else fn + ' #' + str(inst[fn])
-            vs += [[k, r(v), lab] for k, v in list(f.f_locals.items()) if ok(k, v)]
+            vs += [sw(k, v, lab, frame0) if k == 'self' and '.' in fn else [k, r(v), lab] for k, v in list(f.f_locals.items()) if ok(k, v) and k != '__class__']
         return vs
     class Stop(Exception):
         pass
@@ -3796,11 +3939,12 @@ async function checkSyn(lang, code) {
   }
   // JavaScript izravno; Java, C# i pseudokod preko prijevoda u JavaScript (retci ostaju isti)
   let js = code;
+  self.__zbOO = lang === 'java' || lang === 'cs' ? lang : null;
   try {
     if (lang === 'java') js = javaDoubles(jChars(java2js(code), code), code);
     else if (lang === 'cs') js = csVals(csRefs(code, jChars(cs2js(code), code)).js, code);
     else if (lang === 'pseudo') js = pseudo2js(code);
-  } catch (x) { return []; }
+  } catch (x) { return []; } finally { self.__zbOO = null; }
   if (!self.acorn) importScripts('acorn.js');
   try { acorn.parse(js, { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true, locations: true }); }
   catch (e) {
@@ -3852,7 +3996,7 @@ function cppStructs(code) {
       const f = st.trim().match(/^(?:const\s+)?(?:struct\s+)?((?:(?:unsigned|signed|long|short)\s+)*(?:std\s*::\s*)?\w+)\s+(.+)$/s); if (!f) continue;
       for (const dcl of f[2].split(',')) {
         const v = dcl.trim().match(/^((?:\*\s*)*)(\w+)\s*((?:\[\s*\w+\s*\])*)$/); if (!v) continue;
-        fields.push({ name: v[2], stars: (v[1].match(/\*/g) || []).length, type: f[1].replace(/\bstd\s*::\s*/, '').replace(/\s+/g, ' '), ptr: /\*/.test(v[1]), dims: [...v[3].matchAll(/\[\s*(\w+)\s*\]/g)].map(z => +z[1] || 1) });
+        fields.push({ name: v[2], stars: (v[1].match(/\*/g) || []).length, type: f[1].replace(/\bstd\s*::\s*/, '').replace(/\s+/g, ' '), ptr: /\*/.test(v[1]), dims: [...v[3].matchAll(/\[\s*(\w+)\s*\]/g)].map(z => +z[1] || +(new RegExp('(?:\\bconst\\s+[\\w ]+?\\b' + z[1] + '\\s*=|#\\s*define\\s+' + z[1] + ')\\s*(\\d+)').exec(maskC(code)) || [])[1] || 1) });
       }
     }
     const def = { name: names[0], fields };
@@ -4227,7 +4371,7 @@ self.__zbStructLoad = rt => {
     return x.un ? markUn(rt.val(x.t, x.v)) : rt.val(x.t, x.v);
   };
   // dodjela mijenja članove na mjestu: pokazivači na njih ostaju ispravni
-  const into = (l, x) => { for (const k in x.v.members) { const a = l.v.members[k], b = x.v.members[k]; if (!a) { l.v.members[k] = b; continue; } if (isS(a.t) && isS(b.t)) { into(a, b); continue; } if (rt.isArrayType(a) && rt.isArrayType(b) && Array.isArray(a.v.target) && a.v.target.length === b.v.target.length) { b.v.target.forEach((e, i) => { const o = a.v.target[i]; if (!o || !o.t) a.v.target[i] = e; else if (isS(o.t)) into(o, e); else { o.v = e.v; o.t = e.t; o.un = e.un; } }); continue; } a.v = b.v; a.t = b.t; a.un = b.un; } };
+  const into = (l, x) => { const S0 = rt.__zbSt[(x.t || l.t).name], pf = new Set(S0 ? S0.def.fields.filter(f => f.ptr && !f.dims.length).map(f => f.name) : []); for (const k in x.v.members) { const a = l.v.members[k], b = x.v.members[k]; if (!a || pf.has(k) && a !== b && (rt.isArrayType(a) || rt.isArrayType(b)) && (a.t = b.t, a.v = b.v, a.un = b.un, true)) { if (!a) l.v.members[k] = b; continue; } if (isS(a.t) && isS(b.t)) { into(a, b); continue; } if (rt.isArrayType(a) && rt.isArrayType(b) && Array.isArray(a.v.target) && a.v.target.length === b.v.target.length) { b.v.target.forEach((e, i) => { const o = a.v.target[i]; if (!o || !o.t) a.v.target[i] = e; else if (isS(o.t)) into(o, e); else { o.v = e.v; o.t = e.t; o.un = e.un; } }); continue; } a.v = b.v; a.t = b.t; a.un = b.un; } };
   rt.__zbStCopy = copy; rt.__zbIsS = isS;
   for (const d of D) {
     const t = rt.newClass(d.name, d.fields.map(f => ({ name: f.name, type: tyOf(f), initialize: () => field(f) })));

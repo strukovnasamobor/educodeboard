@@ -6,8 +6,10 @@ const CW = { c: ['const'], cpp: ['const', 'constexpr'], java: ['final'], cs: ['c
 const L0 = l => (l === 'ps' ? 'pseudo' : l);
 const MOD = new Set('static public private protected internal inline extern register volatile abstract virtual override sealed async export default mutable transient statički statička statičko staticki staticka staticko'.split(' '));
 const PRE = new Set('unsigned signed long short mali veliki pozitivni struct enum'.split(' '));
-const NOT = new Set(('return new delete else goto case throw throws using import from package namespace typedef in out is as of if for while do switch break continue try catch finally class struct enum interface template typename operator sizeof typeof instanceof await yield this function let var const '
-  + 'ulaz izlaz ispis vrati funkcija potprogram struktura klasa početak pocetak kraj za dok ako onda inače inace činiti ciniti čini cini korakom svaki novi obriši obrisi prekini nastavi div mod ili ne I je konstanta').split(' '));
+const NOTC = new Set('return new delete else goto case throw throws using import from package namespace typedef in out is as of if for while do switch break continue try catch finally class struct enum interface template typename operator sizeof typeof instanceof await yield this function let var const'.split(' '));
+// riječi pseudokoda nisu rezervirane u drugim jezicima (npr. funkcija ispis ili varijabla kraj u C++-u)
+const NOTP = new Set([...NOTC, ...('ulaz izlaz ispis vrati funkcija potprogram struktura klasa početak pocetak kraj za dok ako onda inače inace činiti ciniti čini cini korakom svaki novi obriši obrisi prekini nastavi div mod ili ne I je konstanta').split(' ')]);
+let NOT = NOTP;
 const SAFE = new Set('size length count at begin end cbegin cend empty front back substr find rfind c_str data charAt indexOf lastIndexOf includes contains contains startsWith endsWith get forEach map filter reduce join slice some every concat Substring IndexOf Contains Length Count ToString toString equals compareTo compare toUpperCase toLowerCase split trim toFixed'.split(' '));
 const OPEN = { '(': ')', '[': ']', '{': '}' };
 
@@ -54,12 +56,13 @@ const closeOf = (T, i) => { const o = T[i].s, c = OPEN[o]; let d = 0; for (let j
 // all: i obične varijable prate se kao konstante (dec.mod: vrijednost se mijenja)
 // pseudokod bez „;” na kraju retka: dodaje ga; uz keep zamjenjuje znak novog retka pa mjesta u tekstu ostaju ista
 function semi(code, keep) {
-  const T = toks(code, 'pseudo'), at = []; let d = 0;
-  for (let j = 0; j < T.length; j++) { const s = T[j].s, n = T[j + 1] ? T[j + 1].s : ''; if (s === '(' || s === '[') d++; else if (s === ')' || s === ']') d--; if (d > 0) continue; const k = T[j + 1] ? code.slice(T[j].e, T[j + 1].i).lastIndexOf('\n') : -1; if (k >= 0 && !/^(?:[{};,]|[-+*/=<>&|!.]+|onda|činiti|ciniti|inače|inace|ponavljaj|početak|pocetak)$/i.test(s) && !/^[{,]$/.test(n) && !/^[-+*/=<>|.]/.test(n)) at.push(keep ? T[j].e + k : T[j].e); }
+  const T = toks(code, 'pseudo'), at = []; let d = 0, en = 0;
+  for (let j = 0; j < T.length; j++) { const s = T[j].s, n = T[j + 1] ? T[j + 1].s : ''; if (s === '(' || s === '[') d++; else if (s === ')' || s === ']') d--; if (/^nabrajanje$/i.test(s)) en = 1; else if (en && s === '{') en = 2; else if (en && /^[};]$/.test(s)) en = 0; if (d > 0 || en === 2) continue; const k = T[j + 1] ? code.slice(T[j].e, T[j + 1].i).lastIndexOf('\n') : -1; if (k >= 0 && !/^(?:[{};,]|[-+*/=<>&|!.]+|onda|činiti|ciniti|inače|inace|ponavljaj|početak|pocetak)$/i.test(s) && !/^[{,]$/.test(n) && !/^[-+*/=<>|.]/.test(n)) at.push(keep ? T[j].e + k : T[j].e); }
   if (!at.length) return code; let o = '', p = 0; for (const i of at) { o += code.slice(p, i) + ';'; p = keep ? i + 1 : i; } return o + code.slice(p);
 }
 function scan(code, lang, all) {
   if (lang === 'pseudo') code = semi(code, true);
+  NOT = lang === 'pseudo' ? NOTP : NOTC;
   const T = toks(code, lang), PS = lang === 'pseudo', JS = lang === 'js', KW = new Set(CW[lang]), CC = lang === 'c' || lang === 'cpp';
   const D = [], bad = [], calls = [], fns = new Map(), st = [{ m: new Map(), k: 'top', fn: '' }], par = [];
   let start = true, pend = null, cur = null, sid = 0, first = '', head = null, brace = 0;

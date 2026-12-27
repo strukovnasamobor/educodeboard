@@ -1763,7 +1763,7 @@ function setInlineFull(el, on) {
   el.classList.toggle('full', on); fullVP();
   const b = el.querySelector('.ifx');
   b.setAttribute('aria-pressed', on); b.title = on ? 'Vrati na ploču' : 'Preko cijelog zaslona'; b.setAttribute('aria-label', b.title);
-  el._icm.refresh(); el._icm.focus();
+  el._icm.refresh(); if (on || !hideKb()) el._icm.focus();
   if (!on) el.scrollIntoView({ block: 'nearest' });
 }
 // ~ : inline kod postaje blok kod (isti jezik i kod, na istom mjestu)
@@ -2962,6 +2962,7 @@ function showStep(el, k, quiet) {
   pre.textContent = T.out.slice(0, s.o);
   if (k === n - 1 && T.err) print(el, (pre.textContent ? '\n' : '') + T.err + '\n', true);
   pre.scrollTop = pre.scrollHeight;
+  if (el.dataset.z && waits(el) && !el.querySelector('.pn.pz[data-f=":in"]')) { zoomPane(el, null); setTimeout(() => { if (waits(el)) el.querySelector('.in').focus({ preventScroll: true }); }, 0); } // čeka upis: Ulaz mora biti vidljiv
   filesStep(el, k); autoTab(el, k, quiet);
   status(el, s.l ? 'Korak ' + (k + 1) + ' / ' + n + ' · redak ' + s.l + (partName ? ' · ' + partName : '') + ' (sljedeće za izvođenje)' : 'Kraj programa · ' + n + ' koraka', k === n - 1 && !!T.err);
   // retci po funkciji kojoj varijabla pripada; prazna oznaka je glavni program (main)
@@ -3271,7 +3272,7 @@ $('#notesB').addEventListener('click', () => {
   mk('x', 'Obriši bilješke', TRASH, () => { const old = notesTx.value; if (!old) return; notesTx.value = ''; save(); const c = cur; toast('Bilješke obrisane', () => { if (cur === c) { notesTx.value = old + (notesTx.value ? '\n' + notesTx.value : ''); save(); } }); });
   function full(on) {
     if (on === notesEl.classList.contains('full')) return;
-    notesEl.classList.toggle('full', on); fullVP(); f.setAttribute('aria-pressed', on); f.title = on ? 'Vrati bilješke na dno' : 'Bilješke preko cijele stranice'; f.setAttribute('aria-label', f.title); notesTx.focus();
+    notesEl.classList.toggle('full', on); fullVP(); f.setAttribute('aria-pressed', on); f.title = on ? 'Vrati bilješke na dno' : 'Bilješke preko cijele stranice'; f.setAttribute('aria-label', f.title); if (on || !hideKb()) notesTx.focus();
   }
   notesEl.addEventListener('keydown', e => { if (e.key === 'Escape' && notesEl.classList.contains('full')) { e.preventDefault(); e.stopPropagation(); full(false); } });
 }
@@ -3454,7 +3455,7 @@ function zoomPane(el, z) {
   if (!z) {
     if (!el.dataset.z) return;
     delete el.dataset.z; const f = el._zf, y = el._zy; el._zf = false;
-    if (!f) { setFull(el, false); board.scrollTop = y; } else { layoutCode(el); el._cm.refresh(); }
+    if (!f) { setFull(el, false); board.scrollTop = y; } else { hideKb(); layoutCode(el); el._cm.refresh(); }
     return;
   }
   if (!el.dataset.z) { el._zf = el.classList.contains('full'); el._zy = board.scrollTop; if (!el._zf) setFull(el, true); }
@@ -3466,7 +3467,7 @@ function zoomPane(el, z) {
 function zoomInline(el, z) {
   const was = el.dataset.z;
   for (const [k, q] of [['c', '.ilt'], ['o', '.iow']]) { const b = el.querySelector(q + ' .pzb'), on = z === k && was !== z; b.setAttribute('aria-pressed', on); b.title = on ? 'Vrati ostale okvire' : 'Samo ovaj okvir preko cijelog zaslona'; b.setAttribute('aria-label', b.title); }
-  if (!z || was === z) { if (!was) return; delete el.dataset.z; if (!el._zf) setInlineFull(el, false); el._icm.refresh(); return; }
+  if (!z || was === z) { if (!was) return; delete el.dataset.z; if (!el._zf) setInlineFull(el, false); else hideKb(); el._icm.refresh(); return; }
   if (!was) { el._zf = el.classList.contains('full'); if (!el._zf) setInlineFull(el, true); }
   el.dataset.z = z; el._icm.refresh();
 }
@@ -3477,6 +3478,8 @@ document.addEventListener('keydown', e => {
 }, true);
 // puni zaslon: tipkovnica smanjuje stranicu umjesto da je prekrije, pa se prikaz ne može odvući ispod nje
 function fullVP() { document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1' + (document.querySelector('.full') ? ', interactive-widget=resizes-content' : ''); }
+// povratak iz punog zaslona na dodirnom uređaju: polje gubi fokus, pa se tipkovnica zatvara
+function hideKb() { if (!matchMedia('(pointer:coarse)').matches) return false; const a = document.activeElement; if (a && a !== document.body) a.blur(); return true; }
 /* gumb: kod preko cijele stranice (i zaglavlja i bilješki) */
 function setFull(el, on) {
   if (!on && el.dataset.z) { el._zf = false; zoomPane(el, null); return; }
@@ -3484,7 +3487,7 @@ function setFull(el, on) {
   el.classList.toggle('full', on); fullVP();
   const b = el.querySelector('.fx');
   b.setAttribute('aria-pressed', on); b.title = on ? 'Vrati kod na ploču' : 'Kod preko cijele stranice'; b.setAttribute('aria-label', b.title);
-  layoutCode(el); el._cm.refresh(); el._cm.focus();
+  layoutCode(el); el._cm.refresh(); if (on || !hideKb()) el._cm.focus();
   if (!on) board.scrollTop += el.getBoundingClientRect().top - board.getBoundingClientRect().top;
   paintSoon();
 }

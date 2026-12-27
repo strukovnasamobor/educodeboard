@@ -1177,7 +1177,7 @@ function makeCode(lang, code, input = '') {
     '<span class="sc"><button class="ib2 stop" data-s="exit" title="Zaustavi izvođenje (Alt + Pause)" aria-label="Zaustavi">' + STOP + '<span class="tx">Zaustavi</span></button>' +
     '<button class="ib2" data-s="prev" title="Prethodni korak (Alt + ←), bez ulaska u funkcije (Alt + ↑), prvi korak (Alt + Home)" aria-label="Natrag">' + SPREV + '<span class="tx">Natrag</span></button>' +
     '<button class="ib2" data-s="next" title="Sljedeći korak (Alt + →), bez ulaska u funkcije (Alt + ↓), zadnji korak (Alt + End)" aria-label="Korak"><span class="tx">Korak</span>' + SNEXT + '</button>' +
-    '<button class="ib2 pri" data-s="end" title="Izvedi do kraja i izađi (Ctrl + Enter ili Shift + Enter)" aria-label="Do kraja"><span class="tx">Do kraja</span>' + PLAY + '</button></span>' +
+    '<button class="ib2 pri" data-s="end" title="Izvedi do kraja i izađi (Ctrl + Enter ili Shift + Enter)" aria-label="Nastavi"><span class="tx">Nastavi</span>' + PLAY + '</button></span>' +
     '<select aria-label="Programski jezik">' +
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>' + (k === 'ps' ? '<option value="dijag">Dijagram toka</option>' : '')).join('') +
     '</select><span class="kb"></span>' +

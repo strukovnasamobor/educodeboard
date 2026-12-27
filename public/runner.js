@@ -222,7 +222,7 @@ async function loadPy() {
     const stdLibURL = URL.createObjectURL(new Blob([bin], { type: 'application/zip' }));
     py = await loadPyodide({ indexURL: PYODIDE, stdLibURL });
   }
-  catch (x) { throw new Error('Python se nije mogao učitati (' + (x.message || x) + ').'); }
+  catch (x) { throw new Error(navigator.onLine === false ? 'Python još nije spremljen za rad bez interneta. Poveži se s internetom i pokreni ga jednom.' : 'Python se nije mogao učitati (' + (x.message || x) + ').'); }
 }
 
 /* ---------- JavaScript ---------- */

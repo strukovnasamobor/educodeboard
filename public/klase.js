@@ -125,7 +125,7 @@ function lower(code, lang, run, dst) {
   for (const c of o.M) { for (const m of c.M) { const d = D.info.ren[c.n + '.' + m.n]; if (d) m.on = d; } c.base = D.info.base[c.n]; } return o; }
 function lowerA(code, lang, run, D) { const ag = new Set(); ag.D = D; for (;;) try { return lower0(code, lang, run, ag); } catch (e) { if (!e || !e.again || ag.has(e.again)) throw e; ag.add(e.again); } }
 function lower0(code, lang, run, ag) {
-  const PS = lang === 'pseudo', P = parse(code, lang), { T, C, bad } = P; if (!C.size) return null;
+  const PS = lang === 'pseudo', P = parse(code, lang), { T, C, bad } = P; if (!C.size && !ag.all) return null;
   const S = j => (T[j] ? T[j].s : ''), id = j => !!T[j] && T[j].k === 'id', E = [], at = new Map(T.map((t, j) => [t.i, j])), NL = run && !PS ? ' ' : '\n';
   const mf = f => (run || f.acc === 'public' ? f.n : '_' + f.acc + '_' + f.n), // nastavak naziva kad klasa ima više konstruktora: _int_double (u izvođenju redni broj)
     CO = c => c.cts.filter(m => !m.cp), CP = c => c.cts.find(m => m.cp), sfx = (c, m) => { if (m.cp) return '_copy'; if (CO(c).length < 2) return ''; if (run) { const k = CO(c).indexOf(m); return k > 0 ? '_' + (k + 1) : ''; } const k = m.P.map(tkey).join('_'); return k ? '_' + k : ''; },
@@ -263,7 +263,7 @@ function lower0(code, lang, run, ag) {
   const FL = []; { let d = 0; for (let j = 0; j < T.length; j++) { const s = S(j); if (inClass0(j)) continue; if (!d && id(j) && S(j + 1) === '(') { const z = clo(T, j + 1); if (S(z + 1) === '{' && !BD.some(b => !b.il && b.a === T[z + 1].i)) { let h = j; while (h > 0 && !/^[;}]$/.test(S(h - 1)) && !/^(funkcija|potprogram)$/i.test(S(h - 1)) && !/\n\s*#[^\n]*\n\s*$/.test(code.slice(T[h - 1].e, T[h].i))) h--; FL.push({ n: s, ret: h < j ? code.slice(T[h].i, T[j].i).trim() : '', P: args(j + 1, z).map(([a, b]) => { let n = b; while (n > a && !id(n)) n--; let q = n + 1, dm = 0; while (S(q) === '[') { dm++; q = clo(T, q) + 1; } return { n: S(n), ty: n > a ? code.slice(T[a].i, T[n].i).trim() : '', dm }; }), a: T[z + 1].i, e: T[clo(T, z + 1)].e }); } } if (s === '{') d++; else if (s === '}') d--; } }
   if (!PS && RP) for (const f of FL) { const L = rix(f.P); if (L.length) RFN.set(f.n, L); }
   const FP = new Map(FL.map(f => [f.n, f])), inF = p => FL.find(f => p > f.a && p < f.e);
-  if (ag.env) return { T, own, ty, dty, FR, FP, FL, C, at, cls, BD, rty, kind, fit };
+  if (ag.env) return { T, own, ty, dty, FR, FP, FL, C, at, cls, BD, rty, kind, fit, aty, args, clo };
   for (const g of G.values()) {
     const t = ty(g[0].ty), c = C.get(t.n); if (!c || hdr(at.get(g[0].i))) continue;
     if (g[0].c) { const j = at.get(g[0].ts); let q = j; while (q > 0 && !/^(const|konstanta)$/.test(S(q)) && q > j - 3) q--; if (/^(const|konstanta)$/.test(S(q))) { for (const d of g) cons.set((d.fn || '') + ' ' + d.name, 1); if (c.cts.length || c.dtor) E.push([T[q].i, T[q + 1].i, run ? ' '.repeat(T[q + 1].i - T[q].i) : '']); } }
@@ -701,6 +701,6 @@ function wrap(tr0) {
   };
   return Object.assign(f, tr0);
 }
-self.ZKlase = { rkl, tkey, has, parse, lower, raise, run, toC, fromC, forget: () => MEM.clear() };
+self.ZKlase = { typ: c => lower0(c, 'cpp', false, Object.assign(new Set(), { env: true, all: true })), rkl, tkey, has, parse, lower, raise, run, toC, fromC, forget: () => MEM.clear() };
 if (self.ZTranslate) self.ZTranslate.translate = wrap(self.ZTranslate.translate);
 })();

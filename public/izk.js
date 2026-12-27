@@ -482,19 +482,25 @@ self.ZTranslate.translate = Object.assign(function (code, F, G, ...r) {
 }, tr0);
 /* ---------- preopterećene funkcije: zbroj(int, int) i zbroj(int, int, int) → zbroj_int_int, zbroj_int_int_int ---------- */
 const trO = self.ZTranslate.translate, MO = new Map(); if (KL) { const f1 = KL.forget; KL.forget = () => { f1(); MO.clear(); }; }
+const { msk, defs, tsf, put, ovc, unovl } = self.ZOvl;
 function ovl(code, a, b) {
-  if (!/^(cpp|java|cs)$/.test(a)) return null; const m = code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, x => x.replace(/[^\n]/g, '.'));
-  const D = [], G = new Map(), re = a === 'cpp' ? /^((?:[A-Za-z_][\w:]*(?:<[^\n;(){}]*>)?[ \t*&]+)+)([A-Za-z_]\w*)[ \t]*\(([^(){};]*)\)\s*(\{|;)/gm : /^[ \t]*((?:(?:public|private|internal|protected)\s+)*static\s+(?:[A-Za-z_][\w.]*(?:<[^\n;(){}]*>)?(?:\[\])*\s+)+)([A-Za-z_]\w*)[ \t]*\(([^(){};]*)\)\s*(\{)/gm;
-  for (const x of m.matchAll(re)) { if (/\b(?:return|else|new|template|delete)\b/.test(x[1]) || /^(main|Main)$/.test(x[2]) || a === 'cpp' && /template\s*<[^\n]*>\s*$/.test(m.slice(0, x.index))) continue; const ps = x[3].trim() && x[3].trim() !== 'void' ? x[3].replace(/<[^<>]*>/g, q => q.replace(/,/g, '_')).split(',') : [], k = ps.map(p => p.replace(/=.*/, '').replace(/\bconst\b|[&]/g, '').trim().replace(/\s*\b[A-Za-z_]\w*\s*(\[.*)?$/, (w, z, o) => (o ? z ? '[]' : '' : w)).trim()); const i = x.index + x[0].indexOf(x[2], x[1].length - 1 + (x[0].length - x[0].trimStart().length)); const d = { n: x[2], i, k, d: /=/.test(x[3]) }; D.push(d); const g = G.get(d.n) || new Map(); g.set(k.join('|'), d); G.set(d.n, g); }
-  const O = [...G].filter(([, g]) => g.size > 1); if (!O.length) return null; const E = [];
+  if (!/^(cpp|java|cs)$/.test(a)) return null; const m = msk(code), D = defs(m, a), G = new Map(); for (const d of D) { const g = G.get(d.n) || new Map(), o = g.get(d.k.join('|')); if (o) o.mn = d.mn = Math.min(o.mn, d.mn); else g.set(d.k.join('|'), d); G.set(d.n, g); }
+  const O = [...G].filter(([, g]) => g.size > 1); if (!O.length) return null;
   if (a !== 'cpp') { const cl = i => { let q = i, d = 0; for (; q >= 0; q--) { if (m[q] === '}') d++; else if (m[q] === '{' && d-- === 0) break; } return (/\bclass\s+(\w+)[^{}]*$/.exec(m.slice(0, Math.max(q, 0))) || [])[1]; }; for (const [n, g] of O) if (new Set([...g.values()].map(d => cl(d.i))).size > 1) return null; if (O.some(([, g]) => [...g.values()].some(d => !/^(Main|Program)$/.test(cl(d.i))))) return null; }
-  for (const [n, g] of O) { const A = [...g.values()], one = new Set(A.map(d => d.k.length)).size === A.length && !A.some(d => d.d); if (!one) { if (a !== 'cpp' && self.ZIzk.has(code, a)) return null; fail('funkcija ' + n + ' ima više inačica s istim brojem parametara, a one se zasad ne prevode: daj im različite nazive'); } if (/^(java|cs|cpp)$/.test(b)) continue;
-    const nn = d => n + (d.k.length ? '_' + d.k.map(t => t.replace(/\*|\[\]/g, '_p').replace(/\W+/g, '_').replace(/_+$/, '').replace(/^std_/, '')).join('_') : '_bez'); const at = new Map(D.filter(d => d.n === n).map(d => [d.i, d]));
+  const SAM = O.filter(([, g]) => { const A = [...g.values()]; return new Set(A.map(d => d.k.length)).size !== A.length || A.some(d => d.d); });
+  if (a !== 'cpp') { if (self.ZIzk.has(code, a)) return null; if (SAM.length) return { cpp: toCpp(code, a) }; }
+  const Q = /^(java|cs)$/.test(b) ? SAM : /^cpp$/.test(b) ? [] : O; if (!Q.length) return null;
+  const nn = d => d.n + tsf(d.k), E = [];
+  if (a === 'cpp') return ovc(code, m, D, new Map(Q), nn);
+  for (const [n, g] of Q) { const A = [...g.values()], at = new Map(D.filter(d => d.n === n).map(d => [d.i, d]));
     for (const x of m.matchAll(new RegExp('(?<![\\w>:.])(?:(?:Main|Program)\\.)?' + n + '\\s*\\(', 'g'))) { const i = x.index + x[0].indexOf(n, x[0].lastIndexOf('.') + 1); let d = at.get(i); if (!d) { let q = x.index + x[0].length, z = 1, c = 0, any = false; for (; q < m.length && z; q++) { const h = m[q]; if ('([{'.includes(h)) z++; else if (')]}'.includes(h)) z--; else if (h === ',' && z === 1) c++; if (z && /\S/.test(h)) any = true; } const k = any ? c + 1 : 0; d = A.find(y => y.k.length === k); } if (d) E.push([i, nn(d)]); } }
-  if (!E.length) return null; let o = '', p = 0; for (const [i, t] of E.sort((x, y) => x[0] - y[0])) { o += code.slice(p, i) + t; p = i + /^\w+/.exec(code.slice(i))[0].length; } return o + code.slice(p);
+  return E.length ? put(code, E) : null;
 }
 self.ZTranslate.translate = Object.assign(function (code, F, G, ...r) {
   const a = L0(F), b = L0(G), old = MO.get(b + '\u0001' + a + '\u0001' + nrm(code)); if (old !== undefined) return old; if (a === b) return trO(code, F, G, ...r);
-  const c = ovl(String(code), a, b); if (c === null) return trO(code, F, G, ...r); const s = trO(c, F, G, ...r); if (MO.size > 200) MO.clear(); MO.set(a + '\u0001' + b + '\u0001' + nrm(s), code); return s;
+  const c = ovl(String(code), a, b), q = c && c.cpp; let t; try { t = q ? (b === 'cpp' ? q : trO(q, 'cpp', G, ...r)) : trO(c === null ? code : c, F, G, ...r); }
+  catch (e) { const d = c !== null && a === 'cpp' && /nije moguće pročitati|podrazumijevani/.test(String(e.message)) && defs(msk(String(code)), a).find(x => x.d); if (d) throw new Error('funkcija ' + d.n + ' ima parametar sa zadanom vrijednošću, a uz više funkcija istog naziva to se zasad ne prevodi: navedi sve argumente u pozivu'); throw e; }
+  const t0 = t; if (b === 'cpp') t = unovl(t, b); if (c === null && t === t0) return t;
+  if (MO.size > 200) MO.clear(); MO.set(a + '\u0001' + b + '\u0001' + nrm(t), code); return t;
 }, trO);
 })();

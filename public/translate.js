@@ -4827,6 +4827,8 @@ function translate0(code, from, to, old) {
     }
     const raw = code; code = strNorm(code, from);
     if (self.ZDyn.uses(code, from)) try { return self.ZDyn.translate(code, from, to, raw); } catch (x) { if (x.dyn && !/\b(?:new|malloc|calloc|realloc|delete|novi)\b/.test(code)) x.message = x.message.replace(' uz dinamičku memoriju', ''); throw x; }
+    // C: "a" + f(x) gdje f vraća tekst: stari prevoditelj to ne zna složiti
+    if (to === 'c' && from !== 'c') { const ms = stMask(code), F = [...ms.matchAll(/(?:^|\n)[ \t]*(?:(?:public|private|internal|static)[ \t]+)*(?:funkcija[ \t]+)?(?:string|String|znakovi)[ \t]+([\p{L}_][\p{L}\p{N}_]*)[ \t]*\(/gu)].map(x => x[1]); if (F.length && new RegExp('\\([^;\\n]*(?:\\+\\s*(?:' + F.join('|') + ')\\s*\\(|(?<![\\p{L}\\p{N}_])(?:' + F.join('|') + ')\\s*\\([^;()]*\\)\\s*\\+)', 'u').test(ms)) try { return self.ZDyn.translate(code, from, to, raw); } catch (x) { /* prijašnji put */ } }
     if (self.ZDyn.extra(code, from)) try { return self.ZDyn.translate(code, from, to, raw); } catch (x) { if (!x.dyn || /ne zna duljinu/.test(x.message)) throw x; if (!/(?<!\w)switch\s*\(/.test(code)) try { return translate0(code, from, to, true); } catch (y) { /* javlja se prva greška */ } if (x.dyn) x.message = x.message.replace(' uz dinamičku memoriju', ''); throw x; }
     if (self.ZDyn.selfRef(code, from)) throw new Error('povezane liste i stabla prevode se iz C-a, C++-a i pseudokoda');
   }
@@ -4969,5 +4971,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-31d' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-31e' };
 })();

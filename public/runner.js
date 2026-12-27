@@ -17,7 +17,9 @@ importScripts('names.js');
 importScripts('files.js');
 importScripts('konst.js');
 importScripts('stat.js');
-importScripts('oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js');
+importScripts('oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js');
+// preopterećene funkcije dobivaju zasebne nazive samo tijekom izvođenja; poruke i koraci nose prave
+let OVB = null; const post0 = self.postMessage; self.postMessage = (m, ...r) => post0.call(self, OVB && m && m.t !== 'out' ? OVB(m) : m, ...r);
 let KLV = null; // klase u programu koji se izvodi
 let STV = null; // statičke varijable funkcija u programu koji se izvodi
 // cout << decimalni broj: kao u C++-u (%g, 6 značajnih znamenki): 1.33333, 2.5, 1e+06, 1e-05
@@ -124,6 +126,7 @@ onmessage = async e => {
   }
   ENC = false; KLV = null; self.zbVis = null;
   if (/^(c|cpp|java|cs)$/.test(lang) && /[^\x00-\x7f]/.test(code)) { const x = encIds(code, e.data.check); ENC = x !== code && !e.data.check; code = x; }
+  OVB = null; if (!e.data.check && lang === 'cpp') { const o = self.ZOvl.run(code); if (o) { code = o.code; OVB = o.back; } }
   if (!e.data.check && (/^(cpp|pseudo)$/.test(lang) || lang === 'c' && /\benum\b/.test(code) && !/\b_vptr\b/.test(code))) { KLV = self.ZKlase.run(code, lang); if (KLV) code = KLV.code; self.zbVis = KLV && KLV.vis ? KLV.vis(lang === 'pseudo') : null; }
   if (!e.data.check && lang === 'c' && /\b_vptr\b/.test(code)) { if (/\benum\b/.test(code)) try { code = self.ZKlase.enumC(code); } catch { /* poruku daje JSCPP */ } KLV = self.ZOop.runC(code, self.ZKonst.toks); if (KLV) code = KLV.code; }
   if (lang === 'pseudo' && !e.data.check) code = psFNorm(self.ZKonst.blank(code));

@@ -174,7 +174,7 @@
     cs: W('if else while for foreach do switch struct int double float long short byte char bool string void public private protected static class new return break continue case default true false null this using namespace var try catch finally throw in'),
     js: W('if else while for do switch let const var function return break continue case default true false null undefined new class this of in try catch finally throw'),
     py: W('if elif else while for def return break continue pass True False None import from class lambda try except finally with as global nonlocal in'),
-    ps: W('klasa konstruktor javni javna privatni privatna zaštićeni zaštićena konstantna ovaj konstanta statički ako inače dok za svaki u funkcija struktura ulaz izlaz ispis početak kraj vrati do korakom činiti onda je cijeli mali_cijeli veliki_cijeli pozitivni_cijeli pozitivni_mali_cijeli pozitivni_veliki_cijeli decimalni realni znak znakovi logički par ntorka datoteka istina laž novi obriši NULL').map(x => x.replace(/_/g, ' '))
+    ps: W('klasa konstruktor destruktor statička javni javna privatni privatna zaštićeni zaštićena konstantna ovaj konstanta statički ako inače dok za svaki u funkcija struktura ulaz izlaz ispis početak kraj vrati do korakom činiti onda je cijeli mali_cijeli veliki_cijeli pozitivni_cijeli pozitivni_mali_cijeli pozitivni_veliki_cijeli decimalni realni znak znakovi logički par ntorka datoteka istina laž novi obriši NULL').map(x => x.replace(/_/g, ' '))
   };
   const OPW = { c: W('sizeof'), cpp: W('sizeof new delete'), java: W('instanceof new'), cs: W('is as new typeof sizeof'), js: W('typeof instanceof new delete in'), py: W('and or not in is'), ps: W('div mod ili ne I') };
   const BI = {
@@ -388,7 +388,7 @@
     const tok = cm.getTokenAt(cur);
     if (tok && /string|comment|meta/.test(tok.type || '')) return null;
     // iza točke ili -> : članovi strukture, vectora, stringa …
-    if (window.ZMembers && /(\.|->)[\p{L}\p{N}_$]*$/u.test(before)) {
+    if (window.ZMembers && /(\.|->|::)[\p{L}\p{N}_$]*$/u.test(before)) {
       let M = null; try { M = ZMembers.at(lang, cm.getValue(), cm.indexFromPos(cur)); } catch (e) { M = null; }
       if (M) return { kind: 'mem', word: M.word, ch: M.ch, items: M.items };
     }

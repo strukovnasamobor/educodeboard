@@ -1565,7 +1565,7 @@ function cppPre(code) {
 // greška u retku dodanog primjerka predloška: broj retka predloška
 const tplErr = (x, map) => { if (map && x && typeof x.message === 'string') x.message = x.message.replace(/^(\d+)(?=:\d+)/, l => map[l] || l); return x; };
 // pseudokod s dinamičkom memorijom (novi, obriši, NULL) izvodi se kao C++; retci ostaju isti
-function pDyn(code) { if (/(?<![\p{L}\p{N}_])_zp_(?:ulb|isb)\(/u.test(code)) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (!self.ZDyn) { if (!/novi|obri|NULL|promijeni|struktura|vektor/.test(code)) return false; importScripts('dyn.js'); } return self.ZDyn.uses(code, 'pseudo'); }
+function pDyn(code) { if (/(?:^|[;{\n])[ \t]*(?!(?:ispis|izlaz|ulaz|vrati|obri[šs]i|do|dok|ako|je)(?![\p{L}]))[\p{L}_][\p{L}\p{N}_]*[ \t]+\*[ \t]*[\p{L}_][\p{L}\p{N}_]*[ \t]*\[[^\]\n]+\][ \t]*(?:[;,=]|\/\/|\r?\n|$)/u.test(code) || /(?<![\p{L}\p{N}_])_zp_(?:ulb|isb)\(/u.test(code)) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (!self.ZDyn) { if (!/novi|obri|NULL|promijeni|struktura|vektor/.test(code)) return false; importScripts('dyn.js'); } return self.ZDyn.uses(code, 'pseudo'); }
 function pDynMap(TP) { const K = self.ZDyn.K, o = TP.map || {}, m = {}; TP.code.split('\n').forEach((l, i) => { const n = o[i + 1] || i + 1; m[i + 1] = Math.max(1, n - K); }); TP.map = m; return TP; }
 function pDynErr(x) { if (x && typeof x.message === 'string') x.message = self.ZDyn.dec(x.message).replace(/ReferenceError|variable (\S+) does not exist/g, (m, n) => (n ? 'nepoznato ime ' + n : m)); return x; }
 // for (tip x : polje), predlošci struktura i predlošci s pokazivačima postaju običan C++ (ZDyn.forRun)
@@ -3836,6 +3836,8 @@ function cppStructs(code) {
     eds.push([x.index, semi + 1, blank(x.index, semi + 1) + (vars ? ' ' + names[0] + ' ' + vars + ';' : '')]);
   }
   if (!order.length) return code;
+  // član čiji je tip zapisan nazivom iz typedef
+  for (const d of order) for (const f of d.fields) if (defs[f.type]) f.type = defs[f.type].name;
   // tekst unutar definicije se ne obrađuje dalje
   code = edit(code, eds); m = maskC(code);
   const SN = Object.keys(defs).join('|'), e2 = [];
@@ -3864,9 +3866,13 @@ function cppStructs(code) {
   };
   // Ime *p;  →  Ime *p = __zbnull;
   const eP = [];
-  for (const x of m.matchAll(new RegExp('(^|[;{}]\\s*|\\n\\s*)(?:' + SN + ')\\s*\\*\\s*\\w+((?:\\s*,\\s*\\*\\s*\\w+)*)\\s*(?=;)', 'g'))) {
+  for (const x of m.matchAll(new RegExp('(^|[;{}]\\s*|\\n\\s*)(?:' + SN + ')\\s*\\*\\s*\\w+(?:\\s*\\[\\s*\\w+\\s*\\])?((?:\\s*,\\s*\\*\\s*\\w+(?:\\s*\\[\\s*\\w+\\s*\\])?)*)\\s*(?=;)', 'g'))) {
     const a = x.index + x[1].length, b = x.index + x[0].length;
-    eP.push([a, b, code.slice(a, b).replace(/(\*\s*\w+)(?=\s*(?:,|$))/g, '$1 = __zbnull')]);
+    eP.push([a, b, code.slice(a, b).replace(/(\*\s*\w+)(\s*\[\s*(\w+)\s*\])?(?=\s*(?:,|$))/g, (w, v, d, n) => {
+      // Ime *r[3];  →  polje praznih pokazivača; veličina je broj ili konstanta
+      if (!d) return v + ' = __zbnull'; const z = /^\d+$/.test(n) ? +n : +(new RegExp('\\bconst\\s+(?:int|long|unsigned)\\s+' + n + '\\s*=\\s*(\\d+)\\s*;|#[ \\t]*define[ \\t]+' + n + '[ \\t]+(\\d+)').exec(m) || []).slice(1).find(Boolean);
+      return z > 0 && z <= 5000 ? v + d + ' = {' + Array(z).fill('__zbnull').join(', ') + '}' : w;
+    })]);
   }
   code = edit(code, noOverlap(eP)); m = maskC(code);
   // deklaracija Ime b = Ime(); i Ime b = Ime{…};  →  Ime b = {}; i Ime b = {…};
@@ -4169,7 +4175,7 @@ self.__zbStructLoad = rt => {
   const tyOf = f => (/^__zbv\d/.test(f.type) ? rt.simpleType(f.type) : f.type === 'string' ? rt.__zbStrT : rt.__zbSt[f.type] ? rt.__zbSt[f.type].t : prim(f.type) || rt.intTypeLiteral);
   const field = f => {
     if (!f.dims.length) { const x = one(f, () => tyOf(f)); x.left = true; return x; }
-    const mkArr = (ds) => { const n = ds[0], et = tyOf(f); const tgt = []; for (let i = 0; i < n; i++) { const e = ds.length > 1 ? mkArr(ds.slice(1)) : one(f); e.left = true; tgt.push(e); } return rt.val(rt.arrayPointerType(ds.length > 1 ? tgt[0].t : et, n), rt.makeArrayPointerValue(tgt, 0), true); };
+    const mkArr = (ds) => { const n = ds[0], et = f.ptr ? ptrT(f, tyOf(f)) : tyOf(f); const tgt = []; for (let i = 0; i < n; i++) { const e = ds.length > 1 ? mkArr(ds.slice(1)) : one(f, () => tyOf(f)); e.left = true; tgt.push(e); } return rt.val(rt.arrayPointerType(ds.length > 1 ? tgt[0].t : et, n), rt.makeArrayPointerValue(tgt, 0), true); };
     return mkArr(f.dims);
   };
   const build = name => { const d = rt.__zbSt[name].def, mm = {}; for (const f of d.fields) mm[f.name] = field(f); return { t: rt.__zbSt[name].t, v: { members: mm }, left: false }; };

@@ -727,7 +727,7 @@ const MENU = [['ps'], ['dijag'], ['c'], ['cpp'], ['cs'], ['java'], ['js'], ['py'
 
 /* pseudocode highlighting */
 CodeMirror.defineMode('pseudo', () => {
-  const KW = new Set(['početak', 'pocetak', 'statički', 'statička', 'statičko', 'staticki', 'staticka', 'staticko', 'kraj', 'ulaz', 'izlaz', 'ispis', 'za', 'do', 'korakom', 'činiti', 'ciniti', 'čini', 'cini', 'dok', 'je', 'ako', 'onda', 'inače', 'inace', 'funkcija', 'potprogram', 'vrati', 'svaki', 'struktura', 'novi', 'obriši', 'obrisi', 'konstanta', 'klasa', 'konstruktor', 'ovaj', 'javni', 'javna', 'javno', 'privatni', 'privatna', 'privatno', 'zaštićeni', 'zaštićena', 'zaštićeno', 'zasticeni', 'zasticena', 'zasticeno', 'konstantna', 'konstantni', 'konstantno']);
+  const KW = new Set(['početak', 'pocetak', 'statički', 'statička', 'statičko', 'staticki', 'staticka', 'staticko', 'kraj', 'ulaz', 'izlaz', 'ispis', 'za', 'do', 'korakom', 'činiti', 'ciniti', 'čini', 'cini', 'dok', 'je', 'ako', 'onda', 'inače', 'inace', 'funkcija', 'potprogram', 'vrati', 'svaki', 'struktura', 'novi', 'obriši', 'obrisi', 'konstanta', 'klasa', 'konstruktor', 'destruktor', 'ovaj', 'javni', 'javna', 'javno', 'privatni', 'privatna', 'privatno', 'zaštićeni', 'zaštićena', 'zaštićeno', 'zasticeni', 'zasticena', 'zasticeno', 'konstantna', 'konstantni', 'konstantno']);
   const OP = new Set(['div', 'mod', 'ili', 'ne', 'istina', 'laž', 'laz', 'null']);
   const TY = new Set(['cijeli', 'znak', 'znakovi', 'decimalni', 'realni', 'logički', 'logicki', 'par', 'ntorka', 'vektor', 'datoteka']);
   const FN = new Set(['sqrt', 'sqr', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'min', 'max', 'rand', 'PI', 'decimale', 'duljina', 'sortiraj', 'obrni', 'ima_ulaza', 'veličinaod', 'promijeni', 'ponovi']);
@@ -741,7 +741,7 @@ const tok = (st, s0) => {
       // mali cijeli, veliki cijeli, pozitivni cijeli … (mali, veliki i pozitivni sami za sebe su obična imena)
       if (/^(?:pozitivni|mali|veliki)$/.test(w) && st.match(/^\s+(?:(?:mali|veliki)\s+)?(?:cijeli|znak)(?![\p{L}\p{N}_])/u, false)) return 'type';
       if (/^[.>]$/.test(s0 && s0.last || '') && FF.has(w)) return 'variable';
-      if (KW.has(w.toLowerCase()) && !(/^(?:javn|privatn|za[šs]ti)/i.test(w) && !st.match(/^\s+[\p{L}_]/u, false)) && !(/^(?:konstruktor|ovaj)$/i.test(w) && !st.match(/^\s*[(;,)\-.]/, false))) return 'keyword';
+      if (KW.has(w.toLowerCase()) && !(/^(?:javn|privatn|za[šs]ti)/i.test(w) && !st.match(/^\s+[\p{L}_]/u, false)) && !(/^(?:konstruktor|destruktor|ovaj)$/i.test(w) && !st.match(/^\s*[(;,)\-.]/, false))) return 'keyword';
       if (TY.has(w.toLowerCase())) return 'type';
       if (OP.has(w.toLowerCase()) || w === 'I') return 'operator-word';
       if (FN.has(w) || FF.has(w) && st.match(/^\s*\(/, false) || /^(?:dodavanje|(?:čitanje_pisanje|čitanje|pisanje)(?:_nakraj|_kraj|_odbaci|_binarna)*)$/.test(w) && st.match(/^\s*\)/, false)) return 'builtin';
@@ -2770,7 +2770,7 @@ function headerParts(text, lang) {
 // tipovi varijabli iz izvornog koda: ključ funkcija\0ime → { t, arg, st }; glob = imena izvan svih funkcija
 function varTypes(lang, code) {
   // klase: tipovi iz svedenog programa, pod imenima metoda i s *this
-  const KL = ZKlase.run(code, lang); if (KL) { const q = varTypes(lang, KL.code), R = new Map(); for (const [k, o] of q.res) { let [f, n] = k.split('\u0000'); if (KL.HID.has(f)) continue; const rf = /^_ref_/.test(n); if (rf && o.t) o.t = o.t.replace(/\*$/, '&'); if (n === '_this') { n = lang === 'ps' ? 'ovaj' : 'this'; o.arg = false; } R.set(KL.lab(f) + '\u0000' + n.replace(/^_ref_/, ''), o); } return { res: R, glob: q.glob }; }
+  const KL = ZKlase.run(code, lang); if (KL) { const q = varTypes(lang, KL.code), R = new Map(); for (const [k, o] of q.res) { let [f, n] = k.split('\u0000'); if (KL.HID.has(f) || /^(?:_r|_i)$/.test(n)) continue; const sv = !f && KL.SV.get(n); if (sv) { const w = lang === 'ps' ? 'statički' : 'static'; o.k = o.k ? (lang === 'ps' ? 'statička ' : 'static ') + o.k : w; R.set(sv[1] + '\u0000' + sv[0], o); continue; } const rf = /^_ref_/.test(n); if (rf && o.t) o.t = o.t.replace(/\*$/, '&'); if (n === '_this') { n = lang === 'ps' ? 'ovaj' : 'this'; o.arg = false; } R.set(KL.lab(f) + '\u0000' + n.replace(/^_ref_/, ''), o); } return { res: R, glob: q.glob }; }
   const res = new Map(), glob = new Set(), put = (f, n, o) => { const id = f + '\u0000' + n; if (lang === 'ps' && o.t) o.t = o.t.replace(/^(?:(?:pozitivni|mali|veliki)_)+/, w => w.replace(/_/g, ' ')); if (!res.has(id)) res.set(id, o); };
   let c = code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, m => '"' + ' '.repeat(Math.max(0, m.length - 2)) + '"');
   c = lang === 'py' ? c.replace(/#.*$/gm, m => ' '.repeat(m.length)) : c.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '));
@@ -2893,8 +2893,8 @@ function hasFns(lang, code) {
 const ptrHtml = (v, kind) => kind === 'p' && /::&/.test(v) ? '<b class="pt">' + esc(v) + '</b>' : esc(v);
 const PARTNAME = { 3: ['inicijalizacija', 'uvjet', 'promjena'], 1: ['uvjet'] };
 // mjesta poziva name(...) u retku (bez nizova znakova), sa zagradama u ravnoteži
-function callRanges(txt, name) {
-  const res = [], re = new RegExp('(^|[^\\w.])(' + name.replace(/[$]/g, '\\$') + ')\\s*\\(', 'g');
+function callRanges(txt, name, met) {
+  const res = [], re = new RegExp((met ? '(^|[^\\w])(' : '(^|[^\\w.])(') + name.replace(/[$]/g, '\\$') + ')\\s*\\(', 'g');
   const mask = txt.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, m => ' '.repeat(m.length));
   let m;
   while ((m = re.exec(mask))) {
@@ -2972,7 +2972,7 @@ function showStep(el, k, quiet) {
       const done = new Map();
       for (const [ln, name, occ, val] of s.r) {
         if (ln < 1 || ln > cm.lineCount()) continue;
-        const rr = callRanges(cm.getLine(ln - 1), name);
+        const mn = name.replace(/^.*::/, ''), rr = callRanges(cm.getLine(ln - 1), mn, mn !== name); if (mn !== name) for (const q of rr) { const p = /(?:[\p{L}_][\p{L}\p{N}_]*(?:\[[^\]]*\])*(?:\.|->|::))+$/u.exec(cm.getLine(ln - 1).slice(0, q[0])); if (p) q[0] -= p[0].length; }
         const w = document.createElement('span'); w.className = 'zb-rv'; w.textContent = val; w.title = name + '(…) vraća ' + val;
         if (!rr.length) { T.rv.push(cm.setBookmark({ line: ln - 1, ch: cm.getLine(ln - 1).length }, { widget: Object.assign(w, { textContent: ' → ' + val }) })); continue; }
         const [ra, rb] = rr[occ % rr.length], id = ln + ':' + ra;
@@ -4282,8 +4282,20 @@ const embCode = (u, n) => '<iframe src="' + u.replace('#p=1', '#e=1' + (document
 let embNo = 0;
 const embHref = u => { for (const a of document.querySelectorAll('a.eo')) a.href = u; };
 async function embLink() {
-  const k = ++embNo, el = ONE() && board.querySelector(':scope > .cb, :scope > .il');
+  embPy(); const k = ++embNo, el = ONE() && board.querySelector(':scope > .cb, :scope > .il');
   try { const u = await boardLink(true, el ? { n: EMB.n, b: [nodeData(el)] } : undefined); if (k === embNo) embHref(u); } catch {}
+}
+// Python u ugrađenom kodu preuzima se odmah (u pozadini), da prvo pokretanje ne čeka i da radi i bez interneta
+let embPyOn = false;
+async function embPy() {
+  if (embPyOn || !EMB || /claude|anthropic/.test(location.hostname) || ![...board.querySelectorAll('.cb,.il')].some(e => (nodeData(e) || {}).l === 'py')) return;
+  embPyOn = true; const S = navigator.serviceWorker;
+  try {
+    if (S && !S.controller) await Promise.race([new Promise(f => S.addEventListener('controllerchange', f, { once: true })), new Promise(f => setTimeout(f, 15000))]);
+    const get = async () => { for (const f of ['pyodide.js', 'pyodide-lock.json', 'pyodide.asm.js', 'python_stdlib.txt', 'pyodide.asm.wasm']) { const u = new URL('py/' + f, location.href).href; if (self.caches && await caches.match(u)) continue; const r = await fetch(u, { priority: 'low' }); if (!r.ok) throw 0; await r.arrayBuffer(); } };
+    // više okvira na istoj stranici: preuzima samo jedan
+    if (navigator.locks) await navigator.locks.request('ecb-py', get); else await get();
+  } catch { embPyOn = false; }
 }
 async function embStart() {
   const m = /^#e(?:=|%3D)(\d)[ld]([\w-]*)/i.exec(location.hash), C = document.body.classList; let o = null, bad = 'Kod za ugradnju je oštećen ili nije potpun. Kopiraj ga ponovno u cijelosti.';
@@ -4296,8 +4308,9 @@ async function embStart() {
   document.title = o.n + ' · EduCodeBoard';
   store.set('p:' + o.n, { notes: o.k, blocks: one ? X : o.blocks }); openBoard(o.n); bname.disabled = true; embHref(SITE + '#p=1' + m[2]);
   if (one) { const el = board.querySelector(':scope > .cb, :scope > .il'); if (el._cm) { el.classList.add('full'); fullVP(); layoutCode(el); el._cm.refresh(); } for (const b of el.querySelectorAll('.fx,.ifx')) { b.title = 'Cijeli zaslon'; b.setAttribute('aria-label', b.title); b.removeAttribute('aria-pressed'); } }
-  setNotes(notesFr, true); layoutSoon();
+  setNotes(notesFr, true); layoutSoon(); embPy();
 }
+addEventListener('online', embPy);
 if (EMB) { $('#eoB').insertAdjacentHTML('afterbegin', OPENI); if (!document.fullscreenEnabled) document.body.classList.add('nofs'); } else $('#eoB').remove();
 let lastLink = '', linkBusy = false;
 async function openLink(s) {

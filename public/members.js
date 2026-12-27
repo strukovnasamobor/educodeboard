@@ -134,7 +134,7 @@
   const targs = t => { const i = t.indexOf('<'), j = t.lastIndexOf('>'); return i < 0 ? [] : splitTop(t.slice(i + 1, j)); };
 
   function env(lang, src, pos) {
-    const M = mask(src, lang), C = /^(c|cpp|cs|java|ps)$/.test(lang), S = new Map(), F = new Map(); let KC = null;
+    const M = mask(src, lang), C = /^(c|cpp|cs|java|ps)$/.test(lang), S = new Map(), F = new Map(), SM = new Map(); let KC = null;
     let deep = 0;
     /* strukture i klase: ime → [{ n, ty, args }] */
     const fnArgs = s => splitTop(s).map(p => p.replace(/=.*$/, '').trim()).filter(p => p && p !== 'void');
@@ -167,8 +167,9 @@
       for (const m of M.matchAll(new RegExp('(?:^|[;{}\\n]|funkcija|potprogram)\\s*' + MOD + '(' + TY + '\\s*[*&]*)\\s*(?<![\\p{L}\\p{N}_])(' + ID + ')\\s*\\([^()]*\\)\\s*\\{', 'gu'))) if (!NOT.has(m[1].trim()) && !NOT.has(m[2])) F.set(m[2], clean(m[1]));
       // klase: privatni članovi nude se samo u metodama te klase
       if (/^(cpp|ps)$/.test(lang) && self.ZKlase && self.ZKlase.has(src, lang)) try {
-        const KP = self.ZKlase.parse(src, lang === 'ps' ? 'pseudo' : lang); KC = q => { for (const c of KP.C.values()) { if (q > c.a && q < c.end) return c.n; for (const m of [c.ctor, ...c.M]) if (m && m.out && q > m.out.a && q < m.out.e) return c.n; } return ''; };
-        const w = KC(pos); for (const c of KP.C.values()) { const ok = x => w === c.n || x.acc === 'public', cp = p => (p.ty + ' ' + p.n).replace(/\s+/g, ' '); S.set(c.n, [...c.F.filter(ok).map(f => ({ n: f.n, ty: f.ty + '*'.repeat(f.p) + '[]'.repeat(f.dm), args: null })), ...c.M.filter(ok).map(m => ({ n: m.n, ty: m.ret === 'void' ? '' : m.ret, args: m.P.map(cp).join(', ') }))]); }
+        const KP = self.ZKlase.parse(src, lang === 'ps' ? 'pseudo' : lang); KC = q => { for (const c of KP.C.values()) { if (q > c.a && q < c.end) return c.n; for (const m of [...c.cts, c.dtor, ...c.M]) if (m && m.out && q > m.out.a && q < m.out.e) return c.n; } return ''; };
+        const w = KC(pos); for (const c of KP.C.values()) { const ok = x => w === c.n || x.acc === 'public', cp = p => (p.ty + ' ' + p.n + (p.def === undefined ? '' : ' = ' + p.def)).replace(/\s+/g, ' '), ff = f => ({ n: f.n, ty: f.ty.replace(/(?<![\p{L}])(?:static|inline)\s+/gu, '') + '*'.repeat(f.p) + '[]'.repeat(f.dm), args: null }), mm = m => ({ n: m.n, ty: m.ret === 'void' ? '' : m.ret, args: m.P.map(cp).join(', ') }), ps = lang === 'ps';
+          SM.set(c.n, { w: w === c.n, st: [...c.SF.filter(ok).map(ff), ...c.M.filter(m => m.st && ok(m)).map(mm)], out: ps ? [] : [...c.SF.filter(f => !f.out).map(ff), ...[...c.cts, ...(c.dtor ? [c.dtor] : []), ...c.M].filter(m => !m.out && m.proto).map(m => ({ ...mm(m), n: m.dt ? '~' + c.n : m.ct ? c.n : m.n, args: m.P.map(p => (p.ty + ' ' + p.n).replace(/\s+/g, ' ')).join(', ') }))] }); S.set(c.n, [...c.F.filter(ok).map(ff), ...c.M.filter(ok).map(mm)]); }
       } catch (e) { }
     } else if (lang === 'js') {
       for (const m of M.matchAll(new RegExp('\\bclass\\s+(' + ID + ')(?:\\s+extends\\s+(' + ID + '))?\\s*\\{', 'gu'))) {
@@ -392,7 +393,7 @@
       }
       return st ? '\u0000' + st : t;
     }
-    return { M, S, typeAt, membersOf, elem, varT };
+    return { M, S, SM, typeAt, membersOf, elem, varT };
   }
 
   function at(lang, src, pos) {
@@ -400,6 +401,13 @@
     const line0 = src.lastIndexOf('\n', pos - 1) + 1;
     let i = pos; while (i > line0 && IDC.test(src[i - 1])) i--;
     const word = src.slice(i, pos); if (/^\d/.test(word)) return null;
+    const sc = /^(?:cpp|ps)$/.test(lang) && new RegExp('(?<![\\p{L}\\p{N}_])(' + ID + ')\\s*::\\s*$', 'u').exec(src.slice(line0, i));
+    if (sc) { // Tocka:: → statički članovi; ispred funkcija (izvan klase) metode koje još nisu napisane
+      const E = env(lang, src.slice(0, i) + 'x' + src.slice(pos), pos), c = E.SM.get(sc[1]); if (!c || /[\u00a7 ]/.test(E.M[line0 + sc.index])) return null;
+      let d = 0; for (const x of E.M.slice(0, line0 + sc.index)) if (x === '{') d++; else if (x === '}') d--;
+      const L = !d && lang === 'cpp' && !/=/.test(src.slice(line0, i)) ? c.out : c.st; if (!L.length) return null;
+      return { word, ch: i - line0, items: L.map((x, k) => ({ label: x.n, kind: x.args !== null ? 'funkcija: (' + x.args + ')' : 'svojstvo' + (x.ty ? ': ' + x.ty : ''), text: x.n, grp: k, mem: true })) };
+    }
     const m = /(\.|->)$/.exec(src.slice(line0, i)); if (!m) return null;
     if (m[1] === '->' && !/^(c|cpp|ps)$/.test(lang)) return null;
     const dot = i - m[1].length, E = env(lang, src.slice(0, i) + word + src.slice(pos), pos);

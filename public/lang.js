@@ -1498,7 +1498,7 @@ function cppTpl(code, mode) {
   if (!T.length) return { code, map: null };
   const byName = {}; for (const t of T) (byName[t.name] = byName[t.name] || []).push(t);
   // tipovi varijabli (najprije u funkciji poziva, zatim u cijelom kodu) i povratni tipovi funkcija
-  const TY = '(?:const\\s+)?(?:unsigned\\s+|signed\\s+)?(?:long\\s+long|long\\s+double|long|short|int|double|float|char|bool|string|(?:vector|pair|set|map|deque|stack|queue)\\s*<[^;(){}]*?>)';
+  const TY = '(?:const\\s+)?(?:unsigned\\s+|signed\\s+)?(?:long\\s+long|long\\s+double|long|short|int|double|float|char|bool|string|(?:vector|list|pair|set|map|deque|stack|queue)\\s*<[^;(){}]*?>)';
   const declsIn = s => {
     const env = {};
     for (const d of s.matchAll(new RegExp('(?:^|[;{}(,]|\\n)\\s*(' + TY + ')\\s+([^;(){}]*?)(?=[;){]|$)', 'gm'))) {
@@ -1523,7 +1523,7 @@ function cppTpl(code, mode) {
     if ((c = e.match(/^static_cast\s*<([^<>]+)>/))) return c[1].trim();
     if ((c = e.match(/^&\s*([A-Za-z_]\w*)$/))) { const t = vt(c[1], env); return t ? t + '*' : null; }
     if ((c = e.match(/^([A-Za-z_]\w*)$/))) return vt(c[1], env);
-    if ((c = e.match(/^([A-Za-z_]\w*)\s*\[[^\]]*\]$/))) { const t = vt(c[1], env); return t ? (t === 'string' ? 'char' : t.replace(/\*$/, '').replace(/^vector\s*<\s*(.+?)\s*>$/, '$1')) : null; }
+    if ((c = e.match(/^([A-Za-z_]\w*)\s*\[[^\]]*\]$/))) { const t = vt(c[1], env); return t ? (t === 'string' ? 'char' : t.replace(/\*$/, '').replace(/^(?:vector|list)\s*<\s*(.+?)\s*>$/, '$1')) : null; }
     if ((c = e.match(/^([A-Za-z_]\w*)\s*\(/)) && fns[c[1]] && closeOfP(e, e.indexOf('(')) === e.length - 1) return fns[c[1]];
     if (/\.\s*(size|length)\s*\(\s*\)$/.test(e)) return 'int';
     // izraz: tekst, double (decimalni broj ili double varijabla) ili int

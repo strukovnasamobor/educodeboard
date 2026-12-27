@@ -706,6 +706,7 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 <script src="ovl.js"></script>
 <script src="zad.js"></script>
 <script src="izk.js"></script>
+<script src="lis.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
 <script src="flow.js"></script>
@@ -1312,17 +1313,19 @@ function makeCode(lang, code, input = '') {
         try { ps = old === 'ps' ? src : ZTranslate.translate(src, old, 'ps'); }
         catch (err) { sel.value = old; toast('Prijevod u dijagram toka nije uspio: ' + String(err.message || err).slice(0, 140), null); return; }
         el.dataset.lang = 'ps'; cm.setOption('mode', LANGS.ps.mode);
-        ZFlow.attach(el, ZFlow.fromPseudo(ps));
+        ZFlow.attach(el, ZFlow.fromPseudo(ps)); el._dg = { t: ZFlow.toPseudo(el._flow), l: old, src, v: TRV() };
         el._tv = null; layoutCode(el); save();
         toast('Kod preveden: ' + LANGS[old].name + ' → dijagram toka', undo);
         return;
       }
       let res;
-      try { res = nl === 'ps' ? src : ZTranslate.translate(src, 'ps', nl); }
+      // dijagram koji nije mijenjan vraća se u točno onaj kod iz kojeg je nastao
+      const dg = el._dg && el._dg.v === TRV() && el._dg.t === ZFlow.toPseudo(el._flow) ? el._dg : null;
+      try { res = dg && dg.l === nl ? dg.src : nl === 'ps' ? src : ZTranslate.translate(src, 'ps', nl); }
       catch (err) { sel.value = 'dijag'; toast('Prijevod u ' + LANGS[nl].name + ' nije uspio: ' + String(err.message || err).slice(0, 140), null); return; }
       ZFlow.detach(el);
       el.dataset.lang = nl; cm.setOption('mode', LANGS[nl].mode); cm.setValue(res);
-      el._tv = null; layoutCode(el); cm.refresh(); save();
+      el._tv = dg ? { _v: TRV(), [dg.l]: dg.src, [nl]: res } : null; layoutCode(el); cm.refresh(); save();
       toast('Dijagram toka preveden: → ' + LANGS[nl].name, undo);
       return;
     }
@@ -1573,6 +1576,7 @@ function completeProgram(lang, code) {
     if (has(/\b(pair|make_pair)\b/)) inc.push('utility');
     if (has(/\b(tuple|make_tuple|tie|get\s*<)/)) inc.push('tuple');
     if (has(/\bvector\s*</)) inc.push('vector');
+    if (has(/\blist\s*</)) inc.push('list');
     return inc.map(i => '#include <' + i + '>').join('\n') + '\nusing namespace std;\n\n' + (fns ? fns + '\n\n' : '') + 'int main()\n{\n' + ind(body, 4) + '\n\n    return 0;\n}';
   }
   if (lang === 'java') {

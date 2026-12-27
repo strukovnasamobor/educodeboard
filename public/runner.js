@@ -143,13 +143,16 @@ onmessage = async e => {
   if (lang === 'js') code = jsMod(code);
   if (/^(java|cs|js)$/.test(lang)) { XL = lang; OPENW = new Set(); Math.trunc = lang === 'js' ? TRUNC : truncZ; }
   // provjera sintakse (zaseban radnik, program se ne izvodi)
-  if (e.data.check) { let errs = []; try { errs = await checkSyntax(lang, code); } catch (x) { errs = []; } postMessage({ t: 'check', id: e.data.id, errs, py: lang === 'py' }); return; }
+  if (e.data.check) { let errs = []; try { errs = await checkSyntax(lang, lang === 'cpp' ? cTern(code) : code); } catch (x) { errs = []; } postMessage({ t: 'check', id: e.data.id, errs, py: lang === 'py' }); return; }
   const t0 = performance.now();
   let ok = true;
   FS.init(e.data.files, e.data.bin);
   self.__zbInl = !!e.data.inline;
   if (e.data.inline && usesFiles(lang, code)) { err('Datoteke rade samo u blok kodu: pretvori ovaj kod u blok kod.'); postMessage({ t: 'done', ok: false, ms: 0 }); return; }
   inPos = 0; self.__zbScanf = null; cvInit(input); CV.conv = !!(e.data.conv || e.data.inline); CV.eof = !!e.data.eof; CV.wait = !!e.data.conv && !CV.eof;
+  // ponovljeno izvođenje nastavlja isti sat, da srand(time(0)) da iste brojeve
+  if (e.data.now && lang !== 'py') { const D = Date, p0 = performance.now(), n = () => e.data.now + Math.floor(performance.now() - p0); const Z = class extends D { constructor(...a) { if (a.length) super(...a); else super(n()); } }; Z.now = n; self.Date = Z; }
+  if (lang === 'cpp') code = cTern(code);
   if (e.data.trace) {
     // ponovljeno izvođenje (promjena ulaza ili varijable) mora dati iste slučajne brojeve
     let a = (e.data.seed || 12345) >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -159,8 +162,6 @@ onmessage = async e => {
   // blok koda: stranica tada prelazi u izvođenje korak po korak i čeka upis u Ulaz
   self.__zbNeed = e.data.conv ? (CV.wait ? { __need: true } : null) : e.data.inline || !(readsToEnd(lang, code) && /\S/.test(input)) ? { __need: true } : null;
   if (self.__zbNeed && !CV.conv) input = needInput(lang, code, input);
-  // ponovljeno izvođenje nastavlja isti sat, da srand(time(0)) da iste brojeve
-  if (CV.conv && e.data.now && lang !== 'py') { const D = Date, p0 = performance.now(), n = () => e.data.now + Math.floor(performance.now() - p0); const Z = class extends D { constructor(...a) { if (a.length) super(...a); else super(n()); } }; Z.now = n; self.Date = Z; }
   if (CV.conv && lang !== 'py') { let a = e.data.seed >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   try {
     if (lang === 'py') await runPy(code, input, CV.conv ? e.data.seed : null);

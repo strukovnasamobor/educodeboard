@@ -504,4 +504,6 @@ self.ZTranslate.translate = Object.assign(function (code, F, G, ...r) {
   const t0 = t; if (b === 'cpp') t = unovl(t, b); if (c === null && t === t0) return t;
   if (MO.size > 200) MO.clear(); MO.set(a + '\u0001' + b + '\u0001' + nrm(t), code); return t;
 }, trO);
+// Python: naredbe u jednom retku (if a > b: print(a)) prvo se rastave u zasebne retke
+{ const t0 = self.ZTranslate.translate, py = self.ZTranslate.pyLines; self.ZTranslate.translate = Object.assign(function (code, F, G, ...r) { return t0(F === 'py' && G !== 'py' ? py(String(code)) : F === 'cpp' && G !== 'cpp' ? cTern(String(code)) : code, F, G, ...r); }, t0); }
 })();

@@ -937,6 +937,41 @@ function pSizeof(src, types) {
     return t in PSZ ? 'veličinaod(' + x + ', ' + PSZ[t] + ')' : 'veličinaod(' + x + ')';
   });
 }
+// C++: a > b ? cout << x : cout << y;   i   a > b ? x = 1 : x = 2;   →   if (a > b) …; else …; (u istom retku)
+function cTern(code) {
+  if (!/\?[^;{}]*:/.test(code)) return code;
+  const m = code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/[^\n]*|\/\*[\s\S]*?\*\/|^[ \t]*#[^\n]*/gm, x => x.replace(/[^\n]/g, ' ')), E = [];
+  let st = 0, d = 0, q = -1, c = -1, n = 0;
+  for (let i = 0; i < m.length; i++) {
+    const h = m[i];
+    if (h === '(' || h === '[') d++; else if (h === ')' || h === ']') d--;
+    else if (h === '?' && !d) { if (q < 0) q = i; else if (c < 0) n++; }
+    else if (h === ':' && !d) { if (m[i + 1] === ':' || m[i - 1] === ':') continue; if (q < 0) st = i + 1; else if (c < 0) { if (n) n--; else c = i; } }
+    else if ((h === ';' || h === '{' || h === '}') && !d) {
+      if (h === ';' && c >= 0) {
+        const T = m.slice(st, q), A = m.slice(q + 1, c), B = m.slice(c + 1, i), eq = /(?<![=!<>])=(?!=)/, side = x => /^\s*(?:std\s*::\s*)?cout\s*<</.test(x) || eq.test(x.replace(/\([^()]*\)|\[[^\[\]]*\]/g, ''));
+        let k = 0; for (;;) { const h = /^\s*(?:(?:else|do)\b|(?:if|while|for|switch)\s*(?=\()|(?=\S))/.exec(T.slice(k)); if (!h) break; k += h[0].length; if (!/\w/.test(h[0])) break; if (T[k] === '(') { let z = 0; do { if (T[k] === '(') z++; else if (T[k] === ')') z--; k++; } while (z && k < T.length); } }
+        if ((side(A) || side(B)) && !eq.test(T.slice(k)) && !/\b(?:return|cout|cin)\b/.test(T)) E.push([c, c + 1, '; else '], [q, q + 1, ') '], [st + k, st + k, 'if (']);
+      }
+      st = i + 1; q = c = -1; n = 0;
+    }
+  }
+  if (!E.length) return code;
+  for (const [a, b, t] of E.sort((x, y) => y[0] - x[0])) code = code.slice(0, a) + t + code.slice(b);
+  return cTern(code);
+}
+// uvjet ispred ? : znak = je usporedba (m = a = 5 ? 1 : 2), osim prvoga kojim se pridružuje
+function pTernEq(t) {
+  const E = []; const out = /^(?:izlaz|ispis|vrati)(?![\p{L}\p{N}_])/iu.test(t);
+  for (let q = t.indexOf('?'); q >= 0; q = t.indexOf('?', q + 1)) {
+    let d = 0, i = q - 1; for (; i >= 0; i--) { const c = t[i]; if (')]}'.includes(c)) d++; else if ('([{'.includes(c)) { if (!d) break; d--; } else if (!d && (c === ',' || c === '?' || c === ':' && t[i + 1] !== '=')) break; }
+    let dd = 0; for (let k = 0; k <= i; k++) if ('([{'.includes(t[k])) dd++; else if (')]}'.includes(t[k])) dd--;
+    let skip = !out && !dd && (i < 0 || t[i] === ',');
+    for (const m of t.slice(i + 1, q).matchAll(/(?<![=!<>+\-*/%:])=(?!=)|[-+*/%:]=|←/g)) { if (skip) { skip = false; continue; } if (m[0] === '=') E.push(i + 1 + m.index); }
+  }
+  for (const i of [...new Set(E)].sort((a, b) => b - a)) t = t.slice(0, i) + '==' + t.slice(i + 1);
+  return t;
+}
 function pseudo2js(src) {
   src = psInts(src, true);
   src = psFNorm(src);
@@ -965,6 +1000,7 @@ function pseudo2js(src) {
     if (t.length > 1 && t.endsWith('{')) { post = ' {'; t = t.slice(0, -1).trim(); }
     t = t.replace(/;\s*$/, '').trim();
     if (FO) t = pFileCalls(t, FO);
+    if (t.includes('?')) t = pTernEq(t);
     // redak(): cijeli redak iz polja Ulaz
     if (/redak\s*\(\s*\)/.test(t) && !pOwn(pNoStr(src)).has('redak')) t = t.replace(/(?<![\p{L}\p{N}_.])redak\s*\(\s*\)/gu, '__in("l")');
     let r, fio;

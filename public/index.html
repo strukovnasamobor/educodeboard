@@ -2018,7 +2018,7 @@ function run(el, trace, keep) {
     }
   };
   w.onerror = e => { e.preventDefault(); print(el, (e.message || 'Greška pri pokretanju') + '\n', true); stop(el, 'Greška'); };
-  if (trace && !J) el._seed = (Math.random() * 4294967296) >>> 0;
+  if (trace && !J) { el._seed = (Math.random() * 4294967296) >>> 0; el._t0 = Math.floor(Date.now() / 1000) * 1000; }
   w.postMessage({ lang, code: el._cm.getValue(), input: el.querySelector('.in').value, trace: !!trace, seed: el._seed, files: f0, bin: binList(el), conv: J, eof: !!el._eof, now: el._t0 });
 }
 

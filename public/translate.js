@@ -348,6 +348,50 @@ function tupLits(e) {
 const tupRhs = e => (splitTop(e, ',').length > 1 || /^[^=]*,\s*$/.test(e) ? '__tup(' + splitTop(e, ',').join(', ') + ')' : e);
 
 /* ---------- Python -> JavaScript ---------- */
+// mjesto riječi ili znaka izvan zagrada (tekstovi su već zamijenjeni oznakama)
+const pyTop = (e, re) => { let d = 0; for (let i = 0; i < e.length; i++) { const c = e[i]; if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--; else if (!d) { re.lastIndex = i; const m = re.exec(e); if (m && m.index === i) return [i, m[0].length]; } } return null; };
+// uvjetni izraz: x if c else y → (c ? x : y), i ugniježđen; filtar u [… for … if …] ostaje
+function pyCond(e) {
+  if (!/\bif\b/.test(e) || !/\belse\b/.test(e)) return e;
+  let o = '', i = 0;
+  while (i < e.length) { // prvo sadržaj zagrada
+    if (!'([{'.includes(e[i])) { o += e[i++]; continue; }
+    let d = 0, j = i; for (; j < e.length; j++) { if ('([{'.includes(e[j])) d++; else if (')]}'.includes(e[j]) && !--d) break; }
+    o += e[i] + pyCond(e.slice(i + 1, j)) + (e[j] || ''); i = j + 1;
+  }
+  const one = s => {
+    const f = pyTop(s, /\bfor\b/y), q = pyTop(s, /\bif\b/y); if (f && (!q || f[0] < q[0])) return s;
+    const l = q && pyTop(s.slice(q[0]), /\belse\b/y); if (!l) return s;
+    const p = /^\s*(?:[A-Za-z_][\w.]*(?:\[[^=]*\])*\s*(?:[-+*%&|^]|\/\/?|\*\*)?=(?!=)|return\b)?\s*/.exec(s)[0], el = q[0] + l[0];
+    let r = s.slice(el + 4), t = ''; const g = pyTop(r, /\bfor\b/y); if (g) { t = ' ' + r.slice(g[0]); r = r.slice(0, g[0]); }
+    return p + '(' + s.slice(q[0] + 2, el).trim() + ' ? ' + one(s.slice(p.length, q[0])).trim() + ' : ' + one(r).trim() + ')' + t;
+  };
+  const P = []; let d = 0, k = 0; for (let j = 0; j < o.length; j++) { if ('([{'.includes(o[j])) d++; else if (')]}'.includes(o[j])) d--; else if (o[j] === ',' && !d) { P.push(o.slice(k, j)); k = j + 1; } } P.push(o.slice(k));
+  return P.map(one).join(',');
+}
+// više naredbi u jednom retku: if a > b: print(a)   |   a = 1; b = 2   |   print(a) if a > b else print(b)   →   zasebni redci
+function pyLines(src) {
+  if (/'''|""\"/.test(src)) return src; let ch = false;
+  const out = String(src).split('\n').flatMap(raw => {
+    const S = [], m = raw.replace(/\r$/, '').replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|#.*$/g, x => { S.push(x); return x[0] === '#' ? '\u0002' + (S.length - 1) + '\u0002' : '\u0001' + (S.length - 1) + '\u0001'; });
+    const ci = m.indexOf('\u0002'), com = ci < 0 ? '' : '  ' + m.slice(ci), t = (ci < 0 ? m : m.slice(0, ci)).trim(), ind = /^\s*/.exec(m)[0]; if (!t) return [raw];
+    const st = (s, pad) => { // jedna naredba ili više njih odvojenih s ;
+      const L = []; let k; while ((k = pyTop(s, /;/y))) { L.push(s.slice(0, k[0])); s = s.slice(k[0] + 1); } L.push(s);
+      return L.map(x => x.trim()).filter(Boolean).flatMap(x => {
+        const q = pyTop(x, /\bif\b/y), l = q && q[0] && pyTop(x.slice(q[0]), /\belse\b/y), call = y => /^[A-Za-z_][\w.]*\s*\(.*\)$/.test(y);
+        if (!l || pyTop(x, /(?<![=!<>])=(?!=)/y)) return [pad + x];
+        const a = x.slice(0, q[0]).trim(), c = x.slice(q[0] + 2, q[0] + l[0]).trim(), b = x.slice(q[0] + l[0] + 4).trim(), b1 = /^None$/.test(b), bq = pyTop(b, /\bif\b/y);
+        if (!call(a) || !(call(bq ? b.slice(0, bq[0]).trim() : b) || b1)) return [pad + x];
+        return [pad + 'if ' + c + ':', pad + '    ' + a, ...(b1 ? [] : [pad + 'else:', ...st(b, pad + '    ')])];
+      });
+    };
+    let L; const h = /^(?:if|elif|else|for|while|def|class|try|except|finally|with)\b/.test(t);
+    if (h) { let k = pyTop(t, /:/y); if (/\blambda\b/.test(t.slice(0, k ? k[0] : 0)) || !k || !t.slice(k[0] + 1).trim()) return [raw]; L = [ind + t.slice(0, k[0] + 1), ...st(t.slice(k[0] + 1), ind + '    ')]; }
+    else { L = st(t, ind); if (L.length === 1) return [raw]; }
+    ch = true; L[0] += com; return L.map(x => x.replace(/[\u0001\u0002](\d+)[\u0001\u0002]/g, (y, i) => S[i]));
+  });
+  return ch ? out.join('\n') : src;
+}
 // Python lambda a, b: izraz  →  ((a, b) => (izraz)); izraz traje do zareza ili zagrade na istoj razini
 function pyLambdas(e) {
   for (let guard = 0; guard < 50; guard++) {
@@ -411,6 +455,7 @@ function py2js(src) {
     });
     e = e.replace(new RegExp('(?<![\\w.])format\\s*(' + P1 + ')', 'g'), (m, a) => { const A = splitTop(a.slice(1, -1), ','), i = A.length === 2 && /^\s*\u0001(\d+)\u0001\s*$/.exec(A[1]), q = i && /\.(\d+)f$/.exec(raw(i[1]) || ''); return q ? '(' + A[0].trim() + ').toFixed(' + q[1] + ')' : m; });
     e = pyLambdas(e);
+    e = pyCond(e);
     e = tupLits(e);
     e = e.replace(/\band\b/g, '&&').replace(/\bor\b/g, '||').replace(/\bnot\b/g, '!')
       .replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null')
@@ -701,7 +746,7 @@ function typeOf(n, env) {
   switch (n.type) {
     case 'Literal':
       if (typeof n.value === 'number') return Number.isInteger(n.value) && !/[.eE]/.test(n.raw) ? 'int' : 'double';
-      if (typeof n.value === 'string') return 'string';
+      if (typeof n.value === 'string') return n.zbCh ? 'char' : 'string';
       if (typeof n.value === 'boolean') return 'bool';
       return undefined;
     case 'TemplateLiteral': return 'string';
@@ -2201,7 +2246,7 @@ function emitProgram(src, ast, fe, to) {
   }
   function ex(n, env) {
     switch (n.type) {
-      case 'Literal': return { s: T.lit(n), p: 20 };
+      case 'Literal': if (n.zbCh && !PY && !JS) return { s: stCh(n, 'char'), p: 20 }; return { s: T.lit(n), p: 20 };
       case 'Identifier': {
         if (n.name === 'undefined') return { s: PY ? 'None' : 'null', p: 20 };
         const t = env.get(n.name) || '';
@@ -4859,6 +4904,7 @@ function translate0(code, from, to, old) {
     const sp = code.split(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|#[^\n]*|\/\/[^\n]*)/);
     code = self.ZTip ? self.ZTip.rename(sp.join(''), from, w => (/^_float_[\p{L}_]/u.test(w) ? (FLT.add(w.slice(7)), w.slice(7)) : w)) : sp.map((x, k) => (k % 2 ? x : x.replace(/\b_float_([\p{L}_][\p{L}\p{N}_]*)/gu, (w, n) => (FLT.add(n), n)))).join('');
   }
+  if (from === 'cpp') code = cTern(code);
   // C: _string_ime je tekst (string ime u drugim jezicima)
   if (from === 'c' && /\b_str(?:ing)?_\w/.test(code)) code = code.replace(/\b_string_(?=\w)/g, '_str_');
   if (from === 'c' || from === 'cpp') code = strFn(strArr(code));
@@ -4932,6 +4978,7 @@ function translate0(code, from, to, old) {
   let ast;
   try { ast = acorn.parse(fe.js, { ecmaVersion: 'latest', allowReturnOutsideFunction: true, locations: true }); }
   catch (e) { if (/^(c|cpp)$/.test(from) && /\b(?:new\s+\w|delete\b|(?:malloc|calloc|realloc|free)\s*\()/.test(code)) throw new Error('dinamička memorija (new, delete, malloc, free) zasad se ne prevodi'); throw new Error('kod nije moguće pročitati' + (e.loc ? ' (oko retka ' + e.loc.line + ')' : '')); }
+  ternStmt(ast, to, from);
   // String.format("%.2f", x) i x.ToString("F2") → x.toFixed(2)
   walk(ast, n => {
     if (n.type !== 'CallExpression' || !n.arguments.length) return; const c = n.callee, a0 = bare(n.arguments[0]), q = a0.type === 'Literal' && typeof a0.value === 'string' ? a0.value : '', num = v => ({ ...a0, value: +v, raw: String(+v) });
@@ -4942,6 +4989,23 @@ function translate0(code, from, to, old) {
   const out = emitProgram(fe.js, ast, fe, to).replace('/*zb_ponovi*/', () => self.zbPonoviC.join('\n')).replace('/*zb_dec*/', () => self.zbDec[to].join('\n'));
   // C++: predložak nosi svoje pravo ime (oznaka _template_ služi samo drugim jezicima)
   return to === 'cpp' && /\btemplate <typename T>/.test(out) ? out.replace(/\b_template_(\w+)/g, '$1') : out;
+}
+// a > b ? n++ : n--;   i   printf(a > b ? "da" : "ne");   →   if … else …
+// znakovi u granama ('D' : 'N') ostaju znakovi
+function ternStmt(ast, to, from) {
+  const mk = (s, e) => ({ type: 'BlockStatement', body: [conv({ type: 'ExpressionStatement', expression: e, start: s.start, end: s.end, loc: s.loc })], start: s.start, end: s.end, loc: s.loc });
+  const conv = s => {
+    let e = bare(s.expression);
+    if (e.type === 'CallExpression' && e.callee.type === 'Identifier' && e.callee.name === '__printf' && e.arguments.length && bare(e.arguments[0]).type === 'ConditionalExpression') {
+      const c = bare(e.arguments[0]), w = x => ({ ...e, arguments: [bare(x), ...e.arguments.slice(1)] }), L = x => { x = bare(x); return x.type === 'ConditionalExpression' ? L(x.consequent) && L(x.alternate) : x.type === 'Literal' && typeof x.value === 'string'; };
+      if (L(c)) e = { ...c, consequent: w(c.consequent), alternate: w(c.alternate), zb: true };
+    }
+    if (e.type !== 'ConditionalExpression' || !e.zb && /^(?:c|cpp|js)$/.test(to) && !/__print/.test(JSON.stringify(e))) return s;
+    const T = e.test, a = mk(s, e.consequent), b = mk(s, e.alternate), nx = b.body[0];
+    s.type = 'IfStatement'; delete s.expression; s.test = T; s.consequent = a; s.alternate = nx.type === 'IfStatement' ? nx : b; return s;
+  };
+  walk(ast, n => { if (n.type === 'ExpressionStatement') conv(n); });
+  if (/^(?:c|cpp|java|cs|pseudo)$/.test(from)) walk(ast, n => { if (n.type === 'ConditionalExpression') for (const k of ['consequent', 'alternate']) { const x = bare(n[k]); if (x.type === 'Literal' && typeof x.value === 'string' && x.value.length === 1 && /^'/.test(x.raw || '')) x.zbCh = true; } });
 }
 /* #define: konstante postaju globalne konstante s prefiksom _define_ (u C-u i C++-u opet #define), makroi s parametrima se razviju ili (C ↔ C++) ostaju */
 const DEFORG = new Map();
@@ -4985,5 +5049,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-31f' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31g' };
 })();

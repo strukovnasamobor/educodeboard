@@ -621,7 +621,8 @@
       }
       else if (/^(?:početak|pocetak)$/iu.test(t)) {
         i++; inMain = true;
-        if (tk[i] === '{') fl.main.push(...block());
+        let z = i; if (tk[i] === '{') for (let d = 0; z < tk.length; z++) { if (tk[z] === '{') d++; else if (tk[z] === '}' && !--d) break; }
+        if (tk[i] === '{' && !tk.slice(z + 1).some(x => /^kraj$/iu.test(strip(x)))) fl.main.push(...block());
         else while (i < tk.length && !/^kraj$/iu.test(strip(tk[i]))) { if (tk[i] === '{') { fl.main.push(...bare()); continue; } if (tk[i] === '}') { i++; continue; } const n = stmt(); if (n) fl.main.push(n); }
         i++;
       }

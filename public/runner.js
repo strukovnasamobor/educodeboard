@@ -17,7 +17,7 @@ importScripts('names.js');
 importScripts('files.js');
 importScripts('konst.js');
 importScripts('stat.js');
-importScripts('oop.js', 'klase.js', 'pred.js');
+importScripts('oop.js', 'klase.js', 'vek.js', 'pred.js');
 let KLV = null; // klase u programu koji se izvodi
 let STV = null; // statičke varijable funkcija u programu koji se izvodi
 // cout << decimalni broj: kao u C++-u (%g, 6 značajnih znamenki): 1.33333, 2.5, 1e+06, 1e-05
@@ -122,9 +122,9 @@ onmessage = async e => {
     const KL = self.ZKlase.run(code, lang), kc = KL ? KL.code : code, B = (KL && KL.err[0]) || (B0 => (B0 && KL ? KL.pos(B0) : B0))(self.ZKonst.check(kc, lang)[0] || self.ZStat.check(kc, lang)[0]);
     if (B) { const m = 'Redak ' + B.l + ': ' + B.msg; if (e.data.trace) postMessage({ t: 'trace', steps: [], out: '', err: m, need: false, ee: null }); else { postMessage({ t: 'start' }); err(m); } postMessage({ t: 'done', ok: false, ms: 0 }); return; }
   }
-  ENC = false; KLV = null;
+  ENC = false; KLV = null; self.zbVis = null;
   if (/^(c|cpp|java|cs)$/.test(lang) && /[^\x00-\x7f]/.test(code)) { const x = encIds(code, e.data.check); ENC = x !== code && !e.data.check; code = x; }
-  if (!e.data.check && /^(cpp|pseudo)$/.test(lang)) { KLV = self.ZKlase.run(code, lang); if (KLV) code = KLV.code; }
+  if (!e.data.check && /^(cpp|pseudo)$/.test(lang)) { KLV = self.ZKlase.run(code, lang); if (KLV) code = KLV.code; self.zbVis = KLV && KLV.vis ? KLV.vis(lang === 'pseudo') : null; }
   if (!e.data.check && lang === 'c' && /\b_vptr\b/.test(code)) { KLV = self.ZOop.runC(code, self.ZKonst.toks); if (KLV) code = KLV.code; }
   if (lang === 'pseudo' && !e.data.check) code = psFNorm(self.ZKonst.blank(code));
   if (!e.data.check && lang === 'cpp' && /\btemplate\b/.test(code) && /\bstatic\b/.test(code)) self.zbForRun = c => { if (!self.ZDyn) importScripts('dyn.js'); return self.ZDyn.forRun(c); };
@@ -293,7 +293,13 @@ function zbAddrFn(rt) {
   if (rt.__zbAddrFn) return; rt.__zbAddrFn = true;
   rt.regFunc((r, _, x) => rt.makeCharArrayFromString(x && x.t && rt.isPointerType(x.t) ? zbAddr(rt, x, '(nil)') : '(nil)'), 'global', '__zbaddr', ['?'], rt.normalPointerType(rt.charTypeLiteral));
 }
+// v[i], pop_back, erase nad vektorom objekata klase (vek.js)
+function zbVanFn(rt) {
+  if (rt.__zbVanFn) return; rt.__zbVanFn = true;
+  rt.regFunc((r, _, i, n, w) => { const PS = self.zbVis && self.zbVis.ps, k = w.v; rt.raiseException(n.v === 0 && k ? (PS ? (k === 1 ? 'makniZadnji' : 'izbaci') : k === 1 ? 'pop_back' : 'erase') + ': ' + (PS ? 'vektor' : 'vector') + ' je prazan' : (k === 2 ? (PS ? 'izbaci' : 'erase') + ': mjesto ' : k === 3 ? (PS ? 'umetni' : 'insert') + ': mjesto ' : (PS ? '' : 'operator[]: ') + 'indeks ') + i.v + ' je izvan ' + (PS ? 'vektora' : 'vectora') + ' duljine ' + n.v); }, 'global', 'zb_van', [rt.intTypeLiteral, rt.intTypeLiteral, rt.intTypeLiteral], rt.voidTypeLiteral);
+}
 self.__zbStringLoad = rt => {
+  zbVanFn(rt);
   if (rt.__zbStrT) return;
   const T = rt.__zbStrT = { type: 'class', name: 'string' };
   const I = n => rt.val(rt.intTypeLiteral, n), B = v => rt.val(rt.boolTypeLiteral, v ? 1 : 0), S = x => strOf(rt, x);
@@ -2716,9 +2722,13 @@ function traceCpp0(code, input, steps, TP) {
   };
   // polje deklarirano pod tim imenom (nije pokazivač na tuđe polje)
   const own = o => !!(o && o.v && o.v.target && o.v.target.__ow === o && !o.v.position);
+  // vector objekata klase (vek.js): [{…}, {…}]
+  const isVK = t => !!(KLV && KLV.vec && t.name && KLV.vec.has(ENC ? decIds(t.name) : t.name));
+  const vkShow = o => { const M = o.v.members, n = M.n && !isUn(M.n) ? M.n.v : 0, A = M.a && M.a.v && Array.isArray(M.a.v.target) ? M.a.v.target : [], R = []; for (let i = 0; i < n && i < A.length; i++) { const T = A[i] && A[i].v && A[i].v.target, x = T && (Array.isArray(T) ? T[A[i].v.position || 0] : topO(T)); R.push(x && !(T.__hp && T.__hp.freed) ? vs(x) : '?'); } return '[' + R.join(', ') + ']'; };
   const vs = o => o && o.un !== true && o.t && o.t.type === 'pointer' && o.t.ptrType !== 'function' && o.v && (o.t.ptrType === 'normal' || (o.v.target && o.v.target.__hp)) ? pshow(o) : o && o.t && (o.t.type === 'primitive' || o.t.ptrType === 'normal') && isUn(o) ? '?' : isChs(o) && o.v.target.length && o.v.target.some(isUn) ? chs(o) : isStrT(o && o.t) ? JSON.stringify(o.v.a.map(c => String.fromCharCode(c.v)).join('')) : isPT(o && o.t) ? pairShow(o, vs)
     // struktura: {ime: "Ana", ocjena: 5}; član niz znakova (char ime[20]) kao tekst
     : o && o.t && d.rt.__zbIsV && d.rt.__zbIsV(o.t) ? '[' + o.v.a.map(vs).join(', ') + ']'
+    : o && o.t && isVK(o.t) ? vkShow(o)
     : o && o.t && d.rt.__zbIsS && d.rt.__zbIsS(o.t) ? '{' + Object.keys(o.v.members).map(k => { const x = o.v.members[k]; if (KLV && !KLV.vt) { if (k === '_vptr') return ''; if (/^_public_./.test(k) && x && x.v && x.v.members) return vs(x).slice(1, -1); } return k + ': ' + (x && d.rt.isArrayType(x) && d.rt.isCharType(x.t.eleType) && !(isChs(x) && x.v.target.some(isUn)) ? JSON.stringify(d.rt.getStringFromCharArray(x)) : vs(x)); }).filter(Boolean).join(', ') + '}'
     : o && o.t && o.t.type === 'pointer' && o.v && Array.isArray(o.v.target) && d.rt.__zbIsS && o.v.target.some(x => x && d.rt.__zbIsS(x.t)) ? '[' + o.v.target.map(vs).join(', ') + ']'
     : o && o.t && o.t.type === 'pointer' && o.t.ptrType === 'array' && o.v && Array.isArray(o.v.target) && o.v.target.length && !d.rt.isCharType(o.t.eleType) ? '[' + o.v.target.map(vs).join(', ') + ']'

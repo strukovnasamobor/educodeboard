@@ -243,7 +243,7 @@ function lower0(code, lang, run, ag) {
   const OD = ag.D, cons = new Map(), arrN = new Map();
   // kopije: izraz a…b je postojeći objekt klase c (nije privremena vrijednost)
   const stEnd = a => { let d = 0, j = a; for (; T[j]; j++) { const t = S(j); if (!d && (t === ',' || t === ';')) break; if ('([{'.includes(t)) d++; else if (')]}'.includes(t)) { if (!d) break; d--; } } return j - 1; };
-  const lval = (a, b, c) => { if (!c || !CP(c) && !c.nocp && !SHC(c) || b < a) return false; if (S(a) === '(' && clo(T, a) === b) return lval(a + 1, b - 1, c); if (S(b) === ')') return false; const x = aty(a, b); return !!x && x.k === 'cls' && x.n === c.n; };
+  const lval = (a, b, c) => { if (!c || !CP(c) && !c.nocp && !SHC(c) || b < a) return false; if (S(a) === '(' && clo(T, a) === b) return lval(a + 1, b - 1, c); if (S(b) === ')' && S(a) !== '*') return false; const x = aty(a, b); if (!x && S(b) === ')' && S(a) === '*' && id(a + 1)) return true; return !!x && x.k === 'cls' && x.n === c.n; };
   // pseudokod: argument _ref_ parametra je adresa
   const argx = (a, b) => { if (a === b && refd(own.get(T[a].i))) { bare.add(a); const p = E.length - 1; for (let q = p; q >= 0; q--) if (/&$/.test(String(E[q][2]))) { E[q][2] = E[q][2].slice(0, -1); break; } } else if (S(a) === '*' ) { E.push([T[a].i, T[a].e, '']); for (let q = E.length - 1; q >= 0; q--) if (/&$/.test(String(E[q][2]))) { E[q][2] = E[q][2].slice(0, -1); break; } } };
   const cpy = (a, b, c) => { if (c.nocp) { say(a, 'Objekt klase ' + c.n + ' ne može se kopirati: konstruktor kopije je zabranjen (= delete).'); return; } shw(a, c); if (!CP(c)) return; c.mks.add(CP(c)); E.push([T[a].i, T[a].i, mk(c, CP(c)) + '(' + (RP ? '&' : '')], [T[b].e, T[b].e, ')']); if (RP) argx(a, b); };
@@ -347,7 +347,7 @@ function lower0(code, lang, run, ag) {
     const put = (p, L) => { if (L.length) E.push([p, p, L]); }, NL2 = '\n\u0002';
     for (let j = 0; j < T.length; j++) {
       const s = S(j); if (inClass0(j) && !BD.some(b => !b.il && T[j].i >= b.a && T[j].i < b.e)) continue; const top = st[st.length - 1];
-      if (s === '{' && !/^[=,({[]$/.test(S(j - 1)) && !(S(j - 1) === ']' || id(j - 1) && !/^(else|do|try|ina[čc]e|onda|[čc]initi|[čc]ini|const)$/i.test(S(j - 1)) && S(j - 1) !== ')')) { const b = open(j); b.o.push(...(PR.get(j) || [])); b.a = j; b.last = j; st.push(b); continue; }
+      if (s === '{' && (!/^[=,({[]$/.test(S(j - 1)) || S(j - 1) === '{' && top && top.a === j - 1) && !(S(j - 1) === ']' || id(j - 1) && !/^(else|do|try|ina[čc]e|onda|[čc]initi|[čc]ini|const|po[čc]etak)$/i.test(S(j - 1)) && S(j - 1) !== ')')) { const b = open(j); b.o.push(...(PR.get(j) || [])); b.a = j; b.last = j; st.push(b); continue; }
       if (s === '{') { j = clo(T, j); continue; }
       if (PS && j === mainT) { const b = open(j); b.a = j; b.last = j; st.push(b); continue; }
       if (s === '}' || PS && /^kraj$/i.test(s) && top && top.main) { const b = st.pop(); if (!b) continue; const L = b.k === 'x' ? [] : all(b.o); if (st.length) st[st.length - 1].last = j; if (!L.length || b.dead) continue;

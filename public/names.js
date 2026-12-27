@@ -237,7 +237,7 @@
     }
     for (let i = 0; i < N; i++) {
       const x = T[i], n = x.s, pv = s(i - 1), nx = s(i + 1); if (x.k !== 'id' || role[i] && role[i] !== 'a') continue;
-      if (kw.has(n) && !(CS && !id(i) && 0) || tkw.has(n) || tyKnown(n) || bad.has(n)) continue;
+      if (kw.has(n) && !(CS && !id(i) && 0) || tkw.has(n) || tyKnown(n) || bad.has(n) || n === 'zb_van') continue;
       if (/^(?:\.|->|\?\.|::)$/.test(pv) && !(JV && pv === '->') && !(pv === '::' && s(i - 2) === 'std')) {
         if (!M || pv === '::' && !CC) continue;
         if (member.has(n) || M.has(n) || fns.has(n) || types.has(n)) continue;

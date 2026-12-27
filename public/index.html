@@ -690,6 +690,7 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 <script src="stat.js"></script>
 <script src="oop.js"></script>
 <script src="klase.js"></script>
+<script src="pred.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
 <script src="flow.js"></script>
@@ -728,7 +729,7 @@ const MENU = [['ps'], ['dijag'], ['c'], ['cpp'], ['cs'], ['java'], ['js'], ['py'
 
 /* pseudocode highlighting */
 CodeMirror.defineMode('pseudo', () => {
-  const KW = new Set(['početak', 'pocetak', 'statički', 'statička', 'statičko', 'staticki', 'staticka', 'staticko', 'kraj', 'ulaz', 'izlaz', 'ispis', 'za', 'do', 'korakom', 'činiti', 'ciniti', 'čini', 'cini', 'dok', 'je', 'ako', 'onda', 'inače', 'inace', 'funkcija', 'potprogram', 'vrati', 'svaki', 'struktura', 'novi', 'obriši', 'obrisi', 'konstanta', 'klasa', 'konstruktor', 'destruktor', 'ovaj', 'javni', 'javna', 'javno', 'privatni', 'privatna', 'privatno', 'zaštićeni', 'zaštićena', 'zaštićeno', 'zasticeni', 'zasticena', 'zasticeno', 'konstantna', 'konstantni', 'konstantno', 'nasljeđuje', 'nasljeduje', 'virtualna', 'virtualni', 'apstraktna', 'nadjačana', 'nadjacana', 'nadjačani', 'prijateljska', 'operator']);
+  const KW = new Set(['početak', 'pocetak', 'statički', 'statička', 'statičko', 'staticki', 'staticka', 'staticko', 'kraj', 'ulaz', 'izlaz', 'ispis', 'za', 'do', 'korakom', 'činiti', 'ciniti', 'čini', 'cini', 'dok', 'je', 'ako', 'onda', 'inače', 'inace', 'funkcija', 'potprogram', 'vrati', 'svaki', 'struktura', 'novi', 'obriši', 'obrisi', 'konstanta', 'klasa', 'predložak', 'predlozak', 'konstruktor', 'destruktor', 'ovaj', 'javni', 'javna', 'javno', 'privatni', 'privatna', 'privatno', 'zaštićeni', 'zaštićena', 'zaštićeno', 'zasticeni', 'zasticena', 'zasticeno', 'konstantna', 'konstantni', 'konstantno', 'nasljeđuje', 'nasljeduje', 'virtualna', 'virtualni', 'apstraktna', 'nadjačana', 'nadjacana', 'nadjačani', 'prijateljska', 'operator']);
   const OP = new Set(['div', 'mod', 'ili', 'ne', 'istina', 'laž', 'laz', 'null']);
   const TY = new Set(['cijeli', 'znak', 'znakovi', 'decimalni', 'realni', 'logički', 'logicki', 'par', 'ntorka', 'vektor', 'datoteka']);
   const FN = new Set(['sqrt', 'sqr', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'min', 'max', 'rand', 'PI', 'decimale', 'duljina', 'sortiraj', 'obrni', 'ima_ulaza', 'veličinaod', 'promijeni', 'ponovi']);
@@ -2771,7 +2772,7 @@ function headerParts(text, lang) {
 // tipovi varijabli iz izvornog koda: ključ funkcija\0ime → { t, arg, st }; glob = imena izvan svih funkcija
 function varTypes(lang, code) {
   // klase: tipovi iz svedenog programa, pod imenima metoda i s *this
-  const KL = ZKlase.run(code, lang); if (KL) { const q = varTypes(lang, KL.code), R = new Map(); for (const [k, o] of q.res) { let [f, n] = k.split('\u0000'); if (KL.HID.has(f) || /^(?:_r|_i)$/.test(n)) continue; const sv = !f && KL.SV.get(n); if (sv) { const w = lang === 'ps' ? 'statički' : 'static'; o.k = o.k ? (lang === 'ps' ? 'statička ' : 'static ') + o.k : w; R.set(sv[1] + '\u0000' + sv[0], o); continue; } const rf = /^_ref_/.test(n); if (rf && o.t) o.t = o.t.replace(/\*$/, '&'); if (n === '_this') { n = lang === 'ps' ? 'ovaj' : 'this'; o.arg = false; } R.set(KL.lab(f) + '\u0000' + n.replace(/^_ref_/, ''), o); } return { res: R, glob: q.glob }; }
+  const KL = ZKlase.run(code, lang); if (KL) { const q = varTypes(lang, KL.code), R = new Map(); for (const [k, o] of q.res) { let [f, n] = k.split('\u0000'); if (KL.HID.has(f) || /^(?:_r|_i)$/.test(n)) continue; const sv = !f && KL.SV.get(n); if (sv) { const w = lang === 'ps' ? 'statički' : 'static'; o.k = o.k ? (lang === 'ps' ? 'statička ' : 'static ') + o.k : w; R.set(sv[1] + '\u0000' + sv[0], o); continue; } const rf = /^_ref_/.test(n); if (KL.ty && o.t) o.t = KL.ty(o.t); if (rf && o.t) o.t = o.t.replace(/\*$/, '&'); if (n === '_this') { n = lang === 'ps' ? 'ovaj' : 'this'; o.arg = false; } R.set(KL.lab(f) + '\u0000' + n.replace(/^_ref_/, ''), o); } return { res: R, glob: q.glob }; }
   const res = new Map(), glob = new Set(), put = (f, n, o) => { const id = f + '\u0000' + n; if (lang === 'ps' && o.t) o.t = o.t.replace(/^(?:(?:pozitivni|mali|veliki)_)+/, w => w.replace(/_/g, ' ')); if (!res.has(id)) res.set(id, o); };
   let c = code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, m => '"' + ' '.repeat(Math.max(0, m.length - 2)) + '"');
   c = lang === 'py' ? c.replace(/#.*$/gm, m => ' '.repeat(m.length)) : c.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '));

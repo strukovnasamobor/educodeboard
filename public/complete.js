@@ -54,6 +54,7 @@
       add('template', 'template <typename T>\nT ?(T ?)\n{\n    ?\n}', 'predložak: predložak funkcije');
       add('struct', 'struct ?\n{\n    ?;\n};', 'predložak: struktura');
       add('class', 'class ?\n{\nprivate:\n    ?;\n\npublic:\n    ?\n};', 'predložak: klasa');
+      add('template class', 'template <typename T>\nclass ?\n{\nprivate:\n    T ?;\n\npublic:\n    ?\n};', 'predložak: predložak klase');
       add('class : public', 'class ? : public ?\n{\nprivate:\n    ?;\n\npublic:\n    ?\n};', 'predložak: izvedena klasa');
     }
     if (lang === 'c') {
@@ -105,6 +106,7 @@
       add('inače', blk(lang, 'inače'));
       add('funkcija', 'funkcija ? ?(?)\n{\n    ?\n    vrati ?;\n}', 'predložak: funkcija');
       add('klasa', 'klasa ?\n{\n    privatni ?;\n\n    javni konstruktor(?)\n    {\n        ?\n    }\n}', 'predložak: klasa');
+      add('predložak klasa', 'predložak <T>\nklasa ?\n{\n    privatni T ?;\n\n    javni konstruktor(?)\n    {\n        ?\n    }\n}', 'predložak: predložak klase');
       add('klasa nasljeđuje', 'klasa ? nasljeđuje ?\n{\n    privatni ?;\n\n    javni konstruktor(?) : ?(?)\n    {\n        ?\n    }\n}', 'predložak: izvedena klasa');
       add('apstraktna metoda', 'javna apstraktna funkcija ? ?();');
       add('čitanje datoteke', 'datoteka d = otvori_datoteku("?", čitanje);\ndok je ima_ulaza(d) činiti\n{\n    d.ulaz(?);\n}\nzatvori_datoteku(d);');
@@ -177,7 +179,7 @@
     cs: W('if else while for foreach do switch struct int double float long short byte char bool string void public private protected static class new return break continue case default true false null this using namespace var try catch finally throw in'),
     js: W('if else while for do switch let const var function return break continue case default true false null undefined new class this of in try catch finally throw'),
     py: W('if elif else while for def return break continue pass True False None import from class lambda try except finally with as global nonlocal in'),
-    ps: W('klasa nasljeđuje virtualna virtualni apstraktna nadjačana prijateljska operator konstruktor destruktor statička javni javna privatni privatna zaštićeni zaštićena konstantna ovaj konstanta statički ako inače dok za svaki u funkcija struktura ulaz izlaz ispis početak kraj vrati do korakom činiti onda je cijeli mali_cijeli veliki_cijeli pozitivni_cijeli pozitivni_mali_cijeli pozitivni_veliki_cijeli decimalni realni znak znakovi logički par ntorka datoteka istina laž novi obriši NULL').map(x => x.replace(/_/g, ' '))
+    ps: W('klasa predložak nasljeđuje virtualna virtualni apstraktna nadjačana prijateljska operator konstruktor destruktor statička javni javna privatni privatna zaštićeni zaštićena konstantna ovaj konstanta statički ako inače dok za svaki u funkcija struktura ulaz izlaz ispis početak kraj vrati do korakom činiti onda je cijeli mali_cijeli veliki_cijeli pozitivni_cijeli pozitivni_mali_cijeli pozitivni_veliki_cijeli decimalni realni znak znakovi logički par ntorka datoteka istina laž novi obriši NULL').map(x => x.replace(/_/g, ' '))
   };
   const OPW = { c: W('sizeof'), cpp: W('sizeof new delete'), java: W('instanceof new'), cs: W('is as new typeof sizeof'), js: W('typeof instanceof new delete in'), py: W('and or not in is'), ps: W('div mod ili ne I') };
   const BI = {

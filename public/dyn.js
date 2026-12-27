@@ -1183,6 +1183,10 @@ function toRefs(P, G) {
 }
 
 function rawChars(P) {
+  // atribut char a[10] koji se koristi samo po znakovima ostaje polje znakova (znak a[10])
+  { const all = new Map(), el = new Map(), as = new Set(), inc = (m, f) => m.set(f, (m.get(f) || 0) + 1), top = e => { let k = 0; e = strip(e); while (e && e.t === 'idx') { k++; e = strip(e.a); } return e && e.t === 'mem' && e.f && e.f.type.k === 'char' && !e.f.type.p && isArr(e.f.type) && k === e.f.type.d.length ? e.f : null; };
+    for (const it of P.items) if (it.t === 'fn') walkS(it.f.body, () => {}, e => { if (e.t === 'mem' && e.f) inc(all, e.f); if (e.t === 'idx') { const f = top(e); if (f) inc(el, f); } if (e.t === 'asg') { const f = top(e.a); if (f) as.add(f); } if (e.t === 'addr') { const f = top(e.e); if (f) as.delete(f), inc(all, f); } });
+    for (const f of as) if (all.get(f) === el.get(f)) f.type.raw = true; }
   for (const it of P.items) if (it.t === 'fn') {
     const nw = new Map(), no = new Set(), id = e => { e = strip(e); return e && e.t === 'id' ? e.s : null; };
     const src = (s, e) => { const q = strip(e); if (s && s.type.k === 'char' && s.type.p === 1 && !isArr(s.type)) { if (q && q.t === 'new' && !q.init) nw.set(s, [...(nw.get(s) || []), q]); else if (q && q.t !== 'null') no.add(s); } };
@@ -1236,6 +1240,34 @@ function lowSwitch(P, to) {
   for (const it of P.items) if (it.t === 'fn') { names.clear(); P.items.forEach(z => z.t === 'glob' && z.d.items.forEach(q => names.add(q.s.name))); it.f.params.forEach(q => names.add(q.name)); walkS(it.f.body, s => s.t === 'decl' && s.items.forEach(q => names.add(q.s.name)), () => {}); it.f.body = go(it.f.body); }
 }
 
+// Python, pseudokod: ++ i -- unutar uvjeta, ispisa i return (a[n++] = x i int y = a[n++] rješava hoist)
+function lowUpdD(P) {
+  const KS = ['a', 'b', 'c', 'e', 'i', 'n', 'p', 'init'], up = x => x.t === 'pre' || x.t === 'post';
+  const has = x => { if (!x || typeof x !== 'object' || x.t === 'lam') return false; if (up(x)) return true; return KS.some(k => Array.isArray(x[k]) ? x[k].some(has) : x[k] && x[k].t && has(x[k])) || x.t === 'init' && x.v.some(has); };
+  const no = l => bad('++ ili -- unutar && , || ili ? : se ovdje ne prevodi', l), ONE = { t: 'num', v: 1, s: '1', ty: INT };
+  const low = (e, before) => {
+    const pre = [], post = [];
+    const go = (x, c) => {
+      if (!x || typeof x !== 'object' || !has(x)) return x;
+      if (up(x)) { if (c) no(x.line); const q = { t: 'expr', e: { ...x } }; if (x.t === 'post' && !before) { post.push(q); return x.e; } pre.push(q); return x.t === 'pre' ? x.e : { t: 'bin', op: x.op[0] === '+' ? '-' : '+', a: x.e, b: ONE, ty: x.e.ty, line: x.line }; }
+      const y = { ...x }; if (x.t === 'cond' || x.t === 'bin' && /^(&&|\|\|)$/.test(x.op)) { const f = x.t === 'cond' ? 'c' : 'a'; for (const k of ['a', 'b', 'c']) if (x[k]) y[k] = go(x[k], c || k !== f); return y; }
+      for (const k of KS) if (Array.isArray(x[k])) y[k] = x[k].map(q => go(q, c)); else if (x[k] && x[k].t && k !== 's') y[k] = go(x[k], c); if (x.t === 'init') y.v = x.v.map(q => go(q, c)); return y;
+    };
+    return { e: go(e, false), pre, post };
+  };
+  const brk = (L, ty) => L.some(s => s.t === ty || (s.t === 'if' || s.t === 'block') && ['a', 'e', 'b'].some(k => Array.isArray(s[k]) && brk(s[k], ty)));
+  const st = s => {
+    for (const k of ['a', 'e', 'b']) if (Array.isArray(s[k]) && /^(if|while|do|for|block)$/.test(s.t)) s[k] = s[k].flatMap(st);
+    if (s.t === 'return' && has(s.e)) { const r = low(s.e, true); s.e = r.e; return [...r.pre, s]; }
+    if (s.t === 'if' && has(s.c)) { const r = low(s.c, true); s.c = r.e; return [...r.pre, s]; }
+    if (s.t === 'out' && s.o && s.o.some(q => q.e && has(q.e))) { const pre = [], post = []; s.o = s.o.map(q => { if (!q.e) return q; const r = low(q.e, false); pre.push(...r.pre); post.push(...r.post); return { ...q, e: r.e }; }); return [...pre, s, ...post]; }
+    if (s.t === 'while' && s.c.t !== 'more' && has(s.c)) { const r = low(s.c, false); if (!r.pre.length && !brk(s.b, 'break')) { s.c = r.e; s.b = [...r.post, ...s.b]; return [s, ...r.post.map(q => ({ ...q }))]; } const q = low(s.c, true); s.c = { t: 'bool', v: true, ty: BOOL }; s.b = [...q.pre, { t: 'if', c: { t: 'un', op: '!', e: q.e, ty: BOOL }, a: [{ t: 'break' }], e: null }, ...s.b]; return [s]; }
+    if (s.t === 'do' && has(s.c) && !brk(s.b, 'continue')) { const r = low(s.c, true); s.c = r.e; s.b = [...s.b, ...r.pre]; return [s]; }
+    return [s];
+  };
+  for (const it of P.items) if (it.t === 'fn') it.f.body = it.f.body.flatMap(st);
+}
+
 /* ---------- ispis ---------- */
 const RES = {
   py: /^(and|as|assert|async|await|class|def|del|elif|except|finally|from|global|import|in|is|lambda|nonlocal|not|or|pass|raise|try|with|yield|None|True|False|print|input|len|int|float|str|range|list|dict|set|min|max|abs|sum|sys|copy|math|random|rijec|redak)$/,
@@ -1248,6 +1280,7 @@ const RES = {
 function emit(P, to, from) {
   const HL = /^(py|js|java|cs|pseudo)$/.test(to), OBJ = /^(py|js|java|cs)$/.test(to), PTRL = !OBJ, C = to === 'c', CPP = to === 'cpp', PY = to === 'py', JS = to === 'js', JV = to === 'java', CS = to === 'cs', PS = to === 'pseudo';
   lowSwitch(P, to);
+  if (PY || PS) lowUpdD(P);
   // polje znakova je u višim jezicima tekst: prolazi se do njegova kraja
   if (HL) for (const it of P.items) if (it.t === 'fn') walkS(it.f.body, s => { if (s.t === 'for' && s.rng && isArr(s.rng.ty) && s.rng.ty.k === 'char' && !s.rng.ty.p && s.rng.ty.d.length === 1) s.c = { ...s.c, b: { t: 'len', e: s.rng, ty: INT } }; }, () => {});
   let G = groups(P); if (OBJ) { toRefs(P, G); G = groups(P); }

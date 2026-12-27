@@ -1099,6 +1099,67 @@ function swPrep(ast, to, used) {
   };
   sub(ast);
 }
+// Python i pseudokod nemaju n++ unutar izraza: a[n++] = x → a[n] = x; n = n + 1   |   while (n-- > 0) { … } → while (n > 0) { n = n - 1; … } n = n - 1;
+function lowUpd(ast) {
+  const FN = /^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/, sub = (n, f) => { for (const k in n) { if (k === 'loc') continue; const c = n[k]; if (Array.isArray(c)) { for (let i = 0; i < c.length; i++) if (c[i] && typeof c[i].type === 'string') c[i] = f(c[i]); } else if (c && typeof c.type === 'string') n[k] = f(c); } return n; };
+  const has = n => { if (!n || FN.test(n.type)) return false; if (n.type === 'UpdateExpression') return true; let r = false; sub(n, c => { r = r || has(c); return c; }); return r; };
+  const top = e => !e ? false : e.type === 'UpdateExpression' ? has(e.argument) : e.type === 'SequenceExpression' ? e.expressions.some(top) : has(e);
+  const cl = n => (Array.isArray(n) ? n.map(cl) : n && typeof n === 'object' ? Object.fromEntries(Object.entries(n).filter(([k]) => k !== 'loc').map(([k, v]) => [k, cl(v)])) : n);
+  const key = n => (n.type === 'Identifier' ? n.name : JSON.stringify(cl(n), (k, v) => (k === 'start' || k === 'end' ? undefined : v)));
+  const bump = u => ({ type: 'ExpressionStatement', expression: { type: 'UpdateExpression', operator: u.operator, prefix: false, argument: cl(u.argument) } });
+  const no = m => { throw new Error('++ ili -- ' + m + ' ne prevodi se; napiši to kao posebnu naredbu'); };
+  // before: vrijednost se koristi iza promjene (return n++ → n = n + 1; return n - 1)
+  const low = (e, before) => {
+    const pre = [], post = [], seen = new Set();
+    const go = (n, cond) => {
+      if (FN.test(n.type) || !has(n)) return n;
+      if (n.type === 'UpdateExpression') {
+        if (cond) no('unutar && , || ili ? :'); go(n.argument, cond); const k = key(n.argument); if (seen.has(k)) no('više puta za istu varijablu u jednom izrazu'); seen.add(k);
+        if (n.prefix) { pre.push(bump(n)); return n.argument; }
+        if (!before) { post.push(bump(n)); return n.argument; }
+        pre.push(bump(n)); return { type: 'BinaryExpression', operator: n.operator === '++' ? '-' : '+', left: n.argument, right: { type: 'Literal', value: 1, raw: '1' } };
+      }
+      if (n.type === 'LogicalExpression') { n.left = go(n.left, cond); n.right = go(n.right, true); return n; }
+      if (n.type === 'ConditionalExpression') { n.test = go(n.test, cond); n.consequent = go(n.consequent, true); n.alternate = go(n.alternate, true); return n; }
+      if (n.type === 'AssignmentExpression') { n.right = go(n.right, cond); n.left = go(n.left, cond); return n; }
+      return sub(n, c => go(c, cond));
+    };
+    return { e: go(e, false), pre, post };
+  };
+  const inner = (b, ty, stop) => { let r = false; const go = n => { if (!n || r || FN.test(n.type)) return n; if (n.type === ty) { r = true; return n; } if (/^(While|DoWhile|For|ForOf)Statement$/.test(n.type) || ty === 'BreakStatement' && n.type === 'SwitchStatement') return n; return sub(n, go); }; go(b); return r; };
+  const blk = body => ({ type: 'BlockStatement', body }), list = s => (!s ? [] : s.type === 'BlockStatement' ? s.body : [s]), brk = t => ({ type: 'IfStatement', test: { type: 'UnaryExpression', operator: '!', prefix: true, argument: t }, consequent: blk([{ type: 'BreakStatement' }]), alternate: null });
+  const wh = s => { // while: { petlja, iza }
+    const both = low(cl(s.test), false), body = list(s.body);
+    if (!both.pre.length && !inner(s.body, 'BreakStatement')) { s.test = both.e; s.body = blk([...both.post, ...body]); return [s, ...both.post.map(cl)]; }
+    const t = low(s.test, true); s.test = { type: 'Literal', value: true, raw: 'true' }; s.body = blk([...t.pre, brk(t.e), ...body]); return [s];
+  };
+  const one = s => {
+    const L = st(s); return L.length === 1 ? L[0] : blk(L);
+  };
+  const st = s => {
+    if (!s || typeof s.type !== 'string') return [s];
+    switch (s.type) {
+      case 'BlockStatement': s.body = s.body.flatMap(st); return [s];
+      case 'FunctionDeclaration': s.body.body = s.body.body.flatMap(st); return [s];
+      case 'ExpressionStatement': { if (s.expression.type === 'SequenceExpression' || !top(s.expression)) return [s]; if (s.expression.type === 'UpdateExpression') { const r = low(s.expression.argument, false); s.expression.argument = r.e; return [...r.pre, s, ...r.post]; } const r = low(s.expression, false); s.expression = r.e; return [...r.pre, s, ...r.post]; }
+      case 'VariableDeclaration': { const pre = [], post = []; for (const d of s.declarations) if (d.init && has(d.init)) { const r = low(d.init, s.declarations.length > 1); d.init = r.e; pre.push(...r.pre); post.push(...r.post); } if (pre.length && s.declarations.length > 1) no('u naredbi koja deklarira više varijabli'); return [...pre, s, ...post]; }
+      case 'ReturnStatement': { if (!has(s.argument)) return [s]; const r = low(s.argument, true); s.argument = r.e; return [...r.pre, s]; }
+      case 'IfStatement': { s.consequent = one(s.consequent); if (s.alternate) s.alternate = one(s.alternate); if (!has(s.test)) return [s]; const r = low(s.test, true); s.test = r.e; return [...r.pre, s]; }
+      case 'SwitchStatement': { s.cases.forEach(c => { c.consequent = c.consequent.flatMap(st); }); if (!has(s.discriminant)) return [s]; const r = low(s.discriminant, true); s.discriminant = r.e; return [...r.pre, s]; }
+      case 'WhileStatement': s.body = one(s.body); return has(s.test) ? wh(s) : [s];
+      case 'DoWhileStatement': { s.body = one(s.body); if (!has(s.test)) return [s]; if (inner(s.body, 'ContinueStatement')) no('u uvjetu petlje do-while koja ima continue'); const r = low(s.test, true); s.test = r.e; s.body = blk([...list(s.body), ...r.pre]); return [s]; }
+      case 'ForStatement': {
+        s.body = one(s.body); if (s.init && (s.init.type === 'VariableDeclaration' ? s.init.declarations.some(d => has(d.init)) : top(s.init)) || top(s.update)) no('unutar izraza u zaglavlju petlje for');
+        if (!has(s.test)) return [s]; if (inner(s.body, 'ContinueStatement') && s.update) no('u uvjetu petlje for koja ima continue');
+        const w = { type: 'WhileStatement', start: s.start, end: s.end, loc: s.loc, test: s.test, body: blk([...list(s.body), ...(s.update ? [{ type: 'ExpressionStatement', expression: s.update }] : [])]) }; return [...(s.init ? [s.init.type === 'VariableDeclaration' ? s.init : { type: 'ExpressionStatement', expression: s.init }] : []), ...wh(w)];
+      }
+      case 'ForOfStatement': case 'ForInStatement': s.body = one(s.body); return [s];
+    }
+    return [s];
+  };
+  ast.body = ast.body.flatMap(st);
+}
+
 function emitProgram(src, ast, fe, to) {
   if (/\bswitch\b/.test(src)) { const used = new Set(); walk(ast, n => { if (n.type === 'Identifier') used.add(n.name); }); swPrep(ast, to, used); }
   // pseudokod: __init(__arru(0, 2, 3), [[…]], true) — jezici bez zadane veličine polja dobivaju polje dopunjeno početnim vrijednostima
@@ -1144,6 +1205,7 @@ function emitProgram(src, ast, fe, to) {
       }
     });
   }
+  if (to === 'py' || to === 'pseudo') lowUpd(ast);
   const T = makeTarget(to), L = to;
   PRINT_TO = to;
   let tmpN = 0;
@@ -4332,11 +4394,11 @@ function stParseC(code) {
   }
   return { defs, eds, alias };
 }
-function stFieldTypes(defs) {
+function stFieldTypes(defs, code) {
   const names = new Set(defs.map(d => d.name));
   for (const d of defs) d.fields = d.raw.map(f => {
     const base = names.has(f.bw) ? 'st:' + f.bw : /^(int|long|short|unsigned)$/.test(f.bw) ? 'int' : /^(double|float)$/.test(f.bw) ? 'double' : f.bw === 'bool' ? 'bool' : f.bw === 'string' ? 'string' : f.bw === 'char' ? 'char' : 'int';
-    if (base === 'char' && f.dims.length) return { n: f.n, t: f.dims.length > 1 ? 'arr:'.repeat(f.dims.length - 1) + 'string' : 'string', size: f.dims, ca: true };
+    if (base === 'char' && f.dims.length && !(code && charEl(code, f.n, f.dims.length))) return { n: f.n, t: f.dims.length > 1 ? 'arr:'.repeat(f.dims.length - 1) + 'string' : 'string', size: f.dims, ca: true };
     return { n: f.n, t: f.dims.length ? 'arr:'.repeat(f.dims.length) + base : base, size: f.dims.length ? f.dims : null };
   });
 }
@@ -4365,7 +4427,7 @@ function stBrace(init, name, lang) {
 function stPreC(code, lang) {
   const P = stParseC(code);
   if (!P.defs.length) return code;
-  stFieldTypes(P.defs);
+  stFieldTypes(P.defs, code);
   for (const d of P.defs) STRUCTS.set(d.name, { fields: d.fields });
   code = stEdit(code, P.eds);
   let m = stMask(code);
@@ -4907,5 +4969,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-30a' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-31a' };
 })();

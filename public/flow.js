@@ -225,7 +225,7 @@
     const fcs = fl.fns.map(f => chart((/^[^(]*::/.test(f.head) ? '' : 'funkcija ') + f.head, f.body, 'vrati' + (f.ret ? ' ' + f.ret : ''), reg({ fn: f, part: 'head' }), reg({ fn: f, part: 'ret' })));
     const mc = chart('početak', fl.main, 'kraj', reg({ tag: 'start' }), reg({ tag: 'end' }));
     // nasljeđivanje: strelica (šuplji trokut) od izvedene prema osnovnoj klasi, lijevo od okvira
-    const kix = new Map((fl.structs || []).map((t, i) => [isK(t) ? kName(t) : '', i])), inh = (fl.structs || []).map((t, i) => [i, isK(t) ? kix.get(kBase(t)) : undefined]).filter(e => e[1] !== undefined && e[1] !== e[0]);
+    const kix = new Map((fl.structs || []).map((t, i) => [isK(t) ? kName(t) : '', i])), inh = (fl.structs || []).map((t, i) => [i, isK(t) ? kix.get(kBase(t).replace(/\s*<[\s\S]*$/, '')) : undefined]).filter(e => e[1] !== undefined && e[1] !== e[0]);
     const lanes = [...new Set(inh.map(e => e[1]))], gm = lanes.length ? u * (1.6 + 0.7 * lanes.length) : 0, gp = [];
     const M = u * 1.2, SP = u * 3, top = M + u * 0.8;
     const W = Math.max(mc.L + mc.R, u * 10, ...fcs.map(c => c.L + c.R), ...gls.map(c => c.L + c.R + 2 * gm)), o = [];
@@ -263,11 +263,13 @@
       m = l.match(/^(?:([\s\S]*?(?:\s|(?<=[&*]))))?(operator\s*(?:\[\s*\]|[^\s\p{L}\p{N}_(]+)|[\p{L}_][\p{L}\p{N}_]*)\s*\(([\s\S]*)\)\s*$/u); return m ? { m: true, sg, cst, st, vt, pv, ov, fr, del, ty: (m[1] || '').trim(), n: m[2].replace(/\s+/g, ''), p: m[3].trim() } : null;
     }).filter(Boolean);
   }
-  const kBase = t => (String(t).match(/^\s*klasa\s+[\p{L}_][\p{L}\p{N}_]*\s*(?:naslje[đd]uje|:)\s*(?:javn[oia]\s+)?([\p{L}_][\p{L}\p{N}_]*)/iu) || [])[1] || '';
+  const kBase = t => (String(t).match(/^\s*klasa\s+[\p{L}_][\p{L}\p{N}_]*\s*(?:<[^{}]*?>)?\s*(?:naslje[đd]uje|:)\s*(?:javn[oia]\s+)?([\p{L}_][\p{L}\p{N}_]*(?:\s*<[^{}\n]*>)?)/iu) || [])[1] || '';
+  // parametri predloška: klasa Stog<T>
+  const kTP = t => (String(t).match(/^\s*klasa\s+[\p{L}_][\p{L}\p{N}_]*\s*(<[^{}]*?>)(?=\s*(?:\{|$|\n|:|naslje))/iu) || [])[1] || '';
   const tyS = t => (t ? t + (/[&*]$/.test(t) ? '' : ' ') : ''), kIsCD = n => /^(?:kon|de)struktor$/i.test(n);
   // oznake metode: statička, virtualna, apstraktna, nadjačana, konstantna
   const kMod = x => { const e = kIsCD(x.n) ? 'i' : 'a'; return (x.fr ? 'prijateljska ' : '') + (x.st ? 'statička ' : '') + (x.pv ? 'apstraktn' + e + ' ' : x.vt ? 'virtualn' + e + ' ' : '') + (x.ov ? 'nadjačan' + e + ' ' : '') + (x.cst ? 'konstantna ' : ''); };
-  const kText = (n, L, b) => 'klasa ' + n + (b ? ' nasljeđuje ' + b : '') + '\n{\n' + L.map(x => '    ' + (x.sg ? x.sg + ' ' : '') + (x.m ? kMod(x) + tyS(x.ty) + x.n + '(' + x.p + ')' + (x.del ? ' = obriši' : '') : x.x) + ';').join('\n') + '\n}';
+  const kText = (n, L, b, tp) => 'klasa ' + n + (tp || '') + (b ? ' nasljeđuje ' + b : '') + '\n{\n' + L.map(x => '    ' + (x.sg ? x.sg + ' ' : '') + (x.m ? kMod(x) + tyS(x.ty) + x.n + '(' + x.p + ')' + (x.del ? ' = obriši' : '') : x.x) + ';').join('\n') + '\n}';
   // naziv dijagrama metode: Tocka::konstruktor(cijeli a) : x(a)
   const kH = h => { const m = String(h).match(/^\s*([\p{L}_][\p{L}\p{N}_]*)\s*::\s*(operator\s*(?:\[\s*\]|[^\s\p{L}\p{N}_(]+)|[\p{L}_][\p{L}\p{N}_]*)\s*\(/u); if (!m) return null; let d = 1, i = m[0].length; for (; i < h.length && d; i++) { if (h[i] === '(') d++; else if (h[i] === ')') d--; } return d ? null : { c: m[1], n: m[2].replace(/\s+/g, ''), p: h.slice(m[0].length, i - 1).trim(), il: h.slice(i).trim() }; };
   const nsp = t => String(t || '').replace(/\s+/g, '');
@@ -280,14 +282,14 @@
     const la = A.filter(a => !used.has(a)), lb = B.filter(b => !fs.has(b)); if (la.length === lb.length) lb.forEach((b, i) => { used.add(la[i]); fs.set(b, kFn(fl, c0, la[i].n, la[i].p, la[i].cst)); });
     for (const a of A) if (!used.has(a)) { const f = kFn(fl, c0, a.n, a.p, a.cst); if (f) fl.fns.splice(fl.fns.indexOf(f), 1); }
     let at = -1; for (const b of B) { let f = fs.get(b); if (!f && b.fr) continue; const h = c + '::' + b.n + '(' + b.p + ')'; if (f) { const o = kH(f.head); f.head = h + (o && o.il ? ' ' + o.il : ''); } else { f = { head: h, body: [], ret: '' }; let last = at; if (last < 0) fl.fns.forEach((g, i) => { if (g.head.startsWith(c + '::')) last = i; }); fl.fns.splice(last + 1, 0, f); } at = fl.fns.indexOf(f); }
-    return kText(c, kMem(now), kBase(now));
+    return kText(c, kMem(now), kBase(now), kTP(now));
   }
   // promjena naziva ili parametara u dijagramu metode prenosi se u klasu; f = null: metoda je obrisana
   function kHead(fl, old, f) {
     const a = kH(old); if (!a) return; const i = (fl.structs || []).findIndex(t => isK(t) && kName(t) === a.c); if (i < 0) return;
     let L = kMem(fl.structs[i]); const ks = L.map((x, i) => i).filter(i => L[i].m && L[i].n === a.n), kp = ks.filter(i => nsp(L[i].p) === nsp(a.p)), k = ks.length > 1 ? (kp.length > 1 ? kp.find(i => !!L[i].cst === /^konstantna$/i.test(a.il)) : kp[0]) : ks[0]; if (k === undefined) return;
     if (!f) L.splice(k, 1); else { const h = f.head.replace(/^\s*(?:[\p{L}_][\p{L}\p{N}_]*\s*::\s*)?/u, a.c + '::'), b = kH(h); if (!b) { f.head = old; return; } f.head = h; L[k].n = b.n; L[k].p = b.p; }
-    fl.structs[i] = kText(a.c, L, kBase(fl.structs[i]));
+    fl.structs[i] = kText(a.c, L, kBase(fl.structs[i]), kTP(fl.structs[i]));
   }
 
   /* ---------- funkcije koje se koriste, a još ne postoje ---------- */
@@ -301,9 +303,9 @@
   function ensureFns(fl) {
     const all = texts(fl.main, []);
     for (const f of fl.fns) { texts(f.body, all); if (f.ret) all.push(f.ret); }
-    const have = new Set(fl.fns.map(f => (f.head.match(/([\p{L}_][\p{L}\p{N}_]*)\s*\(/u) || f.head.match(/^\s*([\p{L}_][\p{L}\p{N}_]*)/u) || [])[1]));
+    const have = new Set(fl.fns.map(f => (f.head.match(/([\p{L}_][\p{L}\p{N}_]*)\s*(?:<[^()]*>\s*)?\(/u) || f.head.match(/^\s*([\p{L}_][\p{L}\p{N}_]*)/u) || [])[1]));
     let added = false; const KN = (fl.structs || []).filter(isK); for (const t of KN) { have.add(kName(t)); for (const x of kMem(t)) if (x.m) have.add(x.n); }
-    const KR = KN.length ? new RegExp('(?<![\\p{L}\\p{N}_])((?:' + KN.map(kName).join('|') + ')\\s+)[\\p{L}_][\\p{L}\\p{N}_]*(?=\\s*\\()', 'gu') : null;
+    const KR = KN.length ? new RegExp('(?<![\\p{L}\\p{N}_])((?:' + KN.map(kName).join('|') + ')(?:\\s*<[^;()=]*>)?\\s+)[\\p{L}_][\\p{L}\\p{N}_]*(?=\\s*\\()', 'gu') : null;
     for (const t of all) {
       let s = t.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""'); if (KR) s = s.replace(KR, '$1').replace(/->\s*(?=[\p{L}_])/gu, '.');
       for (const m of s.matchAll(/(^|[^\p{L}\p{N}_.])([\p{L}_][\p{L}\p{N}_]*)\s*\(([^()]*)\)/gu)) {
@@ -496,8 +498,8 @@
     const o = [], mp = new Map();
     const kDone = new Set(), fnOut = (f, head, P) => { const hd = { fn: f, part: 'head' }; mp.set(o.length + 1, hd); mp.set(o.length + 2, hd); o.push(P + head, P + '{'); psSeq(f.body, P ? 2 : 1, o, mp); mp.set(o.length + 1, { fn: f, part: 'ret' }); if (f.ret && f.ret.trim()) o.push(P + IND + 'vrati ' + f.ret.trim() + ';'); o.push(P + '}'); };
     for (const st of fl.structs || []) {
-      if (!isK(st)) { o.push(...String(st).split('\n'), ''); continue; }
-      const c = kName(st); let pm = null; o.push('klasa ' + c + (kBase(st) ? ' nasljeđuje ' + kBase(st) : ''), '{');
+      if (!isK(st)) { const g = String(st).match(/^(\s*struktura\s+[\p{L}_][\p{L}\p{N}_]*)\s*(<[^{}\n]*>)/iu); if (g) o.push('predložak ' + g[2]); o.push(...(g ? g[1] + String(st).slice(g[0].length) : String(st)).split('\n'), ''); continue; }
+      const c = kName(st); let pm = null; if (kTP(st)) o.push('predložak ' + kTP(st)); o.push('klasa ' + c + (kBase(st) ? ' nasljeđuje ' + kBase(st) : ''), '{');
       for (const x of kMem(st)) {
         if (pm !== null && (x.m || pm)) o.push(''); pm = x.m;
         if (!x.m && x.fr) { o.push(IND + x.x + ';'); continue; }
@@ -510,7 +512,7 @@
     (fl.globals || []).forEach((g, i) => { mp.set(o.length + 1, { gvar: i }); o.push(String(g).trim().replace(/;\s*$/, '') + ';'); });
     if ((fl.globals || []).length) o.push('');
     for (const f of fl.fns || []) {
-      if (!kDone.has(f)) fnOut(f, 'funkcija ' + f.head.trim(), '');
+      if (!kDone.has(f)) { const h = f.head.trim(), g = h.match(/^([^(]*?(?:operator\s*[^\s\p{L}\p{N}_(]+?|[\p{L}_][\p{L}\p{N}_]*))\s*(<(?:[^()<>]|<[^()<>]*>)*>)(?=\s*\()/u), t = g && !/::/.test(g[0]) && !/operator\s*$/.test(g[1]) ? g : null; if (t) o.push('predložak ' + t[2]); fnOut(f, 'funkcija ' + (t ? t[1] + h.slice(t[0].length) : h), ''); }
     }
     mp.set(o.length + 1, 'start'); o.push('početak');
     psSeq(fl.main || [], 1, o, mp);
@@ -520,6 +522,13 @@
   const toPseudo = fl => toPseudoMap(fl).text;
   const TYPES = /^(?:stati[čc]k[iao]\s+)?(?:konstanta\s+)?(?:(?:(?:pozitivni|mali|veliki)\s+)*cijeli|decimalni|realni|znak|znakovi|logički|logicki|par|ntorka|vektor|datoteka)(?:\s|<|\[)/iu;
   function fromPseudo(text) {
+    const TM = window.ZPred && ZPred.has(String(text), 'ps') ? ZPred.mask(String(text), 'ps') : null; if (!TM) return fromPs0(text);
+    const fl = fromPs0(TM.code), dp = x => { if (typeof x === 'string') return TM.dec(x); if (Array.isArray(x)) return x.map(dp); if (x && typeof x === 'object') { for (const k in x) x[k] = dp(x[k]); } return x; };
+    if (fl.structs) fl.structs = fl.structs.map(t => { if (!isK(t)) return t.replace(/^(\s*struktura\s+)([\p{L}_][\p{L}\p{N}_]*)/iu, (w, a, n) => a + n + (TM.TP.get(n) || '')); const n = kName(t), b = TM.BS.get(n); return TM.TP.has(n) || b ? t.replace(/^klasa [^\n]*/, 'klasa ' + n + (TM.TP.get(n) || '') + (b ? ' nasljeđuje ' + b : kBase(t) ? ' nasljeđuje ' + kBase(t) : '')) : t; });
+    for (const f of TM.FT) { const re = new RegExp('(?<![\\p{L}\\p{N}_:])' + f.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/^operator/, 'operator\\s*') + '\\s*(?=\\()', 'u'), g = fl.fns.find(x => !x._t && !/::/.test(x.head) && re.test(x.head)); if (g) { g.head = g.head.replace(re, w => w.trim() + f.p); g._t = 1; } }
+    fl.fns.forEach(f => { delete f._t; }); return dp(fl);
+  }
+  function fromPs0(text) {
     // retci i vitičaste zagrade (izvan navodnika) kao zasebni dijelovi
     const tk = [], C = '(?:činiti|ciniti|čini|cini)';
     // naredba u istom retku iza onda / činiti / inače postaje zaseban dio
@@ -596,7 +605,7 @@
       if ((m = t.match(/^(izlaz|ispis)(?:\s+(.*))?$/iu))) return m[1].toLowerCase() === 'ispis' ? { t: 'out', x: m[2] || '', k: 'ispis' } : { t: 'out', x: m[2] || '' };
       if (/^(?:break|prekid|prekini)$/iu.test(t)) return { t: 'brk', x: '' };
       if (/^(?:continue|nastavi)$/iu.test(t)) return { t: 'cnt', x: '' };
-      return { t: TYPES.test(t) || STN.has((t.replace(/^(?:stati[čc]k[iao]\s+)?(?:konstanta\s+)?/iu, '').match(/^([\p{L}_][\p{L}\p{N}_]*)\s+\*?\s*[\p{L}_]/u) || [])[1]) ? 'decl' : 'op', x: t };
+      return { t: TYPES.test(t) || /^[\p{L}_][\p{L}\p{N}_]*\u10A0[^\s]*\s+\*?\s*[\p{L}_]/u.test(t) || STN.has((t.replace(/^(?:stati[čc]k[iao]\s+)?(?:konstanta\s+)?/iu, '').match(/^([\p{L}_][\p{L}\p{N}_]*)\s+\*?\s*[\p{L}_]/u) || [])[1]) ? 'decl' : 'op', x: t };
     }
     const fl = { main: [], fns: [] };
     if (structs.length) fl.structs = structs.map(x => x.text);

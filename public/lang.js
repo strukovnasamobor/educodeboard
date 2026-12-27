@@ -659,6 +659,12 @@ function pTypesRe() {
   PFUNC_RE = new RegExp('^(?:funkcija|potprogram)\\s+(?:(' + PTYW + ')\\s+)?(' + ID + ')\\s*\\((.*)\\)$', 'iu');
   PRET_RE = new RegExp('^vrati(?:\\s+(?:(' + PTYW + ')(?=\\s)\\s*)?(.*))?$', 'iu');
 }
+// atribut char p[3][3] koristi se samo po znakovima (x.p[i][j] = '.'), nikad kao tekst
+function charEl(src, n, k) {
+  const m = String(src).replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/[^\n]*/g, w => '"' + ' '.repeat(Math.max(0, w.length - 2)) + '"'), ID0 = '(?:\\.|->)\\s*' + n + '(?![\\p{L}\\p{N}_])', ix = '(?:\\s*\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\]){' + k + '}';
+  const all = (m.match(new RegExp(ID0, 'gu')) || []).length, el = (m.match(new RegExp(ID0 + ix + '(?!\\s*\\[)', 'gu')) || []).length;
+  return all > 0 && all === el && new RegExp(ID0 + ix + '\\s*=(?!=)', 'u').test(m) && !new RegExp('&\\s*[\\p{L}_][\\p{L}\\p{N}_]*' + ID0, 'u').test(m);
+}
 // definicije struktura: { src: izvor bez definicija (prazni retci), defs: [{ name, fields: [{ n, t, size }] }] }
 //   struktura Ucenik
 //   {
@@ -688,7 +694,8 @@ function pStructPre(src) {
         for (const part of pSplit(m[2])) {
           const d = part.match(new RegExp('^(' + ID + ')\\s*((?:\\[[^\\]]*\\]\\s*)*)$', 'u')); if (!d) continue;
           const dims = [...d[2].matchAll(/\[([^\]]*)\]/g)].map(x => +x[1] || 0);
-          if (ty === 'char' && dims.length) fields.push({ n: d[1], t: 'arr:'.repeat(dims.length - 1) + 'string', size: dims.length > 1 ? dims.slice(0, -1) : [dims[0]] });
+          const el = ty === 'char' && dims.length && charEl(src, d[1], dims.length); // polje znakova koje se puni znak po znak
+          if (ty === 'char' && dims.length && !el) fields.push({ n: d[1], t: 'arr:'.repeat(dims.length - 1) + 'string', size: dims.length > 1 ? dims.slice(0, -1) : [dims[0]] });
           else fields.push({ n: d[1], t: 'arr:'.repeat(dims.length) + ty, size: dims.length ? dims : null });
         }
       }

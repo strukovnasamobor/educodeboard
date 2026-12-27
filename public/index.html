@@ -21,6 +21,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,system-
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.nofv:focus-visible{outline:none}
 
 /* header */
 header{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:14px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
@@ -101,7 +102,7 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .ilc,.ilo{margin:0;padding:6px 10px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;tab-size:4}
 .ilc{border:1px solid var(--lc);background:#000;color:#d4d4d4}
 .ilo{border:1px solid var(--line);background:#0b0c0e;color:var(--ink);min-height:2.9em;max-height:60vh;overflow:auto}
-.ilo:empty{display:none}
+.iow{position:relative;min-width:0;display:flex;flex-direction:column}.iow:has(.ilo:empty){display:none}
 .ilc .CodeMirror{height:auto;background:transparent;font:inherit;color:#d4d4d4}
 .ilc .CodeMirror-scroll{min-height:1.45em}
 .ilc .CodeMirror pre.CodeMirror-line,.ilc .CodeMirror pre.CodeMirror-line-like{padding:0 4px}
@@ -183,6 +184,30 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .cb.full .cbh .fx{color:var(--lc)}.cb.full .fx .o{display:none}.cb.full .fx .i{display:inline}
 /* kod preko cijele stranice */
 .cb.full{position:fixed;inset:0 0 auto 0;z-index:30;border-radius:0;margin:0}
+/* puni zaslon jednog okvira: gumb je uvijek u gornjem desnom kutu okvira */
+.ed{position:relative}
+.pzw{position:absolute;inset:0;pointer-events:none;z-index:5}
+.pzb{position:sticky;top:44px;float:right;margin:6px 14px 6px 6px;pointer-events:auto;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:color-mix(in srgb,var(--bg) 78%,transparent);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.pzb:hover{background:#2a3037;color:var(--ink)}html.light .pzb:hover{background:#e3e7eb}
+.pzb svg{width:16px;height:16px}.pzb .i{display:none}
+.pn .pzw{top:30px}.pn .pzb{top:0;margin:4px 12px 4px 4px}
+.zt .pzw{position:sticky;top:0;left:0;right:auto;bottom:auto;width:100%;height:0;z-index:3}.zt .pzb{position:absolute;float:none;top:3px;right:4px;margin:0}
+.zt thead th:last-child{padding-right:38px}
+.iow .pzb{position:absolute;float:none;top:6px;right:12px;margin:0}
+.ilt .pzb{position:static;float:none;margin:0;width:24px;min-width:24px;height:24px;border:0;background:transparent;color:var(--mut);padding:0}.ilt .pzb svg{width:15px;height:15px}
+.cb[data-z=ed] .ed .pzb,.cb[data-z=zt] .zt .pzb,.pn.pz .pzb,.il[data-z=c] .ilt .pzb,.il[data-z=o] .iow .pzb{color:var(--lc)}
+:is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilt,.il[data-z=o] .iow) .pzb .o{display:none}
+:is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilt,.il[data-z=o] .iow) .pzb .i{display:inline}
+.cb.full[data-z]{bottom:0;display:flex;flex-direction:column;background:var(--bg)}body.kb .cb.full[data-z]{bottom:var(--kb)}
+.cb[data-z] .cbh{flex:none;top:0}.cb[data-z] .fx,.il[data-z] .ifx,.cb[data-z]>:is(.ed,.io,.zt,.hs,.vs),.il[data-z=c] .iow,.il[data-z=o] .ilc{display:none!important}
+.cb[data-z=ed]>.ed{display:block!important;flex:1 1 0;min-height:0;overflow:hidden;padding:0!important}
+.cb[data-z=zt]>.zt{display:block!important;flex:1 1 0;min-height:0;height:auto!important;max-height:none!important;margin:8px 12px 12px!important;align-self:stretch!important;position:relative!important;top:0!important}
+.cb[data-z=ed] .ed .pzb{top:0}
+.cb[data-z=io]>.io{display:flex!important;flex:1 1 0;min-height:0;padding:8px 12px 12px}
+.cb[data-z=io] :is(.fts,.fadd){display:none!important}.cb[data-z=io] .pns{display:flex!important;flex:1;min-height:0;overflow:hidden}
+.cb[data-z=io] .pn{display:none}.cb[data-z=io] .pn.pz{display:flex;flex:1;min-height:0}.cb[data-z=io] .pn.pz .ph{display:flex}.cb[data-z=io] .pn.pz .pzw{top:30px}
+.cb[data-z=io] .pn.pz>:is(textarea,pre,.hx){flex:1 1 0;height:auto;min-height:0;max-height:none}
+.il[data-z=o] .iow{flex:1 1 0;min-height:0}.il[data-z=o] .ilo{flex:1 1 0;min-height:0;max-height:none}
 .ed .CodeMirror{height:auto;font:calc(var(--fs)*.85)/1.5 "JetBrains Mono",Consolas,monospace;background:#121418;color:#d4d4d4;padding:8px 0}
 .ed .CodeMirror-gutters{background:#121418;border-right:1px solid var(--line)}
 .ed .CodeMirror-linenumber{color:#4d555d;padding:0 10px 0 6px}
@@ -306,7 +331,7 @@ body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:
 #fmenu button{display:block;width:100%;height:36px;padding:0 14px;border:0;border-radius:7px;background:none;text-align:left;font-size:14px;cursor:pointer}
 #fmenu button:hover,#fmenu button:focus-visible{background:#8883;outline:none}
 @media(any-pointer:coarse){#fmenu button{height:44px;font-size:16px}}
-@media(max-width:700px){.io{flex-direction:column;gap:4px}.fts{display:flex}.pns{display:block;overflow:visible;flex:none}.pn{display:none}.pn.on{display:flex}.pn .ph,.fadd.side{display:none}.fmn{height:32px;width:30px}.fnm{height:30px;font-size:16px}}
+@media(max-width:700px){.pn .pzw{top:0}.io{flex-direction:column;gap:4px}.fts{display:flex}.pns{display:block;overflow:visible;flex:none}.pn{display:none}.pn.on{display:flex}.pn .ph,.fadd.side{display:none}.fmn{height:32px;width:30px}.fnm{height:30px;font-size:16px}}
 .io textarea,.io pre{margin:0;height:var(--ioh,9.5em);min-height:48px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;font:calc(var(--fs)*.75)/1.45 "JetBrains Mono",Consolas,monospace;color:var(--ink)}
 .io textarea{resize:none;outline:none;width:100%;overflow:auto;white-space:pre}
 .io textarea:focus{border-color:var(--acc)}
@@ -356,6 +381,7 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .zt th{text-align:left;font:500 13px Roboto,sans-serif;color:var(--mut);padding:6px 12px;border-bottom:1px solid var(--line)}
 .zt td{padding:6px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
 .zt td.ty{width:1%;white-space:nowrap;color:#4ec9b0;vertical-align:middle}
+@media(max-width:700px){.zt td.ty.k{white-space:normal}}
 .zt td.ty .tw{display:block;white-space:normal;max-width:8.5em}
 .zt td.ty small{display:block;color:var(--mut);font:italic 500 11px Roboto,sans-serif;line-height:1.2}
 .zt td.vn{width:1%;white-space:nowrap;color:#9cdcfe;border-right:1px solid var(--line);vertical-align:middle}
@@ -636,6 +662,7 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 <script src="dyn.js"></script>
 <script src="lst.js"></script>
 <script src="fio.js"></script>
+<script src="konst.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
 <script src="flow.js"></script>
@@ -644,16 +671,20 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 const $ = s => document.querySelector(s);
 const board = $('#board');
 let oldTopic = ''; // naslov iz starih zapisa ploče: ne prikazuje se, ali se čuva
+// puni zaslon jednog okvira (kod, ulaz, izlaz, datoteka, tablica)
+const ZOOM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="o" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/><path class="i" d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></svg>';
+const PZB = '<div class="pzw"><button type="button" class="pzb" title="Samo ovaj okvir preko cijelog zaslona" aria-label="Samo ovaj okvir preko cijelog zaslona" aria-pressed="false">' + ZOOM + '</button></div>';
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
 const FOCUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="o" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="i" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>';
 const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 3.5h4M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></svg>';
 const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.800"/><circle cx="6" cy="12" r="2.800"/><circle cx="18" cy="19" r="2.800"/><path d="M8.500 10.600l7-4.100M8.500 13.400l7 4.100"/></svg>';
 const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 0 1 3 0l.5.5a2.100 2.100 0 0 1 0 3L8.500 19z"/><path d="M14.500 6l3.500 3.500"/></svg>';
 const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>';
-const STEP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 5.2v8.6l6.9-4.3z" fill="currentColor" stroke="none"/><path d="M13 9.5h8.6M13 17.5h5.2"/></svg>';
+const STEP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 20.5h5v-5h5v-5h5v-5h4"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8l4.6 4.6L19.4 7"/></svg>';
-const SPREV = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 4.5v15L4 12z"/></svg>';
-const SEND = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4.5v15L16 12z"/><rect x="17" y="4.5" width="3" height="15" rx="1"/></svg>';
+const SPREV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4.5M11 5.5 4.5 12l6.5 6.5"/></svg>';
+const SNEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15.5M13 5.5l6.5 6.5-6.5 6.5"/></svg>';
+const SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h12.5M9.5 6l6 6-6 6M20.5 5v14"/></svg>';
 const STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
 const LANGS = {
   ps:   { name: 'Pseudokod', mode: 'pseudo', tpl: 'početak;\n    \nkraj;', cur: [1, 4] },
@@ -670,7 +701,7 @@ const MENU = [['ps'], ['dijag'], ['c'], ['cpp'], ['cs'], ['java'], ['js'], ['py'
 
 /* pseudocode highlighting */
 CodeMirror.defineMode('pseudo', () => {
-  const KW = new Set(['početak', 'pocetak', 'kraj', 'ulaz', 'izlaz', 'ispis', 'za', 'do', 'korakom', 'činiti', 'ciniti', 'čini', 'cini', 'dok', 'je', 'ako', 'onda', 'inače', 'inace', 'funkcija', 'potprogram', 'vrati', 'svaki', 'struktura', 'novi', 'obriši', 'obrisi']);
+  const KW = new Set(['početak', 'pocetak', 'kraj', 'ulaz', 'izlaz', 'ispis', 'za', 'do', 'korakom', 'činiti', 'ciniti', 'čini', 'cini', 'dok', 'je', 'ako', 'onda', 'inače', 'inace', 'funkcija', 'potprogram', 'vrati', 'svaki', 'struktura', 'novi', 'obriši', 'obrisi', 'konstanta']);
   const OP = new Set(['div', 'mod', 'ili', 'ne', 'istina', 'laž', 'laz', 'null']);
   const TY = new Set(['cijeli', 'znak', 'znakovi', 'decimalni', 'realni', 'logički', 'logicki', 'par', 'ntorka', 'vektor', 'datoteka']);
   const FN = new Set(['sqrt', 'sqr', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'min', 'max', 'rand', 'PI', 'decimale', 'duljina', 'sortiraj', 'obrni', 'ima_ulaza', 'veličinaod', 'promijeni', 'ponovi']);
@@ -1145,7 +1176,7 @@ function makeCode(lang, code, input = '') {
     '<button class="ib2 stp" title="Korak po korak (Alt + Enter)" aria-label="Korak po korak">' + STEP + '<span class="tx">Korak po korak</span></button>' +
     '<span class="sc"><button class="ib2 stop" data-s="exit" title="Zaustavi izvođenje (Alt + Pause)" aria-label="Zaustavi">' + STOP + '<span class="tx">Zaustavi</span></button>' +
     '<button class="ib2" data-s="prev" title="Prethodni korak (Alt + ←), bez ulaska u funkcije (Alt + ↑), prvi korak (Alt + Home)" aria-label="Natrag">' + SPREV + '<span class="tx">Natrag</span></button>' +
-    '<button class="ib2" data-s="next" title="Sljedeći korak (Alt + →), bez ulaska u funkcije (Alt + ↓), zadnji korak (Alt + End)" aria-label="Korak"><span class="tx">Korak</span>' + PLAY + '</button>' +
+    '<button class="ib2" data-s="next" title="Sljedeći korak (Alt + →), bez ulaska u funkcije (Alt + ↓), zadnji korak (Alt + End)" aria-label="Korak"><span class="tx">Korak</span>' + SNEXT + '</button>' +
     '<button class="ib2 pri" data-s="end" title="Izvedi do kraja i izađi (Ctrl + Enter ili Shift + Enter)" aria-label="Do kraja"><span class="tx">Do kraja</span>' + SEND + '</button></span>' +
     '<select aria-label="Programski jezik">' +
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>' + (k === 'ps' ? '<option value="dijag">Dijagram toka</option>' : '')).join('') +
@@ -1153,15 +1184,15 @@ function makeCode(lang, code, input = '') {
     '<button class="fx" title="Kod preko cijele stranice" aria-label="Kod preko cijele stranice" aria-pressed="false">' + FOCUS + '</button>' +
     '<button class="cp" title="Podijeli: kopiraj, preuzmi, link i QR kod" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' +
     '<button class="x" title="Obriši blok" aria-label="Obriši blok">' + TRASH + '</button></div>' +
-    '<div class="ed"></div>' +
+    '<div class="ed">' + PZB + '</div>' +
     '<div class="hs" title="Povuci gore ili dolje" aria-hidden="true"></div>' +
     '<div class="bar"><span class="st"></span></div>' +
     '<div class="io"><div class="fts"><div class="ftl" role="tablist" aria-label="Ulaz, izlaz i datoteke"></div><button class="fadd" title="Nova datoteka" aria-label="Nova datoteka">+</button></div>' +
-    '<div class="pns"><div class="pn" data-f=":in"><div class="ph"><span class="fn">Ulaz</span></div><textarea class="in" wrap="off" spellcheck="false" aria-label="Ulaz"></textarea></div>' +
-    '<div class="pn" data-f=""><div class="ph"><span class="fn">Izlaz</span></div><pre class="out" aria-live="polite"></pre></div></div>' +
+    '<div class="pns"><div class="pn" data-f=":in"><div class="ph"><span class="fn">Ulaz</span></div><textarea class="in" wrap="off" spellcheck="false" aria-label="Ulaz"></textarea>' + PZB + '</div>' +
+    '<div class="pn" data-f=""><div class="ph"><span class="fn">Izlaz</span></div><pre class="out" aria-live="polite"></pre>' + PZB + '</div></div>' +
     '<button class="fadd side" title="Nova datoteka" aria-label="Nova datoteka">+</button></div>' +
     '<div class="vs" title="Povuci lijevo ili desno" aria-hidden="true"></div>' +
-    '<div class="zt" hidden><table><thead><tr><th>Tip</th><th>Varijabla</th><th>Vrijednost</th></tr></thead><tbody></tbody></table></div>';
+    '<div class="zt" hidden>' + PZB + '<table><thead><tr><th>Tip</th><th>Varijabla</th><th>Vrijednost</th></tr></thead><tbody></tbody></table></div>';
   const sel = el.querySelector('select');
   sel.value = lang;
   const exitDown = cm => { const n = el.nextElementSibling; if (n && n.classList.contains('tb')) { n.focus(); n.setSelectionRange(0, 0); } };
@@ -1338,6 +1369,13 @@ function makeCode(lang, code, input = '') {
   el.querySelector('.fx').addEventListener('click', () => setFull(el, !el.classList.contains('full')));
   el.querySelector('.cp').addEventListener('click', e => shareMenu(el, e.currentTarget));
   new ResizeObserver(() => layoutSoon()).observe(el.querySelector('.io')); // ulaz/izlaz ručno povećan
+  new ResizeObserver(() => { if (el.dataset.z === 'ed') layoutSoon(); }).observe(el.querySelector('.ed'));
+  el.addEventListener('mousedown', e => { if (e.target.closest('.pzb')) e.preventDefault(); });
+  el.addEventListener('click', e => {
+    const b = e.target.closest('.pzb'); if (!b) return; e.stopPropagation();
+    const p = b.closest('.pn'), z = p || (b.closest('.zt') ? 'zt' : 'ed'), on = p ? p.classList.contains('pz') : el.dataset.z === z;
+    zoomPane(el, on ? null : z);
+  });
   return { el, cm };
 }
 
@@ -1548,9 +1586,11 @@ function makeInline(lang, code, st) {
     '<button class="ibl" title="Pretvori u blok kod" aria-label="Pretvori u blok kod">@</button>' +
     '<button class="ifx" title="Preko cijelog zaslona" aria-label="Preko cijelog zaslona" aria-pressed="false">' + FOCUS + '</button>' +
     '<button class="icp" title="Podijeli: kopiraj, preuzmi, link i QR kod" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' +
-    '<button class="idel" title="Obriši inline kod" aria-label="Obriši inline kod">' + TRASH + '</button></div>' +
+    '<button class="idel" title="Obriši inline kod" aria-label="Obriši inline kod">' + TRASH + '</button>' + PZB.replace(/<\/?div[^>]*>/g, '') + '</div>' +
     '<button class="irun" title="Pokreni (Ctrl + Enter; Shift + Enter i prelazi u novi red ispod)" aria-label="Pokreni"><span class="p">' + PLAY + '</span><span class="s">' + STOP + '</span></button>' +
-    '<div class="ilc"></div><pre class="ilo" aria-live="polite"></pre>';
+    '<div class="ilc"></div><div class="iow"><pre class="ilo" aria-live="polite"></pre>' + PZB + '</div>';
+  el.querySelector('.ilt .pzb').addEventListener('click', () => zoomInline(el, 'c')); el.querySelector('.iow .pzb').addEventListener('click', () => zoomInline(el, 'o'));
+  el.querySelector('.iow .pzb').addEventListener('mousedown', e => e.preventDefault());
   // kod se piše u pravokutniku: Enter novi red, Shift+Enter pokreće, Ctrl+Enter pokreće i izlazi ispod
   const go = () => { el._code = cm.getValue(); el._s = { inputs: [], at: [], seed: newSeed(), segs: [], wait: false, msg: '' }; };
   const outDown = () => {
@@ -1671,6 +1711,7 @@ function inlineOn(el, on) {
 }
 function runInline(el, focus) {
   stop(el);
+  if (el.dataset.z === 'c') zoomInline(el, null);
   const S = el._s, lang = el.dataset.lang;
   if (lang === 'py' && pyBusy) { S.msg = 'Python već izvodi drugi blok — pokušaj ponovno.'; drawInline(el); return; }
   // izraz bez ispisa: ispiši njegovu vrijednost (C se tada izvodi kao C++ zbog cout)
@@ -1714,6 +1755,7 @@ function runInline(el, focus) {
 }
 // inline kod preko cijelog zaslona (Esc ili isti gumb vraća ga na ploču)
 function setInlineFull(el, on) {
+  if (!on && el.dataset.z) { el._zf = false; zoomInline(el, null); return; }
   for (const o of document.querySelectorAll('.il.full')) if (o !== el && on) setInlineFull(o, false);
   el.classList.toggle('full', on);
   const b = el.querySelector('.ifx');
@@ -1796,6 +1838,7 @@ function toView(el, now) {
   board.scrollTo({ top: Math.max(0, top), behavior: now ? 'auto' : 'smooth' });
 }
 function run(el, trace) {
+  if (el.dataset.z && !(trace && el.dataset.z !== 'io' || el.querySelector('.pn.pz[data-f=""]'))) zoomPane(el, null); // rezultat mora biti vidljiv
   if (runs.has(el)) return stop(el, 'Zaustavljeno.');
   toView(el);
   el._goEnd = false; el._goLine = trace ? el._goNext || 0 : 0; el._goNext = 0;
@@ -1851,7 +1894,7 @@ const fmnHtml = f => '<button class="fmn" title="Preimenuj, preuzmi ili obriši"
 const NEWDOT = '<b title="Promijenjeno pri izvođenju">•</b>';
 function filePanel(el, f) {
   const p = document.createElement('div'); p.className = 'pn fp'; p.dataset.f = f;
-  p.innerHTML = '<div class="ph"><span class="fn"></span></div><textarea class="fe" wrap="off" spellcheck="false"></textarea>';
+  p.innerHTML = '<div class="ph"><span class="fn"></span></div><textarea class="fe" wrap="off" spellcheck="false"></textarea>' + PZB;
   const ta = p.querySelector('.fe');
   ta.addEventListener('input', () => {
     const n = p.dataset.f; if (!el._files || !(n in el._files)) return;
@@ -2163,7 +2206,8 @@ function enterStep(el, t) {
   const gl = el._goLine; el._goLine = 0;
   if (gl && el._tr.steps[0].l !== gl) goLine(el, gl); // prvi korak je već na tom retku
   if (el._goEnd) { el._goEnd = false; if (el._tr.need) showStep(el, el._tr.steps.length - 1); }
-  if (!waits(el)) el.querySelector('[data-s=next]').focus({ preventScroll: true });
+  if (el.dataset.z && waits(el) && !el.querySelector('.pn.pz[data-f=":in"]')) zoomPane(el, null);
+  if (!waits(el)) { const b = el.querySelector('[data-s=next]'); b.classList.add('nofv'); b.addEventListener('blur', () => b.classList.remove('nofv'), { once: true }); b.focus({ preventScroll: true }); }
 }
 // program je stao jer nema više ulaza
 const waits = el => !!(el._tr && el._tr.need && el._tr.k === el._tr.steps.length - 1);
@@ -2697,13 +2741,23 @@ function varTypes(lang, code) {
   c = lang === 'py' ? c.replace(/#.*$/gm, m => ' '.repeat(m.length)) : c.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '));
   if (lang === 'ps') c = c.replace(/(?<![\p{L}\p{N}_])(?:(?:pozitivni|mali|veliki)[ \t]+)+(?:cijeli|znak)(?![\p{L}\p{N}_])/gu, w => w.replace(/[ \t]+/g, '_'));
   const MAIN = /^(main|Main)$/;
+  // konstante: const int, final int, konstanta cijeli
+  const fin = () => {
+    let D = []; try { D = ZKonst.scan(code, lang === 'ps' ? 'pseudo' : lang).D; } catch {}
+    for (const d of D) {
+      if (!d.c) continue; const f = MAIN.test(d.fn) ? '' : d.fn, id = f + '\u0000' + d.name; if (!res.has(id)) res.set(id, {});
+      const w = d.kw ? code.slice(...d.kw).trim() : 'const', o = res.get(id); o.k = w === 'readonly' || w === 'constexpr' ? w : lang === 'java' ? 'final' : lang === 'ps' ? 'konstanta' : 'const';
+    }
+    return { res, glob };
+  };
+  if (lang === 'ps') c = ZKonst.blank(c);
   if (lang === 'py' || lang === 'js') {
     const re = lang === 'py' ? /\bdef\s+(\w+)\s*\(([^)]*)\)/g : /\bfunction\s*(\w+)\s*\(([^)]*)\)|\b(\w+)\s*=\s*(?:function\s*\(([^)]*)\)|\(([^)]*)\)\s*=>|(\w+)\s*=>)/g;
     for (const m of c.matchAll(re)) {
       const f = m[1] || m[3], ps = m[2] ?? m[4] ?? m[5] ?? m[6] ?? '';
       for (const p of ps.split(',')) { const n = /^\s*\**\s*(?:\.\.\.)?\s*([A-Za-z_$]\w*)/.exec(p); if (n) put(f, n[1], { arg: true }); }
     }
-    return { res, glob };
+    return fin();
   }
   // funkcije: zaglavlje ime(parametri) { … } s pripadnim rasponom vitičastih zagrada
   const fns = [], KW = /^(if|for|while|switch|catch|using|lock|foreach|return|sizeof|else|do|try|new)$/;
@@ -2761,7 +2815,7 @@ function varTypes(lang, code) {
     }
   }
   for (const [at, t, n] of cstup) { const fx = fnAt(at); if (fx) put(fx.f, n, { t }); else { glob.add(n); put('', n, { t, g: true }); } }
-  return { res, glob };
+  return fin();
 }
 // tip iz prikazane vrijednosti kada ga izvorni kod ne navodi (Python, JavaScript)
 function valType(lang, v) {
@@ -2945,9 +2999,9 @@ function showStep(el, k, quiet) {
   const tyHtml = x => {
     const o = VT.res.get(x.fn.replace(/ #\d+$/, '') + '\u0000' + x.name.replace(/^\*/, '')) || {}, t0 = o.t || valType(lang, x.h[x.h.length - 1]);
     // predložak funkcije: T zamijenjen tipom primjerka koji se izvodi (T = double)
-    const t = x.tb ? t0.replace(/\b[A-Za-z_]\w*\b/g, w => (Object.prototype.hasOwnProperty.call(x.tb, w) ? x.tb[w] : w)) : t0;
+    const t = x.tb ? t0.replace(/\b[A-Za-z_]\w*\b/g, w => (Object.prototype.hasOwnProperty.call(x.tb, w) ? x.tb[w] : w)) : t0, K = o.k && !t.startsWith(o.k + ' ') ? o.k + ' ' : '';
     const note = o.arg ? 'argument' : o.st ? 'static' : '';
-    return '<td class="ty">' + (/[<(]/.test(t) && t.length > 12 ? '<span class="tw">' + esc(t).replace(/(\w{6,}&#60;|, |\()/g, '$1<wbr>') + '</span>' : esc(t)) + (note ? '<small>' + note + '</small>' : '') + '</td>';
+    return '<td class="ty' + (K ? ' k' : '') + '">' + K + (/[<(]/.test(t) && t.length > 12 ? '<span class="tw">' + esc(t).replace(/(\w{6,}&#60;|, |\()/g, '$1<wbr>') + '</span>' : esc(t)) + (note ? '<small>' + note + '</small>' : '') + '</td>';
   };
   // ime funkcije se lomi na granicama riječi (velika slova, _) i po potrebi bilo gdje
   const fnHtml = f => esc(f === '\u0001g' ? 'global' : f || 'main').replace(/([a-zčćđšž0-9])(?=[A-ZČĆĐŠŽ])/g, '$1<wbr>').replace(/_/g, '_<wbr>');
@@ -3359,6 +3413,11 @@ document.addEventListener('input', e => { const t = e.target; if (t.classList &&
 function layoutCode(el) {
   if (!el.isConnected || !el._cm) return;
   const cm = el._cm, ed = el.querySelector('.ed'), w = el._fv || cm.getWrapperElement();
+  if (el.dataset.z) {
+    const z = el.dataset.z; if (z === 'zt' && el.querySelector('.zt').hidden || z === 'io' && !el.querySelector('.pn.pz')) { zoomPane(el, null); return; }
+    if (z === 'ed') { ed.style.paddingBottom = ''; const h = ed.clientHeight; if (Math.abs(w.offsetHeight - h) >= 1) { if (el._fv) w.style.height = h + 'px'; else cm.setSize(null, h); } }
+    return;
+  }
   // razmak ispod bloka: donji obrub ostaje iznad razdjelnika bilježaka (razdjelnik ulazi 6 px u ploču)
   // preko cijele stranice s tipkovnicom na zaslonu: dok se piše kod, ulaz, izlaz i tablica ostaju na dnu iza tipkovnice,
   // a kod zauzima sve iznad nje; tek kad se piše u njima, dižu se iznad tipkovnice
@@ -3383,8 +3442,39 @@ var layoutReq = 0; // var: setNotes ga zove prije ovog retka
 function layoutSoon() { if (!layoutReq) layoutReq = requestAnimationFrame(() => { layoutReq = 0; layoutAll(); }); }
 function layoutAll() { for (const el of document.querySelectorAll('.cb')) layoutCode(el); paintSoon(); }
 addEventListener('resize', layoutSoon);
+/* puni zaslon jednog okvira: ostaju samo zaglavlje bloka (gumbi za izvođenje), traka stanja i taj okvir.
+   z: 'ed' | 'zt' | okvir .pn | null (povratak na prijašnji prikaz) */
+function zoomPane(el, z) {
+  const b0 = el.querySelector('.pn.pz,.cb[data-z=ed]>.ed,.cb[data-z=zt]>.zt') || el, mark = (x, on) => { const b = x && x.querySelector('.pzb'); if (b) { b.setAttribute('aria-pressed', on); b.title = on ? 'Vrati ostale okvire' : 'Samo ovaj okvir preko cijelog zaslona'; b.setAttribute('aria-label', b.title); } };
+  if (b0 !== el) mark(b0, false);
+  for (const p of el.querySelectorAll('.pn.pz')) p.classList.remove('pz');
+  if (!z) {
+    if (!el.dataset.z) return;
+    delete el.dataset.z; const f = el._zf, y = el._zy; el._zf = false;
+    if (!f) { setFull(el, false); board.scrollTop = y; } else { layoutCode(el); el._cm.refresh(); }
+    return;
+  }
+  if (!el.dataset.z) { el._zf = el.classList.contains('full'); el._zy = board.scrollTop; if (!el._zf) setFull(el, true); }
+  const pn = typeof z !== 'string'; el.dataset.z = pn ? 'io' : z; if (pn) z.classList.add('pz');
+  mark(pn ? z : el.querySelector('.' + z), true);
+  layoutCode(el); el._cm.refresh(); paintSoon();
+  const t = z === 'ed' ? (el._fv ? null : el._cm) : pn ? [...z.children].find(x => x.tagName === 'TEXTAREA' && x.offsetHeight) : null; if (t) t.focus({ preventScroll: true }); else if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur();
+}
+function zoomInline(el, z) {
+  const was = el.dataset.z;
+  for (const [k, q] of [['c', '.ilt'], ['o', '.iow']]) { const b = el.querySelector(q + ' .pzb'), on = z === k && was !== z; b.setAttribute('aria-pressed', on); b.title = on ? 'Vrati ostale okvire' : 'Samo ovaj okvir preko cijelog zaslona'; b.setAttribute('aria-label', b.title); }
+  if (!z || was === z) { if (!was) return; delete el.dataset.z; if (!el._zf) setInlineFull(el, false); el._icm.refresh(); return; }
+  if (!was) { el._zf = el.classList.contains('full'); if (!el._zf) setInlineFull(el, true); }
+  el.dataset.z = z; el._icm.refresh();
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.isComposing) return; const el = document.querySelector('[data-z].full'); if (!el) return;
+  if (document.querySelector('dialog[open]') || $('#fmenu') || window.ZComplete && ZComplete.isOpen() || e.target.matches && e.target.matches('.zed,.fnm,.hxi,.zfi,select')) return;
+  e.preventDefault(); e.stopPropagation(); if (el.classList.contains('il')) zoomInline(el, null); else zoomPane(el, null);
+}, true);
 /* gumb: kod preko cijele stranice (i zaglavlja i bilješki) */
 function setFull(el, on) {
+  if (!on && el.dataset.z) { el._zf = false; zoomPane(el, null); return; }
   for (const o of document.querySelectorAll('.cb.full')) if (o !== el && on) setFull(o, false);
   el.classList.toggle('full', on);
   const b = el.querySelector('.fx');
@@ -4326,13 +4416,15 @@ hashLink();
   });
 })();
 /* ---------- dugi pritisak na gumb (dodirni zaslon): objašnjenje iz title ---------- */
+// na dodir nema tipkovnice: objašnjenje bez prečaca
+const noKeys = t => t.replace(/^((?:Prethodni|Sljedeći) korak) \(.*$/, '$1').replace(/ \((?:Ctrl|Alt|Shift|Esc)\b[^)]*\)/g, '');
 (() => {
   const tip = document.createElement('div'); tip.id = 'ttip'; tip.hidden = true; tip.setAttribute('role', 'tooltip'); document.body.append(tip);
   let t = 0, ht = 0, el = null, x = 0, y = 0, shown = false; // shown: ovaj je pritisak otvorio objašnjenje, pa nije klik
   const hide = () => { clearTimeout(ht); tip.hidden = true; };
   const show = () => {
     if (!el.isConnected || !el.title) return;
-    shown = true; tip.textContent = el.title; tip.hidden = false; tip.style.left = tip.style.top = '0';
+    shown = true; tip.textContent = noKeys(el.title); tip.hidden = false; tip.style.left = tip.style.top = '0';
     const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, up = r.top - h - 10;
     tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
     tip.style.top = (up >= 8 ? up : Math.min(innerHeight - h - 8, r.bottom + 10)) + 'px';

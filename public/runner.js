@@ -15,6 +15,7 @@ importScripts('libc.js');
 importScripts('members.js');
 importScripts('names.js');
 importScripts('files.js');
+importScripts('konst.js');
 // cout << decimalni broj: kao u C++-u (%g, 6 značajnih znamenki): 1.33333, 2.5, 1e+06, 1e-05
 self.__zbFmtG = (x, p) => {
   if (Number.isNaN(x)) return 'nan';
@@ -108,10 +109,16 @@ const encIds = (code, w) => (/\$@?"/.test(code) ? csInterp(code, (b, h) => '\u00
 const encHoles = (b, w) => { let r = '', d = 0, a = 0; for (let i = 0; i < b.length; i++) { const c = b[i]; if (!d) { if (c === '\\') { r += c + (b[++i] || ''); continue; } if (c === '{') { if (b[i + 1] === '{') { r += '{{'; i++; continue; } d = 1; a = i + 1; } r += c; continue; } if (c === '"' || c === "'") { let j = i + 1; while (j < b.length && b[j] !== c) j += b[j] === '\\' ? 2 : 1; i = j; } else if (c === '{') d++; else if (c === '}' && !--d) r += encIds(b.slice(a, i), w) + '}'; } return r; };
 const decIds = s => s.replace(/_u([0-9a-f]{2,4})_/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
 let ENC = false;
-const hrRun = (s, lang, code) => (lang === 'c' || lang === 'cpp' ? self.ZHint.msg(s, code, lang) : s);
+const hrRun = (s, lang, code) => (lang === 'c' || lang === 'cpp' ? self.ZHint.msg(s, code, lang) : lang === 'js' ? s.replace(/Assignment to constant variable\./, 'Konstanta se ne može mijenjati.') : s);
 onmessage = async e => {
   let { code, input } = e.data;
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang;
+  // promjena konstante: program se ne pokreće (JavaScript to javlja tek kad dođe do te naredbe)
+  if (!e.data.check && lang !== 'js') {
+    const B = self.ZKonst.check(code, lang)[0];
+    if (B) { const m = 'Redak ' + B.l + ': ' + B.msg; if (e.data.trace) postMessage({ t: 'trace', steps: [], out: '', err: m, need: false, ee: null }); else { postMessage({ t: 'start' }); err(m); } postMessage({ t: 'done', ok: false, ms: 0 }); return; }
+    if (lang === 'pseudo') code = self.ZKonst.blank(code);
+  }
   if (lang === 'pseudo' && !e.data.check) code = psFNorm(code);
   ENC = false;
   if (/^(c|cpp|java|cs)$/.test(lang) && /[^\x00-\x7f]/.test(code)) { const x = encIds(code, e.data.check); ENC = x !== code && !e.data.check; code = x; }
@@ -3693,13 +3700,14 @@ async function checkPy(code) {
 // sintaksa pa imena: nepoznate varijable, funkcije, tipovi i članovi
 async function checkSyntax(lang, code) {
   if (!code.trim()) return [];
+  const KB = self.ZKonst.check(code, lang); if (lang === 'pseudo') code = self.ZKonst.blank(code);
   const E = await checkSyn(lang, code), Z = self.ZNames, line = e => (code.split('\n')[e.l - 1] || '');
   let N = [];
   try {
     if (lang === 'py') { if (!E.length) { py.globals.set('_zb_src', code); const r = py.runPython(Z.PY + '\nimport json as _zb_js\n_zb_js.dumps(_zb_names(_zb_src))'); N = Z.py(code, JSON.parse(r)); } }
     else N = Z.check(lang, code);
   } catch (x) { N = []; }
-  if (!E.length) return N;
+  if (!E.length) return KB.length ? [...N.filter(x => !KB.some(k => k.l === x.l && k.c === x.c)), ...KB].sort((a, b) => a.l - b.l || a.c - b.c) : N;
   // sintaksna greška zbog krivo napisane riječi: korisnija je poruka o riječi
   const out = [...E];
   for (let i = 0; i < E.length; i++) {

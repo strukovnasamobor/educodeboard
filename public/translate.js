@@ -3729,6 +3729,19 @@ function emitProgram(src, ast, fe, to) {
       for (const v of arrs) L.push(ind + (JS ? 'let ' + v + ' = [];' : JAVA || CS ? T.typeName(gty(v).slice(4)) + '[] ' + v + ';' : T.typeName(gty(v).slice(4)) + ' ' + v + '[100];'));
     }
     L = L.flatMap(l => String(l).split('\n'));
+    // int *p, a;  p = 0;  a = 5;  →  int *p = 0;  int a = 5;  (i polja s jednim elementom na koja se pokazuje)
+    {
+      const TW = /^((?:(?:unsigned|long|short|pozitivni|mali|veliki)\s+)*[\p{L}_][\p{L}\p{N}_]*(?:\[\])?)\s+(.+);$/u, A = /^([\p{L}_][\p{L}\p{N}_]*)(\[0\])? = (-?\d[\w.]*|NULL|null|nullptr|None|true|false|True|False|istina|laž|'[^']*'|"[^"]*");?$/u;
+      const as = L.map(l => l.trim().match(A)), nm = as.map((m, i) => (m && as.findIndex(q => q && q[1] === m[1]) === i && L.filter(l => new RegExp('^\\s*' + m[1] + '(?:\\[.*\\])* =').test(l)).length === 1 ? m[1] : null)), drop = new Set();
+      L.forEach((l, i) => {
+        const m = PY || JS ? null : l.trim().match(TW); if (!m || /^(?:return|else|vrati)$/.test(m[1])) return;
+        const ps = splitTop(m[2], ',').map(x => x.trim()); let ch = false;
+        const q = ps.map(x => { const d = x.match(/^(\*?)([\p{L}_][\p{L}\p{N}_]*)( = \{\s*0\s*\})?$/u); if (!d) return x; const k = nm.indexOf(d[2]); if (k < i || as[k][2] && !d[3] || !as[k][2] && d[3]) return x; ch = true; drop.add(k); return d[1] + d[2] + ' = ' + (as[k][2] ? '{' + as[k][3] + '}' : as[k][3]); });
+        if (ch || (JAVA || CS) && ps.length > 1) L[i] = q.map(x => ind + m[1] + ' ' + x + ';').join('\n');
+      });
+      if (PY) L.forEach((l, i) => { if (nm[i] && as[i][2]) L[i] = ind + nm[i] + ' = [' + as[i][3] + ']'; });
+      L = L.filter((l, i) => !drop.has(i)).flatMap(l => l.split('\n'));
+    }
     if (C || CPP || PS) {
       // izvan funkcija smiju stajati samo deklaracije: strcpy(s, "…") ide u deklaraciju, ostalo na početak glavnog programa
       const dec = /^[\p{L}_][\p{L}\p{N}_]*(?:\s*<.*>)?(?:\s*\*)?\s+\*?[\p{L}_]/u, kw = /^(?:return|else|vrati|ispis|izlaz|ulaz|ako|dok|za|delete)\b/u;
@@ -3748,7 +3761,7 @@ function emitProgram(src, ast, fe, to) {
     }
     if (JAVA || CS) {
       // polja klase (static); ostale naredbe u statičkom bloku
-      const F = [], B = [], dec = /^(?:[\w.]+(?:<[^;=]*>)?(?:\[\])*|[\w.]+\[,*\])\s+[\w$]+(?:\s*=[\s\S]*)?;$/;
+      const F = [], B = [], dec = /^(?:[\p{L}\p{N}_.]+(?:<[^;=]*>)?(?:\[\])*|[\p{L}\p{N}_.]+\[,*\])\s+[\p{L}\p{N}_$]+(?:\s*=[\s\S]*)?;$/u;
       for (const l of L) { const t = l.trim(); if (dec.test(t) && !/^(?:return|throw|new|else)\b/.test(t)) F.push(ind + 'static ' + t); else B.push(U + l); }
       if (B.length) F.push('', ...(CS ? [ind + 'static Program()', ind + '{', ...B, ind + '}'] : [ind + 'static {', ...B, ind + '}']));
       L = F;
@@ -4892,5 +4905,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-27a' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-27b' };
 })();

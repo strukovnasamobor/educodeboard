@@ -16,6 +16,8 @@ importScripts('members.js');
 importScripts('names.js');
 importScripts('files.js');
 importScripts('konst.js');
+importScripts('stat.js');
+let STV = null; // statičke varijable funkcija u programu koji se izvodi
 // cout << decimalni broj: kao u C++-u (%g, 6 značajnih znamenki): 1.33333, 2.5, 1e+06, 1e-05
 self.__zbFmtG = (x, p) => {
   if (Number.isNaN(x)) return 'nan';
@@ -115,13 +117,14 @@ onmessage = async e => {
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang;
   // promjena konstante: program se ne pokreće (JavaScript to javlja tek kad dođe do te naredbe)
   if (!e.data.check && lang !== 'js') {
-    const B = self.ZKonst.check(code, lang)[0];
+    const B = self.ZKonst.check(code, lang)[0] || self.ZStat.check(code, lang)[0];
     if (B) { const m = 'Redak ' + B.l + ': ' + B.msg; if (e.data.trace) postMessage({ t: 'trace', steps: [], out: '', err: m, need: false, ee: null }); else { postMessage({ t: 'start' }); err(m); } postMessage({ t: 'done', ok: false, ms: 0 }); return; }
     if (lang === 'pseudo') code = self.ZKonst.blank(code);
   }
   if (lang === 'pseudo' && !e.data.check) code = psFNorm(code);
   ENC = false;
   if (/^(c|cpp|java|cs)$/.test(lang) && /[^\x00-\x7f]/.test(code)) { const x = encIds(code, e.data.check); ENC = x !== code && !e.data.check; code = x; }
+  STV = e.data.check ? null : self.ZStat.prep(code, lang); if (STV) code = STV.code;
   if (lang === 'js') code = jsMod(code);
   if (/^(java|cs|js)$/.test(lang)) { XL = lang; OPENW = new Set(); Math.trunc = lang === 'js' ? TRUNC : truncZ; }
   // provjera sintakse (zaseban radnik, program se ne izvodi)
@@ -153,7 +156,7 @@ onmessage = async e => {
     }
   } catch (x) {
     if (x && x.__need) postMessage({ t: 'need' });
-    else { ok = false; err(hrRun(ENC ? decIds(String(x && x.message || x)) : x && x.message ? x.message : String(x), lang, e.data.code)); }
+    else { ok = false; let m = String(x && x.message || x); if (STV) m = STV.msg(m); err(hrRun(ENC ? decIds(m) : m, lang, e.data.code)); }
   }
   if (OPENW.size) { const w = filesEnd(); if (w && ok) err(w); }
   FS.post();
@@ -2322,6 +2325,7 @@ function needInput(lang, code, input) {
 }
 function trace(lang, code, input, edits, seed) {
   const steps = [];
+  if (STV) steps.push = (...a) => { for (const s of a) { const r = STV.step(s); if (r) Array.prototype.push.call(steps, r); } return steps.length; };
   let err = null, need = false;
   // nema više ulaza: program stane na naredbi koja čita i čeka da korisnik nešto upiše
   self.__zbNeed = readsToEnd(lang, code) && /\S/.test(input) ? null : { __need: true };
@@ -2332,7 +2336,7 @@ function trace(lang, code, input, edits, seed) {
   }
   if (self.__zbNeed) input = needInput(lang, code, input);
   FS.ed = (edits || []).filter(e => e.file !== undefined); FS.k = 0; edits = (edits || []).filter(e => e.file === undefined);
-  EDITS = (edits || []).map(e => ({ ...e, ...(ENC ? { n: encIds(e.n), f: e.f && encIds(e.f) } : {}), done: false })); editErr = null;
+  EDITS = (edits || []).map(e => ({ ...e, ...(ENC ? { n: encIds(e.n), f: e.f && encIds(e.f) } : {}), done: false })); if (STV) EDITS = EDITS.map(STV.edit); editErr = null;
   sink = []; sinkLen = 0; inPos = 0; self.__zbScanf = null; self.__zbRet = null;
   const done = () => {
     const o = sink.join(''); sink = null;
@@ -2345,6 +2349,7 @@ function trace(lang, code, input, edits, seed) {
       if (A.size) for (const s of steps) for (const x of s.v || []) if (x[0][0] === '*' && A.has(K(x))) x[0] = x[0].slice(1);
     }
     if (ENC) { const j = JSON.stringify(steps); if (/_u[0-9a-f]/.test(j)) steps.splice(0, steps.length, ...JSON.parse(decIds(j))); if (typeof err === 'string') err = decIds(err); if (typeof editErr === 'string') editErr = decIds(editErr); }
+    if (STV) err = STV.msg(err);
     if (typeof err === 'string') err = hrRun(err, lang, ENC ? decIds(code) : code);
     if (OPENW.size) { const w = filesEnd(); if (w && !need) { if (!err) err = w.trim(); if (steps.length) steps[steps.length - 1].f = FS.log.length; } }
     postMessage({ t: 'trace', steps, out: o, err, need, ee: editErr, ...(FS.used ? { fl: FS.log, bin: [...FS.bin] } : {}) });
@@ -3700,7 +3705,7 @@ async function checkPy(code) {
 // sintaksa pa imena: nepoznate varijable, funkcije, tipovi i članovi
 async function checkSyntax(lang, code) {
   if (!code.trim()) return [];
-  const KB = self.ZKonst.check(code, lang); if (lang === 'pseudo') code = self.ZKonst.blank(code);
+  const KB = [...self.ZKonst.check(code, lang), ...self.ZStat.check(code, lang)]; if (lang === 'pseudo') code = self.ZStat.blank(self.ZKonst.blank(code));
   const E = await checkSyn(lang, code), Z = self.ZNames, line = e => (code.split('\n')[e.l - 1] || '');
   let N = [];
   try {

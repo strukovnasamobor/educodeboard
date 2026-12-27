@@ -394,6 +394,7 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .zt td.fn{color:#dcdcaa;font:500 calc(var(--fs)*.62)/1.25 Roboto,system-ui,sans-serif;background:#16191c;vertical-align:middle}
 .zt tr.g0 td{border-top:2px solid #3a4149}
 .zt tr.off td:not(.fn){opacity:.5}
+.zt td.ty.ks{white-space:normal;word-break:normal}
 .zt tr.chg td.fn{background:#16191c}
 .zt td span{display:inline-block;margin-right:16px;white-space:pre}
 .zt .old{color:#6b737b}
@@ -667,6 +668,7 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 <script src="lst.js"></script>
 <script src="fio.js"></script>
 <script src="konst.js"></script>
+<script src="stat.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
 <script src="flow.js"></script>
@@ -704,7 +706,7 @@ const MENU = [['ps'], ['dijag'], ['c'], ['cpp'], ['cs'], ['java'], ['js'], ['py'
 
 /* pseudocode highlighting */
 CodeMirror.defineMode('pseudo', () => {
-  const KW = new Set(['početak', 'pocetak', 'kraj', 'ulaz', 'izlaz', 'ispis', 'za', 'do', 'korakom', 'činiti', 'ciniti', 'čini', 'cini', 'dok', 'je', 'ako', 'onda', 'inače', 'inace', 'funkcija', 'potprogram', 'vrati', 'svaki', 'struktura', 'novi', 'obriši', 'obrisi', 'konstanta']);
+  const KW = new Set(['početak', 'pocetak', 'statički', 'statička', 'statičko', 'staticki', 'staticka', 'staticko', 'kraj', 'ulaz', 'izlaz', 'ispis', 'za', 'do', 'korakom', 'činiti', 'ciniti', 'čini', 'cini', 'dok', 'je', 'ako', 'onda', 'inače', 'inace', 'funkcija', 'potprogram', 'vrati', 'svaki', 'struktura', 'novi', 'obriši', 'obrisi', 'konstanta']);
   const OP = new Set(['div', 'mod', 'ili', 'ne', 'istina', 'laž', 'laz', 'null']);
   const TY = new Set(['cijeli', 'znak', 'znakovi', 'decimalni', 'realni', 'logički', 'logicki', 'par', 'ntorka', 'vektor', 'datoteka']);
   const FN = new Set(['sqrt', 'sqr', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'min', 'max', 'rand', 'PI', 'decimale', 'duljina', 'sortiraj', 'obrni', 'ima_ulaza', 'veličinaod', 'promijeni', 'ponovi']);
@@ -2748,12 +2750,13 @@ function varTypes(lang, code) {
   const fin = () => {
     let D = []; try { D = ZKonst.scan(code, lang === 'ps' ? 'pseudo' : lang).D; } catch {}
     for (const d of D) {
-      if (!d.c) continue; const f = MAIN.test(d.fn) ? '' : d.fn, id = f + '\u0000' + d.name; if (!res.has(id)) res.set(id, {});
-      const w = d.kw ? code.slice(...d.kw).trim() : 'const', o = res.get(id); o.k = w === 'readonly' || w === 'constexpr' ? w : lang === 'java' ? 'final' : lang === 'ps' ? 'konstanta' : 'const';
+      const st = d.stat && d.fn && !d.prm && !d.cls && /^(c|cpp|ps)$/.test(lang) ? (lang === 'ps' ? (d.c ? 'statička ' : 'statički ') : 'static ') : '';
+      if (!d.c && !st) continue; const f = MAIN.test(d.fn) ? '' : d.fn, id = f + '\u0000' + d.name; if (!res.has(id)) res.set(id, {});
+      const w = d.kw ? code.slice(...d.kw).trim() : 'const', o = res.get(id); if (st) o.st = false; o.k = !d.c ? st.trim() : st + (w === 'readonly' || w === 'constexpr' ? w : lang === 'java' ? 'final' : lang === 'ps' ? 'konstanta' : 'const');
     }
     return { res, glob };
   };
-  if (lang === 'ps') c = ZKonst.blank(c);
+  if (lang === 'ps') c = ZStat.blank(ZKonst.blank(c));
   if (lang === 'py' || lang === 'js') {
     const re = lang === 'py' ? /\bdef\s+(\w+)\s*\(([^)]*)\)/g : /\bfunction\s*(\w+)\s*\(([^)]*)\)|\b(\w+)\s*=\s*(?:function\s*\(([^)]*)\)|\(([^)]*)\)\s*=>|(\w+)\s*=>)/g;
     for (const m of c.matchAll(re)) {
@@ -3005,7 +3008,7 @@ function showStep(el, k, quiet) {
     // predložak funkcije: T zamijenjen tipom primjerka koji se izvodi (T = double)
     const t = x.tb ? t0.replace(/\b[A-Za-z_]\w*\b/g, w => (Object.prototype.hasOwnProperty.call(x.tb, w) ? x.tb[w] : w)) : t0, K = o.k && !t.startsWith(o.k + ' ') ? o.k + ' ' : '';
     const note = o.arg ? 'argument' : o.st ? 'static' : '';
-    return '<td class="ty' + (K ? ' k' : '') + '">' + K + (/[<(]/.test(t) && t.length > 12 ? '<span class="tw">' + esc(t).replace(/(\w{6,}&#60;|, |\()/g, '$1<wbr>') + '</span>' : esc(t)) + (note ? '<small>' + note + '</small>' : '') + '</td>';
+    return '<td class="ty' + (K ? ' k' + (/^stat/.test(K) ? ' ks' : '') : '') + '">' + K + (/[<(]/.test(t) && t.length > 12 ? '<span class="tw">' + esc(t).replace(/(\w{6,}&#60;|, |\()/g, '$1<wbr>') + '</span>' : esc(t)) + (note ? '<small>' + note + '</small>' : '') + '</td>';
   };
   // ime funkcije se lomi na granicama riječi (velika slova, _) i po potrebi bilo gdje
   const fnHtml = f => esc(f === '\u0001g' ? 'global' : f || 'main').replace(/([a-zčćđšž0-9])(?=[A-ZČĆĐŠŽ])/g, '$1<wbr>').replace(/_/g, '_<wbr>');

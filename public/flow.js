@@ -451,7 +451,7 @@
     return { text: o.join('\n'), lines: mp };
   }
   const toPseudo = fl => toPseudoMap(fl).text;
-  const TYPES = /^(?:konstanta\s+)?(?:(?:(?:pozitivni|mali|veliki)\s+)*cijeli|decimalni|realni|znak|znakovi|logički|logicki|par|ntorka|vektor|datoteka)(?:\s|<|\[)/iu;
+  const TYPES = /^(?:stati[čc]k[iao]\s+)?(?:konstanta\s+)?(?:(?:(?:pozitivni|mali|veliki)\s+)*cijeli|decimalni|realni|znak|znakovi|logički|logicki|par|ntorka|vektor|datoteka)(?:\s|<|\[)/iu;
   function fromPseudo(text) {
     // retci i vitičaste zagrade (izvan navodnika) kao zasebni dijelovi
     const tk = [], C = '(?:činiti|ciniti|čini|cini)';
@@ -519,7 +519,7 @@
       if ((m = t.match(/^(izlaz|ispis)(?:\s+(.*))?$/iu))) return m[1].toLowerCase() === 'ispis' ? { t: 'out', x: m[2] || '', k: 'ispis' } : { t: 'out', x: m[2] || '' };
       if (/^(?:break|prekid|prekini)$/iu.test(t)) return { t: 'brk', x: '' };
       if (/^(?:continue|nastavi)$/iu.test(t)) return { t: 'cnt', x: '' };
-      return { t: TYPES.test(t) || STN.has((t.replace(/^konstanta\s+/iu, '').match(/^([\p{L}_][\p{L}\p{N}_]*)\s+\*?\s*[\p{L}_]/u) || [])[1]) ? 'decl' : 'op', x: t };
+      return { t: TYPES.test(t) || STN.has((t.replace(/^(?:stati[čc]k[iao]\s+)?(?:konstanta\s+)?/iu, '').match(/^([\p{L}_][\p{L}\p{N}_]*)\s+\*?\s*[\p{L}_]/u) || [])[1]) ? 'decl' : 'op', x: t };
     }
     const fl = { main: [], fns: [] };
     if (structs.length) fl.structs = structs.map(x => x.text);

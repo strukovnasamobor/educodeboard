@@ -172,7 +172,7 @@
     cs: W('if else while for foreach do switch struct int double float long short byte char bool string void public private protected static class new return break continue case default true false null this using namespace var try catch finally throw in'),
     js: W('if else while for do switch let const var function return break continue case default true false null undefined new class this of in try catch finally throw'),
     py: W('if elif else while for def return break continue pass True False None import from class lambda try except finally with as global nonlocal in'),
-    ps: W('konstanta ako inače dok za svaki u funkcija struktura ulaz izlaz ispis početak kraj vrati do korakom činiti onda je cijeli mali_cijeli veliki_cijeli pozitivni_cijeli pozitivni_mali_cijeli pozitivni_veliki_cijeli decimalni realni znak znakovi logički par ntorka datoteka istina laž novi obriši NULL').map(x => x.replace(/_/g, ' '))
+    ps: W('konstanta statički ako inače dok za svaki u funkcija struktura ulaz izlaz ispis početak kraj vrati do korakom činiti onda je cijeli mali_cijeli veliki_cijeli pozitivni_cijeli pozitivni_mali_cijeli pozitivni_veliki_cijeli decimalni realni znak znakovi logički par ntorka datoteka istina laž novi obriši NULL').map(x => x.replace(/_/g, ' '))
   };
   const OPW = { c: W('sizeof'), cpp: W('sizeof new delete'), java: W('instanceof new'), cs: W('is as new typeof sizeof'), js: W('typeof instanceof new delete in'), py: W('and or not in is'), ps: W('div mod ili ne I') };
   const BI = {
@@ -293,7 +293,7 @@
     return out;
   }
   function psDecls(src) {
-    if (window.ZKonst) src = ZKonst.blank(src);
+    if (window.ZKonst) src = ZStat.blank(ZKonst.blank(src));
     if (window.psStrip) src = psStrip(src);
     const out = [], code = src.replace(/\/\/.*$/gm, '').replace(/"(?:[^"\\\n]|\\.)*"/g, '""');
     const T = '(cijeli|decimalni|realni|znak|znakovi|logički|logicki|par|ntorka|datoteka)';
@@ -519,7 +519,7 @@
     }
     if (lang === 'ps') {
       const T = '(?:(?:(?:pozitivni|mali|veliki)\\s+)*cijeli|decimalni|realni|znak|znakovi|logički|logicki|par|ntorka|datoteka)';
-      before = before.replace(/(?<![\p{L}\p{N}_])konstanta\s+(?=\p{L}+\s)/gu, '');
+      before = before.replace(/(?<![\p{L}\p{N}_])(?:stati[čc]k[iao]|konstanta)\s+(?=\p{L}+\s)/gu, '');
       if (new RegExp('(?:^\\s*|[(,;{]\\s*|\\b(?:funkcija|potprogram)\\s+)' + T + '(?:\\s*\\[\\s*\\])?\\s+$', 'iu').test(before)) return true;
       if (new RegExp('^\\s*' + T + '\\s+[^;=(]*?(?:=[^,;]*)?,\\s*$', 'iu').test(before) && depth0(before)) return true;
       if (/\bza\s+(?:svaki\s+)?$/iu.test(before)) return true;

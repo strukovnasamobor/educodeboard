@@ -4,7 +4,7 @@
 'use strict';
 const CW = { c: ['const'], cpp: ['const', 'constexpr'], java: ['final'], cs: ['const', 'readonly'], js: ['const'], pseudo: ['konstanta'], py: [] };
 const L0 = l => (l === 'ps' ? 'pseudo' : l);
-const MOD = new Set('static public private protected internal inline extern register volatile abstract virtual override sealed async export default mutable transient'.split(' '));
+const MOD = new Set('static public private protected internal inline extern register volatile abstract virtual override sealed async export default mutable transient statički statička statičko staticki staticka staticko'.split(' '));
 const PRE = new Set('unsigned signed long short mali veliki pozitivni struct enum'.split(' '));
 const NOT = new Set(('return new delete else goto case throw throws using import from package namespace typedef in out is as of if for while do switch break continue try catch finally class struct enum interface template typename operator sizeof typeof instanceof await yield this function let var const '
   + 'ulaz izlaz ispis vrati funkcija potprogram struktura klasa početak pocetak kraj za dok ako onda inače inace činiti ciniti čini cini korakom svaki novi obriši obrisi prekini nastavi div mod ili ne I je konstanta').split(' '));
@@ -72,7 +72,7 @@ function scan(code, lang, all) {
   // deklaracija na početku naredbe ili parametra
   const decl = (i, prm) => {
     let j = i, c = false, kw = null, stat = false;
-    for (; id(j); j++) { if (KW.has(S(j))) { c = true; kw = kw || [T[j].i, T[j + 1] ? T[j + 1].i : T[j].e]; } else if (MOD.has(S(j)) && id(j + 1)) stat = stat || S(j) === 'static'; else break; }
+    for (; id(j); j++) { if (KW.has(S(j))) { c = true; kw = kw || [T[j].i, T[j + 1] ? T[j + 1].i : T[j].e]; } else if (MOD.has(S(j)) && id(j + 1)) stat = stat || /^stati[cč]?/.test(S(j)); else break; }
     if (JS) {
       if (prm) { if (id(j) && !NOT.has(S(j))) { add({ name: S(j), fn: top().fn, c: false, prm: true, i: T[j].i, init: true, uses: [T[j].i] }); return j; } return -1; }
       if (!c && !/^(let|var)$/.test(S(j))) return -1;
@@ -184,7 +184,7 @@ function scan(code, lang, all) {
 const TAG = '(?:string|float|ref|define|template|decimal|long|short|byte|unsigned)';
 const base = n => { let p; n = n.replace(/^_const_/, ''); do { p = n; n = n.replace(new RegExp('^_*' + TAG + '_(?=.)'), ''); } while (n !== p); return n; };
 const tagC = n => '_const_' + n.replace(/^_/, '');
-const untagC = n => { const r = n.slice(7); return new RegExp('^' + TAG + '_').test(r) ? '_' + r : r; };
+const untagC = n => { const r = n.slice(7); return new RegExp('^(?:static|' + TAG + ')_').test(r) ? '_' + r : r; };
 const fnKey = f => base(f || '').replace(/^Main$/, 'main');
 const cut = (code, E) => { E.sort((a, b) => b[0] - a[0] || b[1] - a[1]); for (const [a, b, s] of E) code = code.slice(0, a) + s + code.slice(b); return code; };
 
@@ -204,7 +204,8 @@ function take(code, lang) {
   if (lang === 'pseudo') for (const t of R.T) if (t.k === 'id' && t.s === 'konstanta') E.push([t.i, t.e + (/^[ \t]/.test(code.slice(t.e)) ? 1 : 0), '']);
   return { code: cut(code, E), N: [...N.values()].some(o => o.any) ? N : null };
 }
-const want = (N, n, f) => { const o = N.get(base(n)); if (!o || !o.any) return false; if (o.all) return true; const k = fnKey(f); if (o.f.has(k)) return o.f.get(k); return !k || k === 'main' ? !!(o.f.has('main') ? o.f.get('main') : o.f.get('')) : false; };
+const stOf = (N, n) => { const m = /^_static_(.+)$/u.exec(n); if (!m) return null; for (const [k, o] of N) if (m[1].endsWith('_' + k) && o.f.has(m[1].slice(0, -k.length - 1))) return [o, m[1].slice(0, -k.length - 1)]; return null; };
+const want = (N, n, f) => { const t = !N.get(base(n)) && stOf(N, n); if (t) return !!(t[0].all || t[0].f.get(t[1])); const s = N.get('_static_' + fnKey(f) + '_' + base(n)); if (s) return s.any && !!s.all; const o = N.get(base(n)); if (!o || !o.any) return false; if (o.all) return true; const k = fnKey(f); if (o.f.has(k)) return o.f.get(k); return !k || k === 'main' ? !!(o.f.has('main') ? o.f.get('main') : o.f.get('')) : false; };
 
 /* ---------- prijevod: konstante natrag u deklaracije ---------- */
 function give(code, lang, N, from) {
@@ -242,7 +243,7 @@ function give(code, lang, N, from) {
     if (y.length === g.length) E.push([a.ts, a.ts, w]);
     else split(g, y, a, ind, E, w, '', code.slice(a.ts, a.te) + ' ', end);
   }
-  return cut(code, E);
+  code = cut(code, E); return lang === 'pseudo' ? code.replace(/(^|[;{}]\s*|\n[ \t]*)statički(?=\s+konstanta)/gu, '$1statička') : code;
   // int a = 1, N = 5;  →  int a = 1;  const int N = 5;
   function split(g, y, a, ind, E, w, w0, ty, end) {
     if (/\(\s*$/.test(code.slice(0, a.ts))) return; const z = end(g[g.length - 1]);
@@ -294,6 +295,6 @@ function check(code, lang) {
 }
 // pseudokod za izvođenje: riječ konstanta postaje praznina (stupci i retci ostaju)
 const blank = code => (/konstanta/.test(code) ? cut(code, toks(code, 'pseudo').filter((t, i, T) => t.k === 'id' && t.s === 'konstanta' && T[i + 1] && T[i + 1].k === 'id').map(t => [t.i, t.e, ' '.repeat(t.e - t.i)])) : code);
-self.ZKonst = { take, give, wrap, check, blank, scan };
+self.ZKonst = { take, give, wrap, check, blank, scan, toks, SAFE };
 if (self.ZTranslate) self.ZTranslate.translate = wrap(self.ZTranslate.translate);
 })();

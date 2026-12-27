@@ -1679,18 +1679,30 @@ function emitProgram(src, ast, fe, to) {
   // imenovane lambde: povratni tip za pozive f(…)
   for (const nm in LAMV) if (!FDECL[nm]) { const f = LAMV[nm], le = new Map(seed); f.params.forEach((p, i) => le.set(p.name, (f.ptypes && f.ptypes[i]) || 'int')); seed.set('fn:' + nm, lamRet(f, le)); }
   for (const f in fe.tplRet || {}) if (funcs.some(x => x.id.name === f)) { seed.set('fn:' + f, 'T'); seed.set('tpl:' + f, fe.tplRet[f]); }
-  const M = scope(mainStmts, withLocal(seed, 'main'), [...GLOB]);
+  let M = scope(mainStmts, withLocal(seed, 'main'), [...GLOB]);
   // globalne varijable koje funkcija ne deklarira sama
   const fGlob = f => { const own = new Set(f.params.map(p => p.name)); walk(f.body, n => { if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier') own.add(n.id.name); }); return [...GLOB].filter(v => !own.has(v)); };
   // parameter types from the calls
   const ptypes = {}, pset = {};
   const allStmts = [...mainStmts, ...funcs];
-  allStmts.forEach(st => walk(st, n => {
+  const fromCalls = () => allStmts.forEach(st => walk(st, n => {
     if (n.type === 'CallExpression' && n.callee.type === 'Identifier') {
       const f = funcs.find(x => x.id.name === n.callee.name);
       if (f) f.params.forEach((p, i) => { const k = f.id.name + ':' + p.name, t = typeOf(n.arguments[i], M.env); ptypes[k] = join(ptypes[k], t); (pset[k] = pset[k] || new Set()).add(t); });
     }
   }));
+  fromCalls();
+  // Python i JavaScript: povratni tip ovisi o tipovima parametara, a oni o pozivima: def g(x, y): return x + y uz g(1, 2.5) → double
+  for (let k = 0; k < 4; k++) {
+    let ch = false;
+    for (const f of funcs) {
+      const dp = (fe.fparams && fe.fparams[f.id.name]) || []; if (fe.rets && fe.rets[f.id.name] || dp.some(Boolean) || !/^(int|double)$/.test(seed.get('fn:' + f.id.name) || '')) continue;
+      const le = withLocal(seed, f.id.name); let any = false; f.params.forEach(p => { const t = ptypes[f.id.name + ':' + p.name]; if (/^(double|string)$/.test(t || '')) { le.set(p.name, t); any = true; } }); if (!any) continue;
+      const fs = scope(normalize(f.body.body), le, f.params.map(p => p.name)); let rt; walk(f.body, n => { if (n !== f && isFn(n)) return false; if (n.type === 'ReturnStatement' && n.argument) rt = join(rt, typeOf(n.argument, fs.env) || 'int'); });
+      if (/^(double|string)$/.test(rt || '') && rt !== seed.get('fn:' + f.id.name)) { seed.set('fn:' + f.id.name, rt); ch = true; }
+    }
+    if (!ch) break; for (const o of [ptypes, pset]) for (const x in o) delete o[x]; M = scope(mainStmts, withLocal(seed, 'main'), [...GLOB]); fromCalls();
+  }
   // funkcija usporedbe u sortiranju: parametri su elementi polja
   for (const so of SORTS) {
     const c = so.cmp && bare(so.cmp), f = c && c.type === 'Identifier' && funcs.find(x => x.id.name === c.name);
@@ -1714,6 +1726,8 @@ function emitProgram(src, ast, fe, to) {
     const first = f.params.findIndex((p, i) => ok(p, i) && (tsOf(p).length > 1 || mark));
     const key = first >= 0 ? tsOf(f.params[first]).join() : null;
     const ix = f.params.map((p, i) => (ok(p, i) && (tsOf(p).length > 1 || (mark && tsOf(p).join() === key)) ? i : -1)).filter(i => i >= 0);
+    // samo brojevi uz još jedan brojčani parametar: običan double, ne predložak
+    if (ix.length && !mark && ix.every(i => tsOf(f.params[i]).every(t => /^(int|double)$/.test(t))) && f.params.some((p, i) => !ix.includes(i) && /^(int|double)$/.test(ptypes[f.id.name + ':' + p.name] || ''))) continue;
     if (ix.length) TPL[f.id.name] = ix;
   }
   // parametar koji se samo prosljeđuje dalje kao pokazivač je i sam pokazivač
@@ -4971,5 +4985,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-31e' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-31f' };
 })();

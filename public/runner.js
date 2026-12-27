@@ -17,7 +17,7 @@ importScripts('names.js');
 importScripts('files.js');
 importScripts('konst.js');
 importScripts('stat.js');
-importScripts('oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js');
+importScripts('oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js', 'zad.js');
 // preopterećene funkcije dobivaju zasebne nazive samo tijekom izvođenja; poruke i koraci nose prave
 let OVB = null; const post0 = self.postMessage; self.postMessage = (m, ...r) => post0.call(self, OVB && m && m.t !== 'out' ? OVB(m) : m, ...r);
 let KLV = null; // klase u programu koji se izvodi
@@ -119,6 +119,7 @@ const hrRun = (s, lang, code) => (lang === 'c' || lang === 'cpp' ? self.ZHint.ms
 onmessage = async e => {
   let { code, input } = e.data;
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang;
+  { const z = self.ZZad.run(code, lang, e.data.check); if (z) code = z; }
   // promjena konstante: program se ne pokreće (JavaScript to javlja tek kad dođe do te naredbe)
   if (!e.data.check && lang !== 'js') {
     const KL = self.ZKlase.run(code, lang), kc = KL ? KL.code : code, B = (KL && KL.err[0]) || (B0 => (B0 && KL ? KL.pos(B0) : B0))(self.ZKonst.check(kc, lang)[0] || self.ZStat.check(kc, lang)[0]);

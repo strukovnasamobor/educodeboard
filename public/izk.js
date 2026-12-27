@@ -481,6 +481,7 @@ self.ZTranslate.translate = Object.assign(function (code, F, G, ...r) {
   const s = b === 'cpp' ? c : self.ZTranslate.translate(c, 'cpp', G, ...r); if (MEM.size > 200) MEM.clear(); MEM.set(a + '\u0001' + b + '\u0001' + nrm(s), code); return s;
 }, tr0);
 /* ---------- preopterećene funkcije: zbroj(int, int) i zbroj(int, int, int) → zbroj_int_int, zbroj_int_int_int ---------- */
+if (self.ZZad) self.ZZad.wrap(KL); // zadane vrijednosti parametara: ispod preopterećenih funkcija
 const trO = self.ZTranslate.translate, MO = new Map(); if (KL) { const f1 = KL.forget; KL.forget = () => { f1(); MO.clear(); }; }
 const { msk, defs, tsf, put, ovc, unovl } = self.ZOvl;
 function ovl(code, a, b) {

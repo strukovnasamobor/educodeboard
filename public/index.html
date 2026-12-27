@@ -685,7 +685,6 @@ const STEP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8l4.6 4.6L19.4 7"/></svg>';
 const SPREV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4.5M11 5.5 4.5 12l6.5 6.5"/></svg>';
 const SNEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15.5M13 5.5l6.5 6.5-6.5 6.5"/></svg>';
-const SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h12.5M9.5 6l6 6-6 6M20.5 5v14"/></svg>';
 const STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
 const LANGS = {
   ps:   { name: 'Pseudokod', mode: 'pseudo', tpl: 'početak;\n    \nkraj;', cur: [1, 4] },
@@ -1178,7 +1177,7 @@ function makeCode(lang, code, input = '') {
     '<span class="sc"><button class="ib2 stop" data-s="exit" title="Zaustavi izvođenje (Alt + Pause)" aria-label="Zaustavi">' + STOP + '<span class="tx">Zaustavi</span></button>' +
     '<button class="ib2" data-s="prev" title="Prethodni korak (Alt + ←), bez ulaska u funkcije (Alt + ↑), prvi korak (Alt + Home)" aria-label="Natrag">' + SPREV + '<span class="tx">Natrag</span></button>' +
     '<button class="ib2" data-s="next" title="Sljedeći korak (Alt + →), bez ulaska u funkcije (Alt + ↓), zadnji korak (Alt + End)" aria-label="Korak"><span class="tx">Korak</span>' + SNEXT + '</button>' +
-    '<button class="ib2 pri" data-s="end" title="Izvedi do kraja i izađi (Ctrl + Enter ili Shift + Enter)" aria-label="Do kraja"><span class="tx">Do kraja</span>' + SEND + '</button></span>' +
+    '<button class="ib2 pri" data-s="end" title="Izvedi do kraja i izađi (Ctrl + Enter ili Shift + Enter)" aria-label="Do kraja"><span class="tx">Do kraja</span>' + PLAY + '</button></span>' +
     '<select aria-label="Programski jezik">' +
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>' + (k === 'ps' ? '<option value="dijag">Dijagram toka</option>' : '')).join('') +
     '</select><span class="kb"></span>' +

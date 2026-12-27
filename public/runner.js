@@ -39,8 +39,15 @@ Math.floorMod = (a, b) => { if (b === 0) throw new Error('ArithmeticException: /
 // Java i C#: cjelobrojno dijeljenje nulom
 const TRUNC = Math.trunc, truncZ = x => { if (typeof x === 'number' && !Number.isFinite(x)) throw XL === 'cs' ? new ZExc('DivideByZeroException') : new ZExc('ArithmeticException', '/ by zero'); return TRUNC(x); };
 let sink = null, sinkLen = 0;
-const out = s => { s = String(s); if (sink) { sink.push(s); sinkLen += s.length; } else postMessage({ t: 'out', s }); };
-const err = s => postMessage({ t: 'err', s: String(s) });
+/* zajednički ulaz i izlaz: CV.at[k] = koliko je znakova bilo ispisano kad je program pročitao k-ti redak ulaza.
+   Položaj čitanja gleda se prije svakog ispisa, pa vrijedi za sve jezike jednako. */
+let CV = null;
+const cvInit = t => { const S = []; let p = 0; for (const l of t.replace(/\r/g, '').split('\n')) { S.push(p); p += l.length + 1; } if (/\n$/.test(t) || !t) S.pop(); CV = { S, at: [], n: 0, N: t.replace(/\r/g, '').length }; self.__zbCinV = null; };
+const cvPos = () => { const c = self.__zbCinV, a = c && typeof c.v.buf === 'string' ? CV.N - c.v.buf.length : 0, b = self.__zbScanf ? CV.N - String(self.__zbScanf()).length : 0; return Math.max(inPos, a, b); };
+const cvPoll = () => { if (!CV) return; const p = CV.at.length < CV.S.length ? cvPos() : 0; while (CV.at.length < CV.S.length && p > CV.S[CV.at.length]) CV.at.push(CV.n); };
+const inLines = t => { const L = t.length ? t.replace(/\r/g, '').split('\n') : []; if (CV && CV.conv && L.length && L[L.length - 1] === '') L.pop(); return L; };
+const out = s => { s = String(s); if (CV) { cvPoll(); CV.n += s.length; } if (sink) { sink.push(s); sinkLen += s.length; } else postMessage({ t: 'out', s }); };
+const err = s => { if (CV) { cvPoll(); CV.n += String(s).length; } postMessage({ t: 'err', s: String(s) }); };
 
 /* ---------- datoteke bloka ----------
    program ne dira datoteke računala: čita i piše u spremište FS (naziv → sadržaj) koje stranica
@@ -142,6 +149,7 @@ onmessage = async e => {
   FS.init(e.data.files, e.data.bin);
   self.__zbInl = !!e.data.inline;
   if (e.data.inline && usesFiles(lang, code)) { err('Datoteke rade samo u blok kodu: pretvori ovaj kod u blok kod.'); postMessage({ t: 'done', ok: false, ms: 0 }); return; }
+  inPos = 0; self.__zbScanf = null; cvInit(input); CV.conv = !!(e.data.conv || e.data.inline); CV.eof = !!e.data.eof; CV.wait = !!e.data.conv && !CV.eof;
   if (e.data.trace) {
     // ponovljeno izvođenje (promjena ulaza ili varijable) mora dati iste slučajne brojeve
     let a = (e.data.seed || 12345) >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -149,11 +157,13 @@ onmessage = async e => {
   }
   // inline kod: kad ponestane ulaza, program se zaustavlja i traži novi redak (stranica ga zatim pokreće ponovno)
   // blok koda: stranica tada prelazi u izvođenje korak po korak i čeka upis u Ulaz
-  self.__zbNeed = e.data.inline || !(readsToEnd(lang, code) && /\S/.test(input)) ? { __need: true } : null;
-  if (self.__zbNeed && !e.data.inline) input = needInput(lang, code, input);
-  if (e.data.inline && lang !== 'py') { let a = e.data.seed >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  self.__zbNeed = e.data.conv ? (CV.wait ? { __need: true } : null) : e.data.inline || !(readsToEnd(lang, code) && /\S/.test(input)) ? { __need: true } : null;
+  if (self.__zbNeed && !CV.conv) input = needInput(lang, code, input);
+  // ponovljeno izvođenje nastavlja isti sat, da srand(time(0)) da iste brojeve
+  if (CV.conv && e.data.now && lang !== 'py') { const D = Date, p0 = performance.now(), n = () => e.data.now + Math.floor(performance.now() - p0); const Z = class extends D { constructor(...a) { if (a.length) super(...a); else super(n()); } }; Z.now = n; self.Date = Z; }
+  if (CV.conv && lang !== 'py') { let a = e.data.seed >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   try {
-    if (lang === 'py') await runPy(code, input, e.data.inline ? e.data.seed : null);
+    if (lang === 'py') await runPy(code, input, CV.conv ? e.data.seed : null);
     else {
       postMessage({ t: 'start' });
       if (lang === 'js') runJs(code, input);
@@ -163,12 +173,12 @@ onmessage = async e => {
       else runCpp(code, input);
     }
   } catch (x) {
-    if (x && x.__need) postMessage({ t: 'need' });
+    if (x && x.__need) postMessage({ t: 'need', end: readsToEnd(lang, e.data.code) });
     else { ok = false; let m = String(x && x.message || x); if (STV) m = STV.msg(m); if (KLV) m = KLV.msg(m); err(hrRun(ENC ? decIds(m) : m, lang, e.data.code)); }
   }
   if (OPENW.size) { const w = filesEnd(); if (w && ok) err(w); }
   FS.post();
-  postMessage({ t: 'done', ok, i: inPos, ms: Math.round(performance.now() - t0) });
+  cvPoll(); postMessage({ t: 'done', ok, i: inPos, at: CV.at, ms: Math.round(performance.now() - t0) });
 };
 
 /* ---------- Python (Pyodide) ---------- */
@@ -195,9 +205,9 @@ async function runPy(code, input, seed = null) {
   await loadPy();
   postMessage({ t: 'start' });
   pyFsIn(code);
-  const lines = input.length ? input.replace(/\r/g, '').split('\n') : [];
+  const lines = inLines(input);
 
-  py.setStdin({ stdin: () => (lines.length ? lines.shift() : undefined), autoEOF: true });
+  py.setStdin({ stdin: () => { if (!lines.length) return undefined; const l = lines.shift(); inPos = Math.min(CV.N, inPos + l.length + 1); cvPoll(); return l; }, autoEOF: true });
   const dec = new TextDecoder();
   py.setStdout({ write: b => { out(pyErrno(dec.decode(b, { stream: true }))); return b.length; } });
   py.setStderr({ write: b => { err(dec.decode(b, { stream: true })); return b.length; } });
@@ -234,7 +244,7 @@ async function loadPy() {
 // koliko je znakova ulaza program već pročitao (za oznaku u polju Ulaz pri izvođenju korak po korak)
 let inPos = 0;
 function reader(input) {
-  const lines = input.length ? input.replace(/\r/g, '').split('\n') : [], n = input.replace(/\r/g, '').length;
+  const lines = inLines(input), n = input.replace(/\r/g, '').length;
   let at = 0;
   // prompt("Tekst: ") ispiše tekst kao Pythonov input("Tekst: ")
   return msg => {
@@ -387,6 +397,7 @@ self.__zbStringLoad = rt => {
   self.__zbPairLoad && self.__zbPairLoad(rt);
   // cout << pokazivač: adresa (izmišljena, ali stalna za istu varijablu; elementi polja redom)
   if (rt.scope[0].variables.cout && !rt.scope[0].variables.cerr) for (const n of ['cerr', 'clog']) rt.scope[0].variables[n] = { t: rt.scope[0].variables.cout.t, v: { ostream: rt.config.stdio, members: {} }, left: false };
+  if (rt.scope[0].variables.cin) self.__zbCinV = rt.scope[0].variables.cin;
   const co = rt.scope[0].variables.cout, oh = co && rt.types[rt.getTypeSignature(co.t)];
   const h = oh && oh.handlers && oh.handlers['o(<<)'];
   if (h && !h.__zbPtr) {
@@ -2392,13 +2403,13 @@ function trace(lang, code, input, edits, seed) {
   if (STV || KLV) steps.push = (...a) => { for (const s of a) { let r = STV ? STV.step(s) : s; if (r && KLV) r = KLV.step(r); if (r) Array.prototype.push.call(steps, r); } return steps.length; };
   let err = null, need = false;
   // nema više ulaza: program stane na naredbi koja čita i čeka da korisnik nešto upiše
-  self.__zbNeed = readsToEnd(lang, code) && /\S/.test(input) ? null : { __need: true };
+  self.__zbNeed = CV.conv ? (CV.wait ? { __need: true } : null) : readsToEnd(lang, code) && /\S/.test(input) ? null : { __need: true };
   // C i C++: kraj ulaza vrijedi samo u uvjetu koji čita (while (cin >> x)); obični cin >> x i tada čeka
-  if (!self.__zbNeed && /^(c|cpp)$/.test(lang)) {
+  if (!CV.conv && !self.__zbNeed && /^(c|cpp)$/.test(lang)) {
     const L = code.split('\n').map(l => l.replace(/\/\/.*$/, ''));
     if (!readsToEnd(lang, L.filter(l => !LOOPIN.test(l)).join('\n'))) { const N = { __need: true }; Object.defineProperty(self, '__zbNeed', { configurable: true, get: () => { const s = steps[steps.length - 1]; return s && s.l && !LOOPIN.test(L[s.l - 1] || '') ? N : null; }, set() {} }); }
   }
-  if (self.__zbNeed) input = needInput(lang, code, input);
+  if (self.__zbNeed && !CV.conv) input = needInput(lang, code, input);
   FS.ed = (edits || []).filter(e => e.file !== undefined); FS.k = 0; edits = (edits || []).filter(e => e.file === undefined);
   EDITS = (edits || []).map(e => ({ ...e, ...(ENC ? { n: encIds(e.n), f: e.f && encIds(e.f) } : {}), done: false })); if (KLV) EDITS = EDITS.map(KLV.edit); if (STV) EDITS = EDITS.map(STV.edit); editErr = null;
   sink = []; sinkLen = 0; inPos = 0; self.__zbScanf = null; self.__zbRet = null;
@@ -2416,7 +2427,7 @@ function trace(lang, code, input, edits, seed) {
     if (STV) err = STV.msg(err); if (KLV) err = KLV.msg(err);
     if (typeof err === 'string') err = hrRun(err, lang, ENC ? decIds(code) : code);
     if (OPENW.size) { const w = filesEnd(); if (w && !need) { if (!err) err = w.trim(); if (steps.length) steps[steps.length - 1].f = FS.log.length; } }
-    postMessage({ t: 'trace', steps, out: o, err, need, ee: editErr, ...(FS.used ? { fl: FS.log, bin: [...FS.bin] } : {}) });
+    cvPoll(); postMessage({ t: 'trace', at: CV.at, end: need && readsToEnd(lang, code), steps, out: o, err, need, ee: editErr, ...(FS.used ? { fl: FS.log, bin: [...FS.bin] } : {}) });
     postMessage({ t: 'done', ok: !err, ms: 0 });
   };
   const fail = x => {
@@ -3328,6 +3339,7 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
         def write(self, s):
             out.append(s)
             n[0] += len(s)
+            zb_out(n[0])
             return len(s)
         def flush(self):
             pass
@@ -3548,12 +3560,13 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
 `;
 async function tracePy(code, input, seed) {
   await loadPy();
-  const lines = input.length ? input.replace(/\r/g, '').split('\n') : [], n = input.replace(/\r/g, '').length;
+  const lines = inLines(input), n = input.replace(/\r/g, '').length;
   let at = 0;
   pyFsIn(code);
-  py.setStdin({ stdin: () => { if (!lines.length) return undefined; const l = lines.shift(); at = Math.min(n, at + l.length + 1); return l; }, autoEOF: true });
+  py.setStdin({ stdin: () => { if (!lines.length) return undefined; const l = lines.shift(); at = inPos = Math.min(n, at + l.length + 1); cvPoll(); return l; }, autoEOF: true });
   const g = py.globals.get('dict')();
   try {
+    g.set('zb_out', k => { CV.n = k; });
     g.set('__zb_inpos', () => at);
     g.set('__zb_tokpos', rem => tokPos(input, at, rem));
     py.runPython(PYTRACE, { globals: g });

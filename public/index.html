@@ -2134,6 +2134,7 @@ function hexDraw(el, p, reveal) {
 }
 function fdraw(el) {
   const L = el.querySelector('.ftl'), box = el.querySelector('.pns'); if (!L || el.querySelector('.fnm')) return;
+  { const b = box.querySelector('.ph .jb'), j = joined(el); if (b && b._j !== j) { const fo = document.activeElement === b; b.outerHTML = jbHtml(j); const n = box.querySelector('.ph .jb'); n._j = j; if (fo) n.focus({ preventScroll: true }); } }
   const tz = !!(el._tr && el._tz); el.classList.toggle('tz', tz);
   const F = fkeys(el), cur = curF(el), sel = tz ? ':zt' : cur, dot = f => (el._fnew && el._fnew.has(f) ? NEWDOT : '');
   if (cur && !tz && el._fnew && small.matches) el._fnew.delete(cur);

@@ -53,12 +53,14 @@
       add('getline', 'getline(cin, ?)', f('istream, string'));
       add('template', 'template <typename T>\nT ?(T ?)\n{\n    ?\n}', 'predložak: predložak funkcije');
       add('struct', 'struct ?\n{\n    ?;\n};', 'predložak: struktura');
+      add('enum', 'enum ? { ? };', 'predložak: nabrajanje');
       add('class', 'class ?\n{\nprivate:\n    ?;\n\npublic:\n    ?\n};', 'predložak: klasa');
       add('template class', 'template <typename T>\nclass ?\n{\nprivate:\n    T ?;\n\npublic:\n    ?\n};', 'predložak: predložak klase');
       add('class : public', 'class ? : public ?\n{\nprivate:\n    ?;\n\npublic:\n    ?\n};', 'predložak: izvedena klasa');
     }
     if (lang === 'c') {
       add('struct', 'struct ?\n{\n    ?;\n};', 'predložak: struktura');
+      add('enum', 'enum ? { ? };', 'predložak: nabrajanje');
       add('typedef struct', 'typedef struct\n{\n    ?;\n} ?;', 'predložak: struktura');
     }
     if (lang === 'c') {
@@ -179,7 +181,7 @@
     cs: W('if else while for foreach do switch struct int double float long short byte char bool string void public private protected static class new return break continue case default true false null this using namespace var try catch finally throw in'),
     js: W('if else while for do switch let const var function return break continue case default true false null undefined new class this of in try catch finally throw'),
     py: W('if elif else while for def return break continue pass True False None import from class lambda try except finally with as global nonlocal in'),
-    ps: W('klasa predložak nasljeđuje virtualna virtualni apstraktna nadjačana prijateljska operator konstruktor destruktor statička javni javna privatni privatna zaštićeni zaštićena konstantna ovaj konstanta statički ako inače dok za svaki u funkcija struktura ulaz izlaz ispis početak kraj vrati do korakom činiti onda je cijeli mali_cijeli veliki_cijeli pozitivni_cijeli pozitivni_mali_cijeli pozitivni_veliki_cijeli decimalni realni znak znakovi logički par ntorka datoteka istina laž novi obriši NULL').map(x => x.replace(/_/g, ' '))
+    ps: W('nabrajanje dinamički_kao klasa predložak nasljeđuje virtualna virtualni apstraktna nadjačana prijateljska operator konstruktor destruktor statička javni javna privatni privatna zaštićeni zaštićena konstantna ovaj konstanta statički ako inače dok za svaki u funkcija struktura ulaz izlaz ispis početak kraj vrati do korakom činiti onda je cijeli mali_cijeli veliki_cijeli pozitivni_cijeli pozitivni_mali_cijeli pozitivni_veliki_cijeli decimalni realni znak znakovi logički par ntorka datoteka istina laž novi obriši NULL').map(x => (x === 'dinamički_kao' ? x : x.replace(/_/g, ' ')))
   };
   const OPW = { c: W('sizeof'), cpp: W('sizeof new delete'), java: W('instanceof new'), cs: W('is as new typeof sizeof'), js: W('typeof instanceof new delete in'), py: W('and or not in is'), ps: W('div mod ili ne I') };
   const BI = {
@@ -224,12 +226,15 @@
   const ID = '[A-Za-z_$][\\w$]*';
   const TYPE = '(?:(?:const|static|unsigned|signed|long|short|final|public|private|protected|struct)\\s+)*[A-Za-z_][\\w:.]*(?:\\s*<[^;{}()]*>)?(?:\\s*\\[\\s*\\])*';
 
+  // konstante nabrajanja; kod enum class s nazivom: Boja::PLAVA
+  const enumK = (code, out) => { for (const m of code.matchAll(/(?<![\p{L}\p{N}_])(?:enum|nabrajanje)\s*((?:class|struct|klasa)\s+)?([\p{L}_][\p{L}\p{N}_]*)?[^{};()]*\{([^{}]*)\}/giu)) for (const k of m[3].split(',')) { const n = k.split('=')[0].trim(); if (/^[\p{L}_][\p{L}\p{N}_]*$/u.test(n)) out.push({ label: (m[1] && m[2] ? m[2] + '::' : '') + n, kind: 'konstanta' + (m[2] ? ': ' + m[2] : '') }); } };
   function cDecls(src) {
     const out = [], code = stripCode(src);
     // makroi: #define N 5 → N, #define KVADRAT(x) …
     for (const m of src.matchAll(/^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)(\([^()]*\))?[ \t]*([^\n]*)/gm)) out.push(m[2] ? { label: m[1], kind: 'makro: ' + m[2], fn: true } : { label: m[1], kind: 'konstanta' + (m[3].trim() ? ': ' + m[3].replace(/\s*\/[\/*].*$/, '').trim().slice(0, 30) : '') });
     // klase i strukture
-    for (const m of code.matchAll(new RegExp('\\b(?:class|struct|enum)\\s+(' + ID + ')', 'g'))) out.push({ label: m[1], kind: cl });
+    for (const m of code.matchAll(new RegExp('\\b(?:class|struct|enum)\\s+(?!(?:class|struct)\\b)(' + ID + ')', 'g'))) out.push({ label: m[1], kind: cl });
+    enumK(code, out);
     // funkcije: tip ime(parametri) {
     for (const m of code.matchAll(new RegExp('(?:^|[;{}\\n])\\s*(' + TYPE + ')\\s+[*&]?\\s*(' + ID + ')\\s*\\(([^()]*)\\)\\s*(?:const\\s*)?(?=\\{|\\n\\s*\\{|$)', 'gm'))) {
       const ty = m[1].trim().split(/\s+/).pop();
@@ -312,7 +317,8 @@
     }
     for (const m of code.matchAll(new RegExp('^\\s*' + T + '\\s+([^;(\\n]+)', 'gimu')))
       for (const d of splitTop(m[2])) { const dm = d.trim().match(/^([\p{L}_][\p{L}\p{N}_]*)\s*(\[[^\]]*\])?/u); if (dm) out.push({ label: dm[1], kind: v(m[1] + (dm[2] ? '[]' : '')) }); }
-    for (const m of code.matchAll(/(?<![\p{L}\p{N}_])(?:klasa|struktura)\s+([\p{L}_][\p{L}\p{N}_]*)/giu)) out.push({ label: m[1], kind: cl });
+    for (const m of code.matchAll(/(?<![\p{L}\p{N}_])(?:klasa|struktura|nabrajanje)\s+(?!klasa\s)([\p{L}_][\p{L}\p{N}_]*)/giu)) out.push({ label: m[1], kind: cl });
+    enumK(code, out);
     for (const m of code.matchAll(/\bza\s+(?:svaki\s+)?([\p{L}_][\p{L}\p{N}_]*)/giu)) out.push({ label: m[1], kind: v('cijeli') });
     return out;
   }
@@ -916,7 +922,7 @@
       if (ch.origin !== '+input' || t.length !== 1) { if (state && state.cm === c) update(c, getLang()); return; }
       const lang = getLang();
       if (((t === ' ' || t === '-') && state && state.cm === c)) { update(c, lang); return; }
-      if (LET.test(t) || t === '#' || (t === '/' && lang !== 'py') || t === '.' || (t === ':' && lang === 'cpp' && /\bios(?:_base)?\s*::$/.test(c.getLine(c.getCursor().line).slice(0, c.getCursor().ch))) || (t === '>' && /->$/.test(c.getLine(c.getCursor().line).slice(0, c.getCursor().ch))) || ((t === '<' || t === '"') && /#\s*include\s*[<"]$/.test(c.getLine(c.getCursor().line).slice(0, c.getCursor().ch)))) update(c, lang, true);
+      if (LET.test(t) || t === '#' || (t === '/' && lang !== 'py') || t === '.' || (t === ':' && /^(?:cpp|ps)$/.test(lang) && /[\p{L}\p{N}_>]\s*::$/u.test(c.getLine(c.getCursor().line).slice(0, c.getCursor().ch))) || (t === '>' && /->$/.test(c.getLine(c.getCursor().line).slice(0, c.getCursor().ch))) || ((t === '<' || t === '"') && /#\s*include\s*[<"]$/.test(c.getLine(c.getCursor().line).slice(0, c.getCursor().ch)))) update(c, lang, true);
       else hide();
     });
     cm.on('change', (c, ch) => {

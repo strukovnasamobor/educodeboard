@@ -17,7 +17,7 @@ importScripts('names.js');
 importScripts('files.js');
 importScripts('konst.js');
 importScripts('stat.js');
-importScripts('oop.js', 'klase.js', 'vek.js', 'pred.js');
+importScripts('oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js');
 let KLV = null; // klase u programu koji se izvodi
 let STV = null; // statičke varijable funkcija u programu koji se izvodi
 // cout << decimalni broj: kao u C++-u (%g, 6 značajnih znamenki): 1.33333, 2.5, 1e+06, 1e-05
@@ -124,7 +124,7 @@ onmessage = async e => {
   }
   ENC = false; KLV = null; self.zbVis = null;
   if (/^(c|cpp|java|cs)$/.test(lang) && /[^\x00-\x7f]/.test(code)) { const x = encIds(code, e.data.check); ENC = x !== code && !e.data.check; code = x; }
-  if (!e.data.check && /^(cpp|pseudo)$/.test(lang)) { KLV = self.ZKlase.run(code, lang); if (KLV) code = KLV.code; self.zbVis = KLV && KLV.vis ? KLV.vis(lang === 'pseudo') : null; }
+  if (!e.data.check && (/^(cpp|pseudo)$/.test(lang) || lang === 'c' && /\benum\b/.test(code) && !/\b_vptr\b/.test(code))) { KLV = self.ZKlase.run(code, lang); if (KLV) code = KLV.code; self.zbVis = KLV && KLV.vis ? KLV.vis(lang === 'pseudo') : null; }
   if (!e.data.check && lang === 'c' && /\b_vptr\b/.test(code)) { KLV = self.ZOop.runC(code, self.ZKonst.toks); if (KLV) code = KLV.code; }
   if (lang === 'pseudo' && !e.data.check) code = psFNorm(self.ZKonst.blank(code));
   if (!e.data.check && lang === 'cpp' && /\btemplate\b/.test(code) && /\bstatic\b/.test(code)) self.zbForRun = c => { if (!self.ZDyn) importScripts('dyn.js'); return self.ZDyn.forRun(c); };

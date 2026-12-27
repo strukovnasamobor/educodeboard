@@ -752,7 +752,7 @@ function parse(src, lang, run, to) {
         if (n === 'malloc') { const b = asg(); need(')'); return { t: 'new', mal: true, bytes: b, el: null, init: null, zero: false, ty: ty('void', 1), line: l }; }
         if (n === 'calloc') { const c = asg(); need(','); const b = asg(); need(')'); return { t: 'new', mal: true, zero: true, cnt: c, bytes: b, el: null, init: null, ty: ty('void', 1), line: l }; }
         if (n === 'realloc') { const p = asg(); need(','); const b = asg(); need(')'); return { t: 'realloc', p, bytes: b, ty: ty('void', 1), line: l }; }
-        const a = args(), f = P.fns.get(n);
+        const a = args(), f = P.fns.get(n) || (/^_/.test(n) && !run ? fwd(n) : undefined);
         if (/^(?:to_string|String)$/.test(n) && a.length === 1 && !f) return { t: 'tostr', e: a[0], ty: STR, line: l };
         if (n === '__decT') return sf('decimale', a, l);
         if (sfOn.has(n)) return sf(n, a.map((x, k) => (/^(podijeli|spoji|zamijeni|nadji|broj_pojava|pocinje_s|zavrsava_s)$/.test(n) && k ? txt(x) : x)), l);
@@ -1008,6 +1008,9 @@ function parse(src, lang, run, to) {
     }
     i++; return S;
   };
+  // metoda klase pozvana prije nego što je napisana: čita se samo njezino zaglavlje
+  let HDR = false;
+  const fwd = n => { let d = 0; for (let k = i; k < T.length - 1; k++) { const s = T[k].k === 'str' ? '' : T[k].s; if (s === '{') d++; else if (s === '}') d--; else if (s === n && T[k + 1].s === '(' && d <= 0) { let q = k + 1, e = 0; for (; q < T.length; q++) { if (T[q].s === '(') e++; else if (T[q].s === ')' && !--e) break; } if (!T[q + 1] || T[q + 1].s !== '{') continue; let b = k; while (b > 0 && !/^[;}]$/.test(T[b - 1].s)) b--; const i1 = i, c1 = cur; i = b; HDR = true; try { top(); } finally { HDR = false; i = i1; cur = c1; } return P.fns.get(n); } } };
   const top = () => {
     const a = tk(), l = a.line, com = a.com, blank = a.blank;
     if (is('class') || is('enum') || is('union') || is('namespace')) bad(tk().s + ' se uz dinamičku memoriju ne prevodi', l);
@@ -1051,7 +1054,7 @@ function parse(src, lang, run, to) {
         if (eat('=')) bad('podrazumijevani argumenti se ne prevode', l);
         ps.push(declare(q.name, q.t, { param: true })); if (!eat(',')) break;
       }
-      need(')'); f.params = ps; P.fns.set(name, f);
+      need(')'); f.params = ps; P.fns.set(name, f); if (HDR) { scopes.pop(); return; }
       if (eat(';')) { f.proto = true; scopes.pop(); return; }
       cur = f; f.body = block(); scopes.pop(); cur = null;
       if (lang === 'c' && t.k === 'string') f.body = zbOut(f.body);

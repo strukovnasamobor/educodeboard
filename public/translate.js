@@ -1540,7 +1540,7 @@ function emitProgram(src, ast, fe, to) {
     else main.push(n);
   }
   // _template_int_ime, _template_double_ime … (C, pseudokod, Java, C#) u C++-u, Pythonu i JavaScriptu opet su jedna funkcija _template_ime
-  if (CPP || PY || JS) {
+  if (CPP || (PY || JS) && !tplKeep) {
     const TR = /^_template_(int|double|float|string|char|bool|long(?:_long)?)_(\w+)$/, grp = {};
     for (const f of funcs) { const m = f.id.name.match(TR); if (m) (grp[m[2]] = grp[m[2]] || []).push([f, m[1] === 'float' ? 'double' : /^long/.test(m[1]) ? 'int' : m[1]]); }
     const ren = {}, addrFix = {};
@@ -4745,6 +4745,7 @@ const FOREIGN = {
   pseudo: /\.\w+\s*\(|(?<!\w)(?:prompt|__join|len)\s*\(/
 };
 const foreign = (r, to) => FOREIGN[to] && FOREIGN[to].test(r.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/[^\n]*/g, '""'));
+let tplKeep = false;
 function translate0(code, from, to, old) {
   if (usesFiles(from, code)) throw new Error('programi s datotekama zasad se ne prevode.');
   if (from === 'ps') from = 'pseudo';
@@ -4800,10 +4801,11 @@ function translate0(code, from, to, old) {
   if ((from === 'c' || from === 'cpp') && /\bstr(cpy|cat)\s*\(/.test(code)) code = cStrOps(code);
   // C, C++: strlen(s) → duljina teksta, strcmp(a, b) → usporedba (svaki jezik ima svoj zapis)
   if ((from === 'c' || from === 'cpp') && /\bstr(len|cmp)\s*\(/.test(code)) code = cStrFns(code);
+  tplKeep = /static_template_/.test(code); // primjerci predloška sa svojim statičkim varijablama ostaju zasebne funkcije
   // _template_int_ime … između C-a, pseudokoda, Jave i C#-a: preko C++ predloška (svaki jezik ima svoj zapis referenci i nizova)
-  if (/^(c|pseudo|java|cs)$/.test(from) && /^(c|pseudo|java|cs)$/.test(to) && /\b_template_(?:int|double|float|string|char|bool|long(?:_long)?)_\w+\s*\([^)]*\)\s*(?:\{|\n\s*\{)/.test(code)) return translate0(translate0(code, from, 'cpp'), 'cpp', to);
+  if (!/static_template_/.test(code) && /^(c|pseudo|java|cs)$/.test(from) && /^(c|pseudo|java|cs)$/.test(to) && /\b_template_(?:int|double|float|string|char|bool|long(?:_long)?)_\w+\s*\([^)]*\)\s*(?:\{|\n\s*\{)/.test(code)) return translate0(translate0(code, from, 'cpp'), 'cpp', to);
   // Python, JavaScript: funkcija _template_ime je predložak; za C, pseudokod, Javu i C# ide preko C++-a (_template_int_ime, _template_double_ime …)
-  if ((from === 'py' || from === 'js') && !/^(py|js|cpp)$/.test(to) && /\b(?:def|function)\s+_template_\w+\s*\(/.test(code)) return translate0(translate0(code, from, 'cpp'), 'cpp', to);
+  if (!/static_template_/.test(code) && (from === 'py' || from === 'js') && !/^(py|js|cpp)$/.test(to) && /\b(?:def|function)\s+_template_\w+\s*\(/.test(code)) return translate0(translate0(code, from, 'cpp'), 'cpp', to);
   // predložak funkcije (C++): obične funkcije za korištene tipove; Python i JavaScript dobivaju jednu funkciju, ostali jezici maks_int, maks_double …
   // string("Ana") je samo tekst "Ana" (tako se predlošku predaje niz)
   if (from === 'cpp') code = code.replace(/\bstring\s*\(\s*("(?:[^"\\\n]|\\.)*")\s*\)/g, '$1');
@@ -4905,5 +4907,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-27b' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, fnSigs, usesFiles, version: '2026-12-27c' };
 })();

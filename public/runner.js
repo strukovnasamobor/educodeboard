@@ -124,6 +124,7 @@ onmessage = async e => {
   if (lang === 'pseudo' && !e.data.check) code = psFNorm(code);
   ENC = false;
   if (/^(c|cpp|java|cs)$/.test(lang) && /[^\x00-\x7f]/.test(code)) { const x = encIds(code, e.data.check); ENC = x !== code && !e.data.check; code = x; }
+  if (!e.data.check && lang === 'cpp' && /\btemplate\b/.test(code) && /\bstatic\b/.test(code)) self.zbForRun = c => { if (!self.ZDyn) importScripts('dyn.js'); return self.ZDyn.forRun(c); };
   STV = e.data.check ? null : self.ZStat.prep(code, lang); if (STV) code = STV.code;
   if (lang === 'js') code = jsMod(code);
   if (/^(java|cs|js)$/.test(lang)) { XL = lang; OPENW = new Set(); Math.trunc = lang === 'js' ? TRUNC : truncZ; }
@@ -2796,8 +2797,8 @@ function traceCpp0(code, input, steps, TP) {
       const fm = /^function (.+)$/.exec(sc.$name || '');
       if (fm) {
         flushF();
-        const nm = fm[1].replace(/__zb\d+$/, '');
-        bnd = (TP.binds && TP.binds[fm[1]]) || null;
+        const nm = STV ? STV.lab(fm[1]) : fm[1].replace(/__zb\d+$/, '');
+        bnd = (TP.binds && TP.binds[fm[1]]) || (STV && STV.binds && STV.binds[fm[1]]) || null;
         inst[nm] = (inst[nm] || 0) + 1;
         label = nm === 'main' ? '' : inst[nm] > 1 ? nm + ' #' + inst[nm] : nm;
       }
@@ -2817,7 +2818,7 @@ function traceCpp0(code, input, steps, TP) {
     const inst = {}; let label = '', hit = null;
     for (const sc of d.rt.scope) {
       const fm = /^function (.+)$/.exec(sc.$name || '');
-      if (fm) { const nm = fm[1].replace(/__zb\d+$/, ''); inst[nm] = (inst[nm] || 0) + 1; label = nm === 'main' ? '' : inst[nm] > 1 ? nm + ' #' + inst[nm] : nm; }
+      if (fm) { const nm = STV ? STV.lab(fm[1]) : fm[1].replace(/__zb\d+$/, ''); inst[nm] = (inst[nm] || 0) + 1; label = nm === 'main' ? '' : inst[nm] > 1 ? nm + ' #' + inst[nm] : nm; }
       const o = sc.variables[name];
       if ((label === fn || (!fn && sc === d.rt.scope[0])) && o && typeof o === 'object' && 't' in o && 'v' in o) hit = o;
     }

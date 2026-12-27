@@ -2748,7 +2748,7 @@ function varTypes(lang, code) {
   const MAIN = /^(main|Main)$/;
   // konstante: const int, final int, konstanta cijeli
   const fin = () => {
-    let D = []; try { D = ZKonst.scan(code, lang === 'ps' ? 'pseudo' : lang).D; } catch {}
+    let D = []; try { D = ZKonst.scan(lang === 'cpp' ? ZStat.noTpl(code) : code, lang === 'ps' ? 'pseudo' : lang).D; } catch {}
     for (const d of D) {
       const st = d.stat && d.fn && !d.prm && !d.cls && /^(c|cpp|ps)$/.test(lang) ? (lang === 'ps' ? (d.c ? 'statička ' : 'statički ') : 'static ') : '';
       if (!d.c && !st) continue; const f = MAIN.test(d.fn) ? '' : d.fn, id = f + '\u0000' + d.name; if (!res.has(id)) res.set(id, {});
@@ -3004,14 +3004,14 @@ function showStep(el, k, quiet) {
   for (const [id, x] of H) { const g = grp(x); if (!groups.has(g)) groups.set(g, []); groups.get(g).push([id, x]); }
   if (!groups.get('\u0001g').length) groups.delete('\u0001g');
   const tyHtml = x => {
-    const o = VT.res.get(x.fn.replace(/ #\d+$/, '') + '\u0000' + x.name.replace(/^\*/, '')) || {}, t0 = o.t || valType(lang, x.h[x.h.length - 1]);
+    const o = VT.res.get(x.fn.replace(/ #\d+$/, '').replace(/<.*>$/, '') + '\u0000' + x.name.replace(/^\*/, '')) || {}, t0 = o.t || valType(lang, x.h[x.h.length - 1]);
     // predložak funkcije: T zamijenjen tipom primjerka koji se izvodi (T = double)
     const t = x.tb ? t0.replace(/\b[A-Za-z_]\w*\b/g, w => (Object.prototype.hasOwnProperty.call(x.tb, w) ? x.tb[w] : w)) : t0, K = o.k && !t.startsWith(o.k + ' ') ? o.k + ' ' : '';
     const note = o.arg ? 'argument' : o.st ? 'static' : '';
     return '<td class="ty' + (K ? ' k' + (/^stat/.test(K) ? ' ks' : '') : '') + '">' + K + (/[<(]/.test(t) && t.length > 12 ? '<span class="tw">' + esc(t).replace(/(\w{6,}&#60;|, |\()/g, '$1<wbr>') + '</span>' : esc(t)) + (note ? '<small>' + note + '</small>' : '') + '</td>';
   };
   // ime funkcije se lomi na granicama riječi (velika slova, _) i po potrebi bilo gdje
-  const fnHtml = f => esc(f === '\u0001g' ? 'global' : f || 'main').replace(/([a-zčćđšž0-9])(?=[A-ZČĆĐŠŽ])/g, '$1<wbr>').replace(/_/g, '_<wbr>');
+  const fnHtml = f => esc(f === '\u0001g' ? 'global' : f || 'main').replace(/([a-zčćđšž0-9])(?=[A-ZČĆĐŠŽ])/g, '$1<wbr>').replace(/_/g, '_<wbr>').replace(/(&lt;|&#60;)/, '<wbr>$1');
   let rows = '';
   for (const [fn, list] of groups) list.forEach(([id, x], i) => {
     const edt = T.edits.some(e => e.k <= k && e.n === x.name && e.f === x.fn);

@@ -17,7 +17,7 @@ function toks(src, lang, from = 0, to = src.length, T = []) {
   const inner = (a, b) => { T.push({ s: '(', k: 'op', i: a, e: a }); toks(src, lang, a, b, T); T.push({ s: ')', k: 'op', i: b, e: b }); };
   while (i < to) {
     const c = src[i], r = src.slice(i, i + 3);
-    if (/\s/.test(c)) { i++; continue; }
+    if (c === '\u0002' || /\s/.test(c)) { i++; continue; }
     if (c === '#' && (lang === 'py' || /^(c|cpp|cs)$/.test(lang) && !src.slice(src.lastIndexOf('\n', i - 1) + 1, i).trim())) { do { i = src.indexOf('\n', i + 1); if (i < 0) i = to; } while (C && i < to && src[i - 1] === '\\'); continue; }
     if (C && r.startsWith('/*')) { i = src.indexOf('*/', i + 2); i = i < 0 ? to : i + 2; continue; }
     if (C && r.startsWith('//')) {
@@ -89,7 +89,7 @@ function scan(code, lang, all) {
     }
     const ts = T[j] && T[j].i; let k = typeAt(j); if (k < 0) return -1;
     const te = T[k - 1].e; let c2 = c, cp = false, ptr = false, ref = false, ds = T[k] && T[k].i;
-    while (/^(\*|&|&&)$/.test(S(k)) || KW.has(S(k))) { if (S(k) === '*') ptr = true; else if (/^&/.test(S(k))) ref = true; else if (ptr) cp = true; else c2 = true; k++; }
+    while (/^(\*|&|&&)$/.test(S(k)) || KW.has(S(k))) { if (S(k) === '*') ptr = (+ptr || 0) + 1; else if (/^&/.test(S(k))) ref = true; else if (ptr) cp = true; else c2 = true; k++; }
     if (!id(k) || NOT.has(S(k)) || KW.has(S(k))) return -1;
     const nx = S(k + 1);
     if (nx === '(' && !prm) {
@@ -103,7 +103,7 @@ function scan(code, lang, all) {
   const one = (k, ptr, ref) => {
     let j = k + 1, arr = false; while (S(j) === '[') { arr = true; j = closeOf(T, j) + 1; }
     const s = S(j), ty = code.slice(cur.ts, cur.te);
-    const d = add({ name: S(k), fn: top().fn, c: cur.c, prm: cur.prm, i: T[k].i, init: cur.prm || /^(=|:=|\(|\{|:)$/.test(s) || JS && s === '=', rng: s === ':' && !cur.prm, arr: arr || /\]\s*$/.test(ty) || /</.test(ty), ptr: !!ptr, ref: !!ref, ty, sid: cur.sid, ts: cur.ts, te: cur.te, ds: ptr || ref || cur.first === undefined ? cur.ds || T[k].i : T[k].i, cp: cur.cp, kw: cur.kw, stat: cur.stat, cls: cur.cls, tok: k, uses: [T[k].i] });
+    const d = add({ name: S(k), fn: top().fn, c: cur.c, prm: cur.prm, i: T[k].i, init: cur.prm || /^(=|:=|\(|\{|:)$/.test(s) || JS && s === '=', rng: s === ':' && !cur.prm, arr: arr || /\]\s*$/.test(ty) || /</.test(ty), ptr: !!ptr, np: +ptr || 0, ref: !!ref, ty, sid: cur.sid, ts: cur.ts, te: cur.te, ds: ptr || ref || cur.first === undefined ? cur.ds || T[k].i : T[k].i, cp: cur.cp, kw: cur.kw, stat: cur.stat, cls: cur.cls, tok: k, uses: [T[k].i] });
     if (JS && (s === '=') && /^[[{]$/.test(S(j + 1)) || JS && S(j + 1) === 'new') d.arr = true;
     cur.first = 1; if (s === '{' && !cur.prm) T[j].x = true;
     return j - 1;
@@ -137,7 +137,7 @@ function scan(code, lang, all) {
       if (PS && (low === 'početak' || low === 'pocetak')) { st.push({ m: new Map(), k: 'block', fn: 'main' }); start = true; continue; }
       if (PS && low === 'kraj') { if (st.length > 1) st.pop(); start = true; continue; }
       if (PS && /^(onda|činiti|ciniti|čini|cini|inače|inace)$/.test(low)) { start = true; continue; }
-      if (/^(class|struct|struktura|klasa|union|interface|enum)$/.test(s) && (start || S(i - 1) === 'typedef' || MOD.has(S(i - 1))) && (S(i + 1) === '{' || id(i + 1) && /^(\{|:|extends|implements)$/.test(S(i + 2)))) { pend = 'class'; start = false; continue; }
+      if (/^(class|struct|struktura|klasa|union|interface|enum)$/.test(s) && (start || S(i - 1) === 'typedef' || MOD.has(S(i - 1))) && (S(i + 1) === '{' || id(i + 1) && /^(\{|:|extends|implements|naslje(?:đ|d|dj)uje)$/iu.test(S(i + 2)))) { pend = 'class'; start = false; continue; }
       if (s === 'function' && JS) { head = id(i + 1) ? { n: S(i + 1), at: i + 2 } : { n: '', at: i + 1 }; start = false; if (id(i + 1)) i++; continue; }
       if (PS && /^(funkcija|potprogram)$/.test(low)) { let k = i + 1; while (T[k] && S(k) !== '(' && k < i + 14) k++; head = { n: S(k - 1), at: k }; i = k - 1; start = false; continue; }
       if (/^(else|do|try|finally)$/.test(s) && !PS) { start = true; continue; }

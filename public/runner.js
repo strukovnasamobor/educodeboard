@@ -17,7 +17,7 @@ importScripts('names.js');
 importScripts('files.js');
 importScripts('konst.js');
 importScripts('stat.js');
-importScripts('klase.js');
+importScripts('oop.js', 'klase.js');
 let KLV = null; // klase u programu koji se izvodi
 let STV = null; // statičke varijable funkcija u programu koji se izvodi
 // cout << decimalni broj: kao u C++-u (%g, 6 značajnih znamenki): 1.33333, 2.5, 1e+06, 1e-05
@@ -125,6 +125,7 @@ onmessage = async e => {
   ENC = false; KLV = null;
   if (/^(c|cpp|java|cs)$/.test(lang) && /[^\x00-\x7f]/.test(code)) { const x = encIds(code, e.data.check); ENC = x !== code && !e.data.check; code = x; }
   if (!e.data.check && /^(cpp|pseudo)$/.test(lang)) { KLV = self.ZKlase.run(code, lang); if (KLV) code = KLV.code; }
+  if (!e.data.check && lang === 'c' && /\b_vptr\b/.test(code)) { KLV = self.ZOop.runC(code, self.ZKonst.toks); if (KLV) code = KLV.code; }
   if (lang === 'pseudo' && !e.data.check) code = psFNorm(self.ZKonst.blank(code));
   if (!e.data.check && lang === 'cpp' && /\btemplate\b/.test(code) && /\bstatic\b/.test(code)) self.zbForRun = c => { if (!self.ZDyn) importScripts('dyn.js'); return self.ZDyn.forRun(c); };
   STV = e.data.check ? null : self.ZStat.prep(code, lang); if (STV) code = STV.code;
@@ -1475,6 +1476,7 @@ function maskC(src) {
 }
 const closeOf = (m, k) => { let d = 0; for (let i = k; i < m.length; i++) { if (m[i] === '{') d++; else if (m[i] === '}' && --d === 0) return i; } return m.length; };
 const edit = (src, eds) => { eds.sort((a, b) => b[0] - a[0]); for (const [a, b, t] of eds) src = src.slice(0, a) + t + src.slice(b); return src; };
+const closeP = (t, i) => { let d = 0; for (; i < t.length; i++) { if (t[i] === '(') d++; else if (t[i] === ')' && !--d) return i; } return -1; };
 function cppRefs(code) {
   let m = maskC(code);
   if (!/&\s*\w+\s*[,)=]/.test(m)) return { code, refs: new Set() };
@@ -1488,7 +1490,8 @@ function cppRefs(code) {
     for (const part of ps.split(',')) {
       const q = part.match(new RegExp('^(\\s*' + TY + '\\s*(?:\\*\\s*)*)&(\\s*)(\\w+)\\s*$'));
       // const T &x se izvodi kao vrijednost (samo se čita; dopušta i f(5))
-      if (q && /^\s*const\b/.test(q[1])) eds.push([off + q[1].length, off + q[1].length + 1, ' ']);
+      // (ne i kad se gleda njegova adresa: this != &a, ili kad objekt može biti izvedene klase)
+      if (q && /^\s*const\b/.test(q[1]) && !(q[3] && (self.__zbStructs || []).some(d => new RegExp('^\\s*const\\s+' + d.name + '\\s*$').test(q[1])) && (/\b_vptr\b/.test(JSON.stringify(self.__zbStructs)) || h[3] === '{' && new RegExp('&\\s*' + q[3] + '\\b').test(m.slice(h.index + h[0].length, closeOf(m, h.index + h[0].length - 1))) || h[3] === ';' && [...m.matchAll(new RegExp('\\b' + h[1] + '\\s*\\([^()]*\\)\\s*\\{', 'g'))].some(x => new RegExp('&\\s*' + q[3] + '\\b').test(m.slice(x.index + x[0].length, closeOf(m, x.index + x[0].length - 1))))))) eds.push([off + q[1].length, off + q[1].length + 1, ' ']);
       else if (q) { eds.push([off + q[1].length, off + q[1].length + 1, '*']); idx.push(k); if (h[3] === '{') { refs.add(q[3]); ranges.push([q[3], h.index + h[0].length, closeOf(m, h.index + h[0].length - 1)]); } }
       off += part.length + 1; k++;
     }
@@ -1520,7 +1523,7 @@ function cppRefs(code) {
     for (; k < m.length; k++) { const ch = m[k]; if ('([{'.includes(ch)) d++; else if (')]}'.includes(ch)) { if (d === 0) break; d--; } else if (ch === ',' && d === 0) { args.push([a0, k]); a0 = k + 1; } }
     args.push([a0, k]);
     if (/^\s*[{;]/.test(m.slice(k + 1)) && new RegExp('\\w[\\w\\s*&]*\\s' + f + '\\s*\\($').test(m.slice(Math.max(0, c.index - 40), c.index + c[0].length)) && !/\b(?:else|return|do)\s*$/.test(m.slice(0, c.index))) continue;
-    for (const i of fnRefs[f]) if (args[i]) { const [x, y] = args[i]; const t = code.slice(x, y).trim(); eds2.push([x, y, (code.slice(x, y).match(/^\s*/)[0]) + (/^\w+$/.test(t) ? '&' + t : '&(' + t + ')')]); }
+    for (const i of fnRefs[f]) if (args[i]) { const [x, y] = args[i]; const t = code.slice(x, y).trim(), x0 = x + code.slice(x, y).match(/^\s*/)[0].length; if (/^\w+$/.test(t)) eds2.push([x0, x0, '&']); else if (/^\*\w+\(/.test(t) && closeP(t, t.indexOf('(')) === t.length - 1) eds2.push([x0, x0 + 1, '']); else eds2.push([x0, x0, '&('], [x0 + t.length, x0 + t.length, ')']); }
   }
   return { code: edit(code, eds2), refs };
 }
@@ -1565,7 +1568,7 @@ function cppPre(code) {
 // greška u retku dodanog primjerka predloška: broj retka predloška
 const tplErr = (x, map) => { if (map && x && typeof x.message === 'string') x.message = x.message.replace(/^(\d+)(?=:\d+)/, l => map[l] || l); return x; };
 // pseudokod s dinamičkom memorijom (novi, obriši, NULL) izvodi se kao C++; retci ostaju isti
-function pDyn(code) { if (/(?:^|[;{\n])[ \t]*(?!(?:ispis|izlaz|ulaz|vrati|obri[šs]i|do|dok|ako|je)(?![\p{L}]))[\p{L}_][\p{L}\p{N}_]*[ \t]+\*[ \t]*[\p{L}_][\p{L}\p{N}_]*[ \t]*\[[^\]\n]+\][ \t]*(?:[;,=]|\/\/|\r?\n|$)/u.test(code) || /(?<![\p{L}\p{N}_])_zp_(?:ulb|isb)\(/u.test(code)) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (!self.ZDyn) { if (!/novi|obri|NULL|promijeni|struktura|vektor/.test(code)) return false; importScripts('dyn.js'); } return self.ZDyn.uses(code, 'pseudo'); }
+function pDyn(code) { if (self.ZKlase && self.ZKlase.oop) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (/(?:^|[;{\n])[ \t]*(?!(?:ispis|izlaz|ulaz|vrati|obri[šs]i|do|dok|ako|je)(?![\p{L}]))[\p{L}_][\p{L}\p{N}_]*[ \t]+\*[ \t]*[\p{L}_][\p{L}\p{N}_]*[ \t]*\[[^\]\n]+\][ \t]*(?:[;,=]|\/\/|\r?\n|$)/u.test(code) || /(?<![\p{L}\p{N}_])_zp_(?:ulb|isb)\(/u.test(code)) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (!self.ZDyn) { if (!/novi|obri|NULL|promijeni|struktura|vektor/.test(code)) return false; importScripts('dyn.js'); } return self.ZDyn.uses(code, 'pseudo'); }
 function pDynMap(TP) { const K = self.ZDyn.K, o = TP.map || {}, m = {}; TP.code.split('\n').forEach((l, i) => { const n = o[i + 1] || i + 1; m[i + 1] = Math.max(1, n - K); }); TP.map = m; return TP; }
 function pDynErr(x) { if (x && typeof x.message === 'string') x.message = self.ZDyn.dec(x.message).replace(/ReferenceError|variable (\S+) does not exist/g, (m, n) => (n ? 'nepoznato ime ' + n : m)); return x; }
 // for (tip x : polje), predlošci struktura i predlošci s pokazivačima postaju običan C++ (ZDyn.forRun)
@@ -2699,21 +2702,24 @@ function traceCpp0(code, input, steps, TP) {
   const isChs = o => !!(o && o.t && o.t.type === 'pointer' && o.t.ptrType === 'array' && o.v && Array.isArray(o.v.target) && o.t.eleType && o.t.eleType.type === 'primitive' && d.rt.isCharType(o.t.eleType));
   // pokazivač (član strukture ili element polja): NULL, a inače vrijednost na koju pokazuje
   const seen = [];
+  // cijeli objekt kojem pripada osnovni objekt (_public_Lik) i pokazivač iz kojeg je dobiven
+  const topO = o => { let c = o; while (c && c.v && c.v.__ct) c = c.v.__ct; return c; }, orgP = v => { while (v && v.orig) v = v.orig; return v; };
   const pshow = o => {
     const v = o.v, T = v && v.target;
     if (T === null || T === undefined) return 'NULL';
+    { const g = orgP(v); if (g !== v && g.target && g.target.__hp && g.target.__hp.freed) return '?'; }
     if (T.__hp && T.__hp.freed) return '?';
     if (isChs(o)) return chs(o);
     if (seen.includes(T) || seen.length > 14) return '…';
     seen.push(T);
-    try { return Array.isArray(T) ? (T.length === 1 || !T.__hp ? (T[v.position] ? vs(T[v.position]) : '?') : '[' + T.map(vs).join(', ') + ']') : vs(T); } finally { seen.pop(); }
+    try { return Array.isArray(T) ? (T.length === 1 || !T.__hp ? (T[v.position] ? vs(topO(T[v.position])) : '?') : '[' + T.map(vs).join(', ') + ']') : vs(topO(T)); } finally { seen.pop(); }
   };
   // polje deklarirano pod tim imenom (nije pokazivač na tuđe polje)
   const own = o => !!(o && o.v && o.v.target && o.v.target.__ow === o && !o.v.position);
   const vs = o => o && o.un !== true && o.t && o.t.type === 'pointer' && o.t.ptrType !== 'function' && o.v && (o.t.ptrType === 'normal' || (o.v.target && o.v.target.__hp)) ? pshow(o) : o && o.t && (o.t.type === 'primitive' || o.t.ptrType === 'normal') && isUn(o) ? '?' : isChs(o) && o.v.target.length && o.v.target.some(isUn) ? chs(o) : isStrT(o && o.t) ? JSON.stringify(o.v.a.map(c => String.fromCharCode(c.v)).join('')) : isPT(o && o.t) ? pairShow(o, vs)
     // struktura: {ime: "Ana", ocjena: 5}; član niz znakova (char ime[20]) kao tekst
     : o && o.t && d.rt.__zbIsV && d.rt.__zbIsV(o.t) ? '[' + o.v.a.map(vs).join(', ') + ']'
-    : o && o.t && d.rt.__zbIsS && d.rt.__zbIsS(o.t) ? '{' + Object.keys(o.v.members).map(k => { const x = o.v.members[k]; return k + ': ' + (x && d.rt.isArrayType(x) && d.rt.isCharType(x.t.eleType) && !(isChs(x) && x.v.target.some(isUn)) ? JSON.stringify(d.rt.getStringFromCharArray(x)) : vs(x)); }).join(', ') + '}'
+    : o && o.t && d.rt.__zbIsS && d.rt.__zbIsS(o.t) ? '{' + Object.keys(o.v.members).map(k => { const x = o.v.members[k]; if (KLV && !KLV.vt) { if (k === '_vptr') return ''; if (/^_public_./.test(k) && x && x.v && x.v.members) return vs(x).slice(1, -1); } return k + ': ' + (x && d.rt.isArrayType(x) && d.rt.isCharType(x.t.eleType) && !(isChs(x) && x.v.target.some(isUn)) ? JSON.stringify(d.rt.getStringFromCharArray(x)) : vs(x)); }).filter(Boolean).join(', ') + '}'
     : o && o.t && o.t.type === 'pointer' && o.v && Array.isArray(o.v.target) && d.rt.__zbIsS && o.v.target.some(x => x && d.rt.__zbIsS(x.t)) ? '[' + o.v.target.map(vs).join(', ') + ']'
     : o && o.t && o.t.type === 'pointer' && o.t.ptrType === 'array' && o.v && Array.isArray(o.v.target) && o.v.target.length && !d.rt.isCharType(o.t.eleType) ? '[' + o.v.target.map(vs).join(', ') + ']'
     // polje parova / n-torki: [(1, 2), (3, 4)]
@@ -2735,7 +2741,7 @@ function traceCpp0(code, input, steps, TP) {
     const dp = depth(), ln = lineAt[dp];
     if (!ln) return;
     const rs = rsAt[dp] || (rsAt[dp] = []);
-    rs.push([ln, name, rs.filter(x => x[0] === ln && x[1] === name).length, fmtv({ value: val.t && val.t.type === 'pointer' ? vs(val) : d.rt.makeValueString(val) })]);
+    rs.push([ln, name, rs.filter(x => x[0] === ln && x[1] === name).length, fmtv({ value: val.t && (val.t.type === 'pointer' || (d.rt.__zbIsS && d.rt.__zbIsS(val.t) || isStrT(val.t) || d.rt.__zbIsV && d.rt.__zbIsV(val.t))) ? vs(val) : d.rt.makeValueString(val) })]);
     applyEdits();
     const v = ordered(frameVars());
     steps.push({ l: ln, v, o: sinkLen, i: cpos(), r: rs.slice() });
@@ -2782,9 +2788,17 @@ function traceCpp0(code, input, steps, TP) {
     let label = '', cur = null;
     // ime varijable (ili elementa niza) na koju pokazivač pokazuje
     const names = new Map(), shown = new Set(), vecs = new Set();
-    for (const sc of d.rt.scope) for (const n of Object.keys(sc.variables)) { const o = sc.variables[n]; if (o && typeof o === 'object' && 'v' in o) { names.set(o, n); if (o.v && o.v.target && Array.isArray(o.v.target) && !(ptrNames.has(n) && !own(o) && !(o.v.target.__hp && !o.v.position)) && !names.has(o.v.target)) { names.set(o.v.target, n); if (!ptrNames.has(n) && o.v.target.length && o.v.target[0] && o.v.target[0].t && o.v.target[0].t.type === 'class') o.v.target.forEach((x, i) => { if (!names.has(x)) names.set(x, n + '[' + i + ']'); }); } if (o.v && Array.isArray(o.v.a) && d.rt.__zbIsV && d.rt.__zbIsV(o.t)) { names.set(o.v.a, n); vecs.add(o.v.a); o.v.a.forEach((x, i) => { if (x.t.type === 'class') names.set(x, n + '[' + i + ']'); if (x.v && Array.isArray(x.v.a)) { names.set(x.v.a, n + '[' + i + ']'); vecs.add(x.v.a); } }); } } }
+    for (const sc of d.rt.scope) for (const n of Object.keys(sc.variables)) { const o = sc.variables[n]; if (o && typeof o === 'object' && 'v' in o) { names.set(o, n); if (o.t && o.t.type === 'class' && o.v && typeof o.v === 'object' && !names.has(o.v)) names.set(o.v, n); if (o.v && o.v.target && Array.isArray(o.v.target) && !(ptrNames.has(n) && !own(o) && !(o.v.target.__hp && !o.v.position)) && !names.has(o.v.target)) { names.set(o.v.target, n); if (!ptrNames.has(n) && o.v.target.length && o.v.target[0] && o.v.target[0].t && o.v.target[0].t.type === 'class') o.v.target.forEach((x, i) => { if (!names.has(x)) names.set(x, n + '[' + i + ']'); if (x && x.v && typeof x.v === 'object' && !names.has(x.v)) names.set(x.v, n + '[' + i + ']'); }); } if (o.v && Array.isArray(o.v.a) && d.rt.__zbIsV && d.rt.__zbIsV(o.t)) { names.set(o.v.a, n); vecs.add(o.v.a); o.v.a.forEach((x, i) => { if (x.t.type === 'class') names.set(x, n + '[' + i + ']'); if (x.v && Array.isArray(x.v.a)) { names.set(x.v.a, n + '[' + i + ']'); vecs.add(x.v.a); } }); } } }
+    const nameOf = x => { if (names.has(x)) return names.get(x); let c = x, s = ''; while (c && c.v && c.v.__ct) { const u = c.v.__ct; if (KLV && KLV.vt || !KLV) { const k = Object.keys(u.v.members).find(k => u.v.members[k].v === c.v); s = '.' + k + s; } c = u; if (names.has(c.v)) return names.get(c.v) + s; } return x && x.v && names.get(x.v); };
+    let dyn = '';
     const show = (n, o) => {
-      const t = o.t;
+      const t = o.t; dyn = '';
+      if (t && t.type === 'pointer' && t.ptrType === 'normal' && o.v && o.v.target && o.v.target.v && o.v.target.v.members) {
+        const g = orgP(o.v), tp = topO(o.v.target), hg = g !== o.v && g.target && g.target.__hp; if (tp !== o.v.target) dyn = String(tp.t.name).replace(/^_/, '');
+        if (hg && hg.freed) return ['*' + n, '? (oslobođeno)', 'p'];
+        if (hg && hg.one && !shown.has(g.target)) { shown.add(g.target); return ['*' + n, fmtv({ value: vs(tp) }), 'h']; }
+        if (hg && hg.one && !names.get(g.target)) { const w = names.get(tp.v); return ['*' + n, fmtv({ value: vs(tp) }) + ' &' + (w || '?'), 'p']; }
+      }
       // dinamička memorija: vrijednosti se vide uz pokazivač na početak (p[0], p[1] … ili *p)
       const hp = t && t.type === 'pointer' && o.v && o.v.target && o.v.target.__hp;
       if (hp && hp.freed) return ['*' + n, '? (oslobođeno)', 'p'];
@@ -2793,7 +2807,7 @@ function traceCpp0(code, input, steps, TP) {
         const nm = refs.has(n) ? n : '*' + n;
         const v = o.v;
         if (!v || v === d.rt.nullPointer.v || v.target === null || v.target === undefined) return [nm, v && v.target === null ? 'NULL' : '?', 'p'];
-        if (t.ptrType === 'normal') { const tn = names.get(v.target); return [nm, fmtv({ value: vs(v.target) }) + ' &' + (tn || '?'), 'p']; }
+        if (t.ptrType === 'normal') { const tn = nameOf(v.target); return [nm, fmtv({ value: vs(v.target) }) + ' &' + (tn || '?'), 'p']; }
         const el = v.target[v.position], tn = names.get(v.target);
         return [nm, (el ? fmtv({ value: vs(el) }) : '?') + ' &' + (tn || '?') + (hp && hp.one ? '' : '[' + v.position + ']'), 'p'];
       }
@@ -2801,7 +2815,7 @@ function traceCpp0(code, input, steps, TP) {
     };
     // primjerak predloška: tipovi predloška (T = double) za stupac Tip
     let bnd = null;
-    const flushF = () => { if (cur) for (const [n, o] of cur) { const [nm, val, kind] = show(n, o); res.push(bnd ? [nm, val, label, kind, bnd] : [nm, val, label, kind]); } cur = new Map(); };
+    const flushF = () => { if (cur) for (const [n, o] of cur) { const [nm, val, kind] = show(n, o); res.push(dyn ? [nm, val, label, kind, { ...(bnd || {}), '\u0001': dyn }] : bnd ? [nm, val, label, kind, bnd] : [nm, val, label, kind]); } cur = new Map(); };
     flushF();
     for (const sc of d.rt.scope) {
       const fm = /^function (.+)$/.exec(sc.$name || '');
@@ -2850,8 +2864,9 @@ function traceCpp0(code, input, steps, TP) {
     }
     // struktura: {ime: "Ana", ocjena: 5} (ili samo vrijednosti po redu)
     if (d.rt.__zbIsS && d.rt.__zbIsS(o.t)) {
-      const ms = Object.keys(o.v.members);
+      const ms = Object.keys(o.v.members), dp = (q, k) => { for (const b of Object.keys(q.v.members)) if (/^_public_./.test(b) && q.v.members[b].v && q.v.members[b].v.members) { const u = q.v.members[b]; if (k in u.v.members) return u.v.members[k]; const r = dp(u, k); if (r) return r; } return null; };
       splitMem(String(raw)).forEach((p, i) => {
+        { const kv = /^([\p{L}\p{N}_]+)\s*:\s*([\s\S]*)$/u.exec(p), u = kv && !(kv[1] in o.v.members) && dp(o, kv[1]); if (u) { if (kv[2].trim() !== '?') setAny(u, kv[2]); return; } }
         const kv = /^([\p{L}\p{N}_]+)\s*:\s*([\s\S]*)$/u.exec(p), k = kv && kv[1] in o.v.members ? kv[1] : ms[i], val = kv ? kv[2] : p;
         if (!(k in o.v.members) || val.trim() === '?') return;
         setAny(o.v.members[k], val);
@@ -3714,9 +3729,9 @@ async function checkPy(code) {
   return [{ l, c, c2, msg }];
 }
 // sintaksa pa imena: nepoznate varijable, funkcije, tipovi i članovi
-async function checkSyntax(lang, code) {
+async function checkSyntax(lang, code, oop) {
   if (!code.trim()) return [];
-  const KL = self.ZKlase.run(code, lang); if (KL) { const E = (await checkSyntax(lang, KL.code)).filter(x => !KL.err.length || !KL.HL.has(x.l)).map(KL.pos).filter((x, i, A) => !A.some((y, j) => j !== i && y.l === x.l && y.msg === x.msg && (y.c2 - y.c < x.c2 - x.c || y.c === x.c && y.c2 === x.c2 && j < i))), on = new Set(KL.err.map(x => x.l)); return [...KL.err, ...E.filter(x => !on.has(x.l))].sort((a, b) => a.l - b.l || a.c - b.c); }
+  const KL = self.ZKlase.run(code, lang); if (!KL && oop) self.ZKlase.oop = true; if (KL) { if (KL.err.length && KL.code === code) return KL.err; const E = (await checkSyntax(lang, KL.code, self.ZKlase.oop)).filter(x => !KL.err.length || !KL.HL.has(x.l)).map(KL.pos).filter((x, i, A) => !A.some((y, j) => j !== i && y.l === x.l && y.msg === x.msg && (y.c2 - y.c < x.c2 - x.c || y.c === x.c && y.c2 === x.c2 && j < i))), on = new Set(KL.err.map(x => x.l)); return [...KL.err, ...E.filter(x => !on.has(x.l)), ...KL.wn.filter(x => !on.has(x.l))].sort((a, b) => a.l - b.l || a.c - b.c); }
   const KB = [...self.ZKonst.check(code, lang), ...self.ZStat.check(code, lang)]; if (lang === 'pseudo') code = self.ZStat.blank(self.ZKonst.blank(code));
   const E = await checkSyn(lang, code), Z = self.ZNames, line = e => (code.split('\n')[e.l - 1] || '');
   let N = [];
@@ -4104,6 +4119,7 @@ self.__zbDynLoad = rt => {
   reg('__zbfree', (r, _, p) => {
     if (!p || !p.t || !rt.isPointerType(p.t)) rt.raiseException('delete/free: vrijednost nije pokazivač');
     if (nil(p)) return;
+    if (p.v.orig) { let v = p.v; while (v.orig) v = v.orig; p = { t: p.t, v }; }
     chk(p, 'delete/free').freed = true;
     // sadržaj oslobođene memorije više nije određen
     p.v.target.forEach(o => { if (o && o.t && o.t.type === 'primitive') { o.v = junk(o.t.name); markUn(o); } });
@@ -4116,8 +4132,18 @@ self.__zbDynLoad = rt => {
   H['o(&)'] = { default: (r, x, y) => { if (y !== undefined) rt.raiseException('& nije definiran za pokazivač'); return x.array ? rt.val(rt.arrayPointerType(x.t, x.array.length), rt.makeArrayPointerValue(x.array, x.arrayIndex)) : rt.val(rt.normalPointerType(x.t), rt.makeNormalPointerValue(x)); } };
   H['o(!)'] = { default: (r, a) => B(nil(a)) };
   const cast = rt.cast;
+  // nasljeđivanje: prvi član strukture (_public_Lik) je osnovni objekt; (Lik *)k i (Kvadrat *)p pokazuju na isti objekt
+  const nmS = t => (t && t.type === 'pointer' && t.ptrType !== 'function' ? (q => (q && q.type === 'class' ? q.name : ''))(t.ptrType === 'array' ? t.eleType : t.targetType) : '');
+  const hier = (t, x) => {
+    const a = nmS(t), b = nmS(x.t); if (!a || !b || a === b || !x.v || nil(x) || !rt.__zbIsS || !isS(rt.isPointerType(t) && (t.targetType || t.eleType))) return null;
+    const P = (o, or) => { const v = rt.makeNormalPointerValue(o); v.orig = or; return rt.val(rt.normalPointerType(o.t), v); };
+    for (let v = x.v; v; v = v.orig) { const o = Array.isArray(v.target) ? v.target[v.position] : v.target; if (!o || !o.v || !o.v.members) break; for (let q = o; q && q.v && q.v.members;) { if (q.t.name === a) return P(q, x.v); const k = Object.keys(q.v.members).find(k => /^_(?:public|protected|private)_/.test(k) && q.v.members[k].t && String(q.v.members[k].t.name || '').replace(/^_/, '') === k.replace(/^_[a-z]+_/, '')); q = k && q.v.members[k]; }
+      for (let c = o.v.__ct; c; c = c.v.__ct) if (c.t.name === a) return P(c, x.v); }
+    return null;
+  };
   rt.cast = function (t, x) {
     if (t && x && x.t && t !== '?') {
+      const hx = t.type === 'pointer' && x.t.type === 'pointer' && hier(t, x); if (hx) return hx;
       if (t.type === 'primitive' && t.name === 'bool' && rt.isPointerType(x.t)) return B(!nil(x));
       if (t.type === 'pointer' && t.ptrType !== 'function') {
         const N = () => rt.val(t.ptrType === 'array' ? rt.normalPointerType(t.eleType) : t, rt.makeNormalPointerValue(null));
@@ -4178,16 +4204,20 @@ self.__zbStructLoad = rt => {
     const mkArr = (ds) => { const n = ds[0], et = f.ptr ? ptrT(f, tyOf(f)) : tyOf(f); const tgt = []; for (let i = 0; i < n; i++) { const e = ds.length > 1 ? mkArr(ds.slice(1)) : one(f, () => tyOf(f)); e.left = true; tgt.push(e); } return rt.val(rt.arrayPointerType(ds.length > 1 ? tgt[0].t : et, n), rt.makeArrayPointerValue(tgt, 0), true); };
     return mkArr(f.dims);
   };
-  const build = name => { const d = rt.__zbSt[name].def, mm = {}; for (const f of d.fields) mm[f.name] = field(f); return { t: rt.__zbSt[name].t, v: { members: mm }, left: false }; };
+  // osnovni objekt zna kojem objektu pripada
+  const own = o => { for (const k in o.v.members) if (/^_(?:public|protected|private)_/.test(k)) { const m = o.v.members[k]; if (m && m.v && m.v.members && k.endsWith('_' + m.t.name.replace(/^_/, ''))) { const c = { t: o.t, v: o.v, left: true }; Object.defineProperty(m.v, '__ct', { value: c, configurable: true, writable: true, enumerable: false }); } break; } return o; };
+  const build = name => { const d = rt.__zbSt[name].def, mm = {}; for (const f of d.fields) mm[f.name] = field(f); return own({ t: rt.__zbSt[name].t, v: { members: mm }, left: false }); };
   const isS = t => !!(t && t.type === 'class' && rt.__zbSt[t.name]);
   const copy = x => {
     if (rt.__zbIsV && rt.__zbIsV(x.t)) return rt.__zbVecCopy(x);
-    if (isS(x.t)) { const mm = {}, pf = new Set(rt.__zbSt[x.t.name].def.fields.filter(f => f.ptr).map(f => f.name)); for (const k in x.v.members) { const o = x.v.members[k]; mm[k] = pf.has(k) ? (o.un ? markUn(rt.val(o.t, o.v)) : rt.val(o.t, o.v)) : copy(o); mm[k].left = true; } return { t: x.t, v: { members: mm }, left: false }; }
+    if (isS(x.t)) { const mm = {}, pf = new Set(rt.__zbSt[x.t.name].def.fields.filter(f => f.ptr).map(f => f.name)); for (const k in x.v.members) { const o = x.v.members[k]; mm[k] = pf.has(k) ? (o.un ? markUn(rt.val(o.t, o.v)) : rt.val(o.t, o.v)) : copy(o); mm[k].left = true; } return own({ t: x.t, v: { members: mm }, left: false }); }
     if (isStrT(x.t)) return mkStr(rt, strOf(rt, x));
     // (scanf može ostaviti prazna mjesta u nizu znakova)
     if (rt.isArrayType(x)) return rt.val(x.t, rt.makeArrayPointerValue(Array.from(x.v.target, e => { const c = e && e.t ? copy(e) : rt.val(x.t.eleType, 0); c.left = true; return c; }), x.v.position), false);
     return x.un ? markUn(rt.val(x.t, x.v)) : rt.val(x.t, x.v);
   };
+  // dodjela mijenja članove na mjestu: pokazivači na njih ostaju ispravni
+  const into = (l, x) => { for (const k in x.v.members) { const a = l.v.members[k], b = x.v.members[k]; if (!a) { l.v.members[k] = b; continue; } if (isS(a.t) && isS(b.t)) { into(a, b); continue; } if (rt.isArrayType(a) && rt.isArrayType(b) && Array.isArray(a.v.target) && a.v.target.length === b.v.target.length) { b.v.target.forEach((e, i) => { const o = a.v.target[i]; if (!o || !o.t) a.v.target[i] = e; else if (isS(o.t)) into(o, e); else { o.v = e.v; o.t = e.t; o.un = e.un; } }); continue; } a.v = b.v; a.t = b.t; a.un = b.un; } };
   rt.__zbStCopy = copy; rt.__zbIsS = isS;
   for (const d of D) {
     const t = rt.newClass(d.name, d.fields.map(f => ({ name: f.name, type: tyOf(f), initialize: () => field(f) })));
@@ -4196,7 +4226,7 @@ self.__zbStructLoad = rt => {
   const op = f => ({ default: f });
   for (const d of D) {
     const h = rt.types[rt.getTypeSignature(rt.__zbSt[d.name].t)].handlers;
-    h['o(=)'] = op((r, l, x) => { if (!l.left) rt.raiseException('lijevo od = mora biti varijabla'); if (!isS(x.t) || x.t.name !== l.t.name) rt.raiseException('vrijednost nije struktura ' + l.t.name); l.v = copy(x).v; return l; });
+    h['o(=)'] = op((r, l, x) => { if (!l.left) rt.raiseException('lijevo od = mora biti varijabla'); if (!isS(x.t) || x.t.name !== l.t.name) rt.raiseException('vrijednost nije struktura ' + l.t.name); into(l, copy(x)); return l; });
     h['o(&)'] = op((r, x, y) => { if (y !== undefined) rt.raiseException('& nije definiran za strukturu ' + d.name); return rt.val(rt.normalPointerType(x.t), rt.makeNormalPointerValue(x)); });
   }
   // nova vrijednost (deklaracija, parametar, return): kopija članova

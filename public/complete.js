@@ -54,6 +54,7 @@
       add('template', 'template <typename T>\nT ?(T ?)\n{\n    ?\n}', 'predložak: predložak funkcije');
       add('struct', 'struct ?\n{\n    ?;\n};', 'predložak: struktura');
       add('class', 'class ?\n{\nprivate:\n    ?;\n\npublic:\n    ?\n};', 'predložak: klasa');
+      add('class : public', 'class ? : public ?\n{\nprivate:\n    ?;\n\npublic:\n    ?\n};', 'predložak: izvedena klasa');
     }
     if (lang === 'c') {
       add('struct', 'struct ?\n{\n    ?;\n};', 'predložak: struktura');
@@ -104,6 +105,8 @@
       add('inače', blk(lang, 'inače'));
       add('funkcija', 'funkcija ? ?(?)\n{\n    ?\n    vrati ?;\n}', 'predložak: funkcija');
       add('klasa', 'klasa ?\n{\n    privatni ?;\n\n    javni konstruktor(?)\n    {\n        ?\n    }\n}', 'predložak: klasa');
+      add('klasa nasljeđuje', 'klasa ? nasljeđuje ?\n{\n    privatni ?;\n\n    javni konstruktor(?) : ?(?)\n    {\n        ?\n    }\n}', 'predložak: izvedena klasa');
+      add('apstraktna metoda', 'javna apstraktna funkcija ? ?();');
       add('čitanje datoteke', 'datoteka d = otvori_datoteku("?", čitanje);\ndok je ima_ulaza(d) činiti\n{\n    d.ulaz(?);\n}\nzatvori_datoteku(d);');
       add('pisanje u datoteku', 'datoteka r = otvori_datoteku("?", pisanje);\nr.izlaz(?);\nzatvori_datoteku(r);');
       add('ulaz', 'ulaz ?');
@@ -169,12 +172,12 @@
   const W = s => s.split(' ');
   const KW = {
     c: W('if else while for do switch int char float double void long short unsigned signed const return break continue case default struct sizeof typedef static enum goto'),
-    cpp: W('if else while for do switch int char float double void bool long short unsigned signed const auto return break continue case default struct class public private protected true false nullptr namespace using template typename this static enum new delete'),
+    cpp: W('if else while for do switch int char float double void bool long short unsigned signed const auto return break continue case default struct class public private protected true false nullptr namespace using template typename this static enum new delete virtual override friend operator'),
     java: W('if else while for do switch int double float long short byte char boolean void public private protected static final class new return break continue case default true false null this import extends implements interface try catch finally throw throws'),
     cs: W('if else while for foreach do switch struct int double float long short byte char bool string void public private protected static class new return break continue case default true false null this using namespace var try catch finally throw in'),
     js: W('if else while for do switch let const var function return break continue case default true false null undefined new class this of in try catch finally throw'),
     py: W('if elif else while for def return break continue pass True False None import from class lambda try except finally with as global nonlocal in'),
-    ps: W('klasa konstruktor destruktor statička javni javna privatni privatna zaštićeni zaštićena konstantna ovaj konstanta statički ako inače dok za svaki u funkcija struktura ulaz izlaz ispis početak kraj vrati do korakom činiti onda je cijeli mali_cijeli veliki_cijeli pozitivni_cijeli pozitivni_mali_cijeli pozitivni_veliki_cijeli decimalni realni znak znakovi logički par ntorka datoteka istina laž novi obriši NULL').map(x => x.replace(/_/g, ' '))
+    ps: W('klasa nasljeđuje virtualna virtualni apstraktna nadjačana prijateljska operator konstruktor destruktor statička javni javna privatni privatna zaštićeni zaštićena konstantna ovaj konstanta statički ako inače dok za svaki u funkcija struktura ulaz izlaz ispis početak kraj vrati do korakom činiti onda je cijeli mali_cijeli veliki_cijeli pozitivni_cijeli pozitivni_mali_cijeli pozitivni_veliki_cijeli decimalni realni znak znakovi logički par ntorka datoteka istina laž novi obriši NULL').map(x => x.replace(/_/g, ' '))
   };
   const OPW = { c: W('sizeof'), cpp: W('sizeof new delete'), java: W('instanceof new'), cs: W('is as new typeof sizeof'), js: W('typeof instanceof new delete in'), py: W('and or not in is'), ps: W('div mod ili ne I') };
   const BI = {

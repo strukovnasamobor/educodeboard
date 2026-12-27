@@ -2232,7 +2232,7 @@ function emit(P, to, from) {
   // swap(a, b) → pom = a; a = b; b = pom;
   let pomN = null;
   const fresh = b => {
-    if (!pomN) { pomN = new Set(); for (const it of P.items) if (it.t === 'fn') { it.f.params.forEach(q => pomN.add(q.name)); walkS(it.f.body, z => z.t === 'decl' && z.items.forEach(q => pomN.add(q.s.name)), () => {}); } }
+    if (!pomN) { pomN = new Set(); for (const it of P.items) if (it.t === 'fn') { it.f.params.forEach(q => { pomN.add(q.name); pomN.add(String(q.name).replace(/^_ref_/, '')); }); walkS(it.f.body, z => z.t === 'decl' && z.items.forEach(q => pomN.add(q.s.name)), () => {}); } }
     let n = b, k = 2; while (pomN.has(n)) n = b + k++; pomN.add(n); return n;
   };
   const swapS = (e, ind) => {
@@ -2687,7 +2687,7 @@ const mask = s => s.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/[^\n]*|
 self.ZDyn = {
   // treba li programu ovaj prevoditelj
   uses(code, from) {
-    const m = mask(code);
+    if (this.force) return true; const m = mask(code);
     if (from === 'pseudo') return /(?<![\p{L}\p{N}_])(?:vektor\s*<|novi\s+[\p{L}_]|(?:obriši|obrisi)\s+[\p{L}_*(]|NULL(?![\p{L}\p{N}_])|promijeni\s*\()/u.test(m) || [...m.matchAll(/^\s*struktura\b[^{}]*\{([^{}]*)\}/gm)].some(x => /\*/.test(x[1]));
     if (from !== 'c' && from !== 'cpp') return false;
     if (from === 'cpp' && /\bvector\s*</.test(m)) return true;

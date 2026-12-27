@@ -198,7 +198,10 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .cb[data-z=ed] .ed .pzb,.cb[data-z=zt] .zt .pzb,.pn.pz .pzb,.il[data-z=c] .ilt .pzb,.il[data-z=o] .iow .pzb{color:var(--lc)}
 :is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilt,.il[data-z=o] .iow) .pzb .o{display:none}
 :is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilt,.il[data-z=o] .iow) .pzb .i{display:inline}
-.cb.full[data-z]{bottom:0;display:flex;flex-direction:column;background:var(--bg)}body.kb .cb.full[data-z]{bottom:var(--kb)}
+.cb.full[data-z]{bottom:0;display:flex;flex-direction:column;background:var(--bg)}body.kb .cb.full[data-z]{bottom:calc(var(--kb) - var(--vt,0px))}
+/* puni zaslon i tipkovnica: prikaz ostaje na mjestu (--vt: pomak vidljivog dijela), pomiče se samo sadržaj */
+body.kb :is(.cb,.il).full{top:var(--vt,0px)}
+.full :is(.CodeMirror-scroll,textarea,pre,.zt,.hxg,.fdv),.il.full{overscroll-behavior:contain!important}
 .cb[data-z]>:is(.cbh,.bar,.ed,.io,.zt,.hs,.vs),.il[data-z] .irun,.il[data-z] .ilt>:not(.pzb),.il[data-z=o] .ilt,.il[data-z=c] .iow,.il[data-z=o] .ilc{display:none!important}
 .cb[data-z=ed]>.ed{display:block!important;flex:1 1 0;min-height:0;overflow:hidden;padding:0!important}
 .cb[data-z=zt]>.zt{display:block!important;flex:1 1 0;min-height:0;height:auto!important;max-height:none!important;margin:0!important;border:0;border-radius:0;align-self:stretch!important;position:relative!important;top:0!important}
@@ -1757,7 +1760,7 @@ function runInline(el, focus) {
 function setInlineFull(el, on) {
   if (!on && el.dataset.z) { el._zf = false; zoomInline(el, null); return; }
   for (const o of document.querySelectorAll('.il.full')) if (o !== el && on) setInlineFull(o, false);
-  el.classList.toggle('full', on);
+  el.classList.toggle('full', on); fullVP();
   const b = el.querySelector('.ifx');
   b.setAttribute('aria-pressed', on); b.title = on ? 'Vrati na ploču' : 'Preko cijelog zaslona'; b.setAttribute('aria-label', b.title);
   el._icm.refresh(); el._icm.focus();
@@ -3268,7 +3271,7 @@ $('#notesB').addEventListener('click', () => {
   mk('x', 'Obriši bilješke', TRASH, () => { const old = notesTx.value; if (!old) return; notesTx.value = ''; save(); const c = cur; toast('Bilješke obrisane', () => { if (cur === c) { notesTx.value = old + (notesTx.value ? '\n' + notesTx.value : ''); save(); } }); });
   function full(on) {
     if (on === notesEl.classList.contains('full')) return;
-    notesEl.classList.toggle('full', on); f.setAttribute('aria-pressed', on); f.title = on ? 'Vrati bilješke na dno' : 'Bilješke preko cijele stranice'; f.setAttribute('aria-label', f.title); notesTx.focus();
+    notesEl.classList.toggle('full', on); fullVP(); f.setAttribute('aria-pressed', on); f.title = on ? 'Vrati bilješke na dno' : 'Bilješke preko cijele stranice'; f.setAttribute('aria-label', f.title); notesTx.focus();
   }
   notesEl.addEventListener('keydown', e => { if (e.key === 'Escape' && notesEl.classList.contains('full')) { e.preventDefault(); e.stopPropagation(); full(false); } });
 }
@@ -3472,11 +3475,13 @@ document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]') || $('#fmenu') || window.ZComplete && ZComplete.isOpen() || e.target.matches && e.target.matches('.zed,.fnm,.hxi,.zfi,select')) return;
   e.preventDefault(); e.stopPropagation(); if (el.classList.contains('il')) zoomInline(el, null); else zoomPane(el, null);
 }, true);
+// puni zaslon: tipkovnica smanjuje stranicu umjesto da je prekrije, pa se prikaz ne može odvući ispod nje
+function fullVP() { document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1' + (document.querySelector('.full') ? ', interactive-widget=resizes-content' : ''); }
 /* gumb: kod preko cijele stranice (i zaglavlja i bilješki) */
 function setFull(el, on) {
   if (!on && el.dataset.z) { el._zf = false; zoomPane(el, null); return; }
   for (const o of document.querySelectorAll('.cb.full')) if (o !== el && on) setFull(o, false);
-  el.classList.toggle('full', on);
+  el.classList.toggle('full', on); fullVP();
   const b = el.querySelector('.fx');
   b.setAttribute('aria-pressed', on); b.title = on ? 'Vrati kod na ploču' : 'Kod preko cijele stranice'; b.setAttribute('aria-label', b.title);
   layoutCode(el); el._cm.refresh(); el._cm.focus();
@@ -4379,7 +4384,7 @@ hashLink();
     // obavijest mora biti iznad tipkovnice i kad trake nema (upis naziva ploče)
     const kt = touch && top[w] - h > 120 ? Math.max(0, Math.round(innerHeight - Math.min(VV.height, seen))) + (on ? 48 : 0) : 0;
     document.body.classList.toggle('kt', kt > 0); document.documentElement.style.setProperty('--kt', kt + 'px');
-    window.zbTop = top[w];
+    window.zbTop = top[w]; document.documentElement.style.setProperty('--vt', (on && VV.scale < 1.01 ? Math.round(VV.offsetTop) : 0) + 'px');
     if (kb !== window.zbKb) { window.zbKb = kb; document.body.classList.toggle('kb', on); document.documentElement.style.setProperty('--kb', kb + 'px'); layoutSoon(); }
     const key = on ? kb + ' ' + w : ''; if (on && key !== last) setTimeout(see, 120); last = key;
   };
@@ -4392,6 +4397,20 @@ hashLink();
     const d = y + 8 - bar.getBoundingClientRect().top; if (d > 0) box.scrollTop += d; else if (up < 0) box.scrollTop += up;
   };
   let t = 0; const later = () => { clearTimeout(t); t = setTimeout(upd, 60); };
+  // puni zaslon s otvorenom tipkovnicom: povlačenje koje nema što pomaknuti ne smije pomicati stranicu
+  let ty = 0, tx = 0, tk = false;
+  document.addEventListener('touchstart', e => { ty = e.touches[0].clientY; tx = e.touches[0].clientX; tk = false; }, { capture: true, passive: true });
+  document.addEventListener('touchmove', e => {
+    if (bar.hidden || e.touches.length > 1 || !e.cancelable || VV && VV.scale > 1.01) return; const F = document.querySelector('.full'); if (!F || !F.contains(e.target)) { if (F && bar.contains(e.target)) e.preventDefault(); return; }
+    if (tk) return; const dy = ty - e.touches[0].clientY, dx = tx - e.touches[0].clientX; if (!dx && !dy) return;
+    const V = Math.abs(dy) >= Math.abs(dx);
+    for (let n = e.target; n && n.nodeType === 1; n = n.parentElement) {
+      const o = getComputedStyle(n)[V ? 'overflowY' : 'overflowX'];
+      if (/auto|scroll/.test(o) && (V ? (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0) : (dx > 0 ? n.scrollLeft + n.clientWidth < n.scrollWidth - 1 : n.scrollLeft > 0))) { tk = true; return; }
+      if (n === F) break;
+    }
+    e.preventDefault();
+  }, { capture: true, passive: false });
   if (VV) { VV.addEventListener('resize', upd); VV.addEventListener('scroll', upd); }
   addEventListener('resize', later); document.addEventListener('focusin', e => { later(); if (window.zbKb && e.target.closest && e.target.closest('.cb.full')) layoutSoon(); setTimeout(() => { upd(); see(); }, 350); }); document.addEventListener('focusout', later);
   document.addEventListener('input', () => { if (!bar.hidden) requestAnimationFrame(see); }, true);

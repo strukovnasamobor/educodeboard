@@ -56,6 +56,7 @@ function refs(o) {
 }
 const FRC = '// pristup za prijateljske funkcije';
 function raise(out, b, o) {
+  const IOE = b === 'java' && /\) throws IOException \{/.test(out); if (IOE) out = out.replace(/\) throws IOException \{/g, ') {');
   { const K = [...new Set([...out.matchAll(/(?<![\p{L}\p{N}_])_const_([\p{L}\p{N}_]+)/gu)].map(x => x[1]))]; if (K.length) out = out.replace(/^([ \t]*\u0002K)(.*)$/gm, (w, p, j) => { const q = JSON.parse(j); q.F.forEach(f => { for (const k of K) if (typeof f.d === 'string') f.d = f.d.replace(RX('(?<![\\p{L}\\p{N}_.])' + esc(k) + IE), '_const_' + k); }); return p + JSON.stringify(q); }); }
   if (RX(ID + '_friend_', 'u').test(VK.mask(o.src || ''))) throw new JErr('naziv koji počinje s _friend_ rezerviran je za prijevod prijateljskih funkcija; preimenuj ga'); const JV = b === 'java', CS = b === 'cs', JS = b === 'js', PY = b === 'py', T4 = JV || CS, I = '    ', END = PY ? '' : ';', SELF = PY ? 'self' : 'this', MAIN = JV ? 'Main' : 'Program';
   const PC = o.C.values ? [...o.C.values()] : o.C, C = new Map(), src = o.src;
@@ -271,7 +272,7 @@ function raise(out, b, o) {
     const at = rest.search(JV ? /^public class Main/m : /^class Program/m); out = rest.slice(0, at) + [...ST, ...CT].join('\n\n') + '\n\n' + rest.slice(at); }
   else { let i = 0; out = out.replace(/^[ \t]*\u0002K(.*)$/gm, () => text[i++][1]); if (PY) { const H = []; if ([...C.values()].some(c => c.pyabs)) H.push('from abc import ABC, abstractmethod'); if ([...C.values()].some(c => c.copy)) H.push('import copy'); if (!/@dataclass/.test(out)) out = out.replace(/^from dataclasses import [^\n]*\n+/m, ''); if (H.length) out = H.join('\n') + '\n' + (/^(?:import|from) /.test(out) ? '' : '\n') + out; out = out.replace(/\n{3,}(?=[^\n])/g, '\n\n'); } }
   if (PY) out = out.replace(/^([ \t]*)global ([^\n]*)\n/gm, (w, sp, g) => { const G = g.split(', ').filter(x => !/\./.test(x)); return G.length ? sp + 'global ' + G.join(', ') + '\n' : ''; });
-  out = kao(out, b);
+  if (IOE) out = ioThr(out); out = kao(out, b);
   return out.replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '');
 }
 // dynamic_cast: _kao_Krug(p) → p instanceof Krug, p as Krug, isinstance(p, Krug)
@@ -302,6 +303,14 @@ self.ZJez = { out, raise, noDtor };
 if (!self.ZTranslate) return;
 const tr0 = self.ZTranslate.translate, MEM = new Map(), nrm = s => String(s).replace(/\s+$/, ''), f0 = KL.forget; KL.forget = () => { f0(); MEM.clear(); }; self.ZJez.mem = k => MEM.get(k);
 const hasK = c => { try { const P = KL.parse(c, 'cpp'); return [...P.C.values()].some(k => k.M.length || k.cts.length || k.dtor || k.SF.length || k.base || k.F.some(f => f.acc !== 'public' || f.def !== undefined)); } catch (e) { return KL.has(c, 'cpp'); } };
+// Java: throws IOException uz metode koje rade s datotekama i one koje ih pozivaju
+function ioThr(t) {
+  const M = t.replace(/"(?:[^"\\\n]|\\.)*"|\/\/[^\n]*/g, q => ' '.repeat(q.length)), H = []; let cls = '';
+  for (const m of M.matchAll(/^( *)((?:(?:public|private|protected|static|final|abstract) )*)(class (\w+)|(?:[\w<>\[\], ]+ )?(\w+)\([^()\n]*\))([^\n{;]*)\{$/gm)) { if (m[4]) { cls = m[4]; continue; } if (/^(?:if|for|while|switch|catch|return|else)$/.test(m[5]) || !m[1]) continue; const a = m.index + m[0].length, e = M.indexOf('\n' + m[1] + '}', a); H.push({ n: m[5], c: m[5] === cls, b: M.slice(a, e < 0 ? undefined : e), i: a - 2, t: false }); }
+  for (const h of H) h.t = /new (?:Scanner\(new File|PrintWriter\(|FileReader|FileWriter|BufferedReader|RandomAccessFile|Data(?:In|Out)putStream)|\bFiles\.\w|\.(?:readLine|read|ready)\(/.test(h.b);
+  for (let g = true; g;) { g = false; for (const h of H) if (!h.t && H.some(x => x.t && x !== h && new RegExp(x.c ? 'new ' + x.n + '\\(' : '(?<![\\w])' + x.n + '\\(').test(h.b))) h.t = g = true; }
+  for (const h of H.filter(h => h.t && !/^(?:toString|equals|compareTo|hashCode)$/.test(h.n)).reverse()) t = t.slice(0, h.i) + ' throws IOException' + t.slice(h.i); return t;
+}
 self.ZTranslate.translate = Object.assign(function (code, F, G, ...r) {
   const a = L0(F), b = L0(G); if (!OO.test(b) || !/^(cpp|c|pseudo)$/.test(a) || !KL.has(String(code), a) && !(a === 'c' && KL.fromC(String(code)).M.some(m => m.M.length))) return tr0(code, F, G, ...r);
   const key = b + '\u0001' + a + '\u0001' + nrm(code), old = MEM.get(key); if (old !== undefined) return old;

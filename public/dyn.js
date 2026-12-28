@@ -204,8 +204,12 @@ const sfText = (names, one) => { const L = []; const add = n => { if (L.includes
 // izvorni kod: poznate pomoćne funkcije se vade (visoki jezici) ili dodaju ako ih trebaju metode (C, pseudokod)
 function sfPrep(src, to, run) {
   const on = new Set(); if (run) return { src, on };
+  // dok ima ulaza: while (!(cin >> ws).eof()) { cin >> x; … } → while (cin >> x) { … }
+  src = src.replace(/\bwhile\s*\(\s*!\s*\(\s*cin\s*>>\s*ws\s*\)\s*\.\s*eof\s*\(\s*\)\s*\)(\s*)\{(\s*)(getline\s*\(\s*cin\s*(?:>>\s*ws\s*)?,\s*[^;(){}]+\)|cin\s*>>\s*[^;(){}]+);/g, (m, s1, s2, r) => 'while (' + r + ')' + s1 + '{' + s2);
   // cin.ignore(); getline(cin, s) → getline(cin >> ws, s)
   src = src.replace(/\bcin\s*\.\s*ignore\s*\([^;]*?\)\s*;([^;]*?\bgetline\s*\(\s*cin)(?=\s*,)/g, (m, r) => m.slice(0, m.length - r.length).replace(/[^\n]/g, '') + r + ' >> ws');
+  // cin.ignore() iza zadnjeg čitanja u petlji ili funkciji: redak se čita uz preskakanje praznina
+  { const X = /\bcin\s*\.\s*ignore\s*\([^;]*?\)\s*;/g; if (X.test(src) && !/\bcin\s*\.\s*(?:get|peek|read)\b|\bnoskipws\b/.test(src)) src = src.replace(X, '').replace(/\bgetline\s*\(\s*cin(?=\s*,)/g, 'getline(cin >> ws'); }
   const obj = /^(py|js|java|cs)$/.test(to);
   for (const n in SF) {
     if (!src.includes(n)) continue;
@@ -2707,7 +2711,7 @@ function ps2cpp(src) {
   c = c.replace(/(\bfor \(auto &?\s*[\p{L}\p{N}_]+ : )\(?("(?:[^"\\\n]|\\.)*")\)?(?=\))/gu, '$1string($2)');
   c = c.replace(/(?<!string\()"(?:[^"\\\n]|\\.)*"(?=\s*(?:<=?|>=?|==|!=)\s*")/g, (m, at) => (/<<\s*$/.test(c.slice(0, at)) ? m : 'string(' + m + ')'));
   // s = redak() → getline(cin >> ws, s)
-  if (/(?<![\p{L}\p{N}_.])redak\s*\(\s*\)/u.test(c) && !fnRet.has('redak')) c = c.replace(/(?<![\p{L}\p{N}_])(string\s+)?([\p{L}_][\p{L}\p{N}_.\[\]]*)\s*=\s*redak\s*\(\s*\)/gu, (m, t, n) => (t ? 'string ' + n + '; ' : '') + 'getline(cin >> ws, ' + n + ')');
+  if (/(?<![\p{L}\p{N}_.])redak\s*\(\s*\)/u.test(c) && !fnRet.has('redak')) c = c.replace(/(?<![\p{L}\p{N}_.>])(string\s+)?([\p{L}_](?:[\p{L}\p{N}_.\[\]]|->)*)\s*=\s*redak\s*\(\s*\)/gu, (m, t, n) => (t ? 'string ' + n + '; ' : '') + 'getline(cin >> ws, ' + n + ')');
   // dok je ima_ulaza() činiti { ulaz x; … } → while (cin >> x) { … }
   c = c.replace(/while \(\s*ima_ulaza\s*\(\s*\)\s*\)(\s*\{?\s*)(cin >> [^;\n]+|getline\(cin >> ws, [^;\n]+\));/g, 'while ($2)$1');
   if (/\bima_ulaza\s*\(/.test(c)) bad('ima_ulaza() uz vektor i dinamičku memoriju mora biti uvjet petlje dok, a ulaz prva naredba u petlji', 1);

@@ -222,7 +222,7 @@ function whileIn(s) {
   let m, out = '', last = 0;
   while ((m = re.exec(s))) {
     // vrsta provjere: ima li još riječi (cin >>, scanf) ili još znakova (cin.get, getchar, getline)
-    const gc = m[1].match(/^\(\s*([A-Za-z_]\w*)\s*=\s*getchar/), ch = gc || /^(cin\s*\.\s*get|getline)\b/.test(m[1]);
+    const gc = m[1].match(/^\(\s*([A-Za-z_]\w*)\s*=\s*getchar/), ch = gc || /^(cin\s*\.\s*get|getline)\b/.test(m[1]) || /^scanf\s*\(\s*"[^"]*\[\^\\n\]"/.test(m[1]);
     const rd = gc ? gc[1] + ' = getchar();' : m[1].replace(/\)\s*(?:==\s*\d+|!=\s*EOF|>\s*0|>=\s*1)$/, ')').trim() + ';';
     const mo = ch ? '__more("c")' : '__more()';
     let k = m.index + m[0].length;
@@ -284,14 +284,14 @@ function c2js(src) {
   s = braceInit(s);
   // getline(cin >> ws, s), !(cin >> ws).eof(), cin.peek() != EOF, !feof(stdin); scanf("%99[^\n]", s); getchar();
   s = s.replace(/(\bgetline\s*\(\s*cin)\s*>>\s*ws(?=\s*,)/g, '$1').replace(/!\s*\(\s*cin\s*>>\s*ws\s*\)\s*\.\s*eof\s*\(\s*\)/g, '__more()').replace(/\bcin\s*\.\s*peek\s*\(\s*\)\s*!=\s*EOF|!\s*feof\s*\(\s*stdin\s*\)/g, '__more("c")');
-  s = s.replace(/(\bscanf\s*\(\s*"%\d*\[\^\\n\]"\s*,[^;()]*\)\s*;)\s*getchar\s*\(\s*\)\s*;/g, '$1').replace(/\bscanf\s*\(\s*"%\*\[\^\\n\]"\s*\)\s*;\s*getchar\s*\(\s*\)\s*;/g, '__ignore(1000, "\\n");').replace(/([;{}]\s*)(?:getchar\s*\(\s*\)|cin\s*\.\s*get\s*\(\s*\))\s*;/g, '$1__ignore();');
-  s = whileIn(s).replace(/(\bscanf\s*\(\s*"%\d*\[\^\\n\]"\s*,[^;()]*\)\s*;\s*)__ignore\(\);/g, '$1');
+  s = s.replace(/(\bscanf\s*\(\s*"%\d*\[\^\\n\]"\s*,(?:[^;()]|\([^;()]*\))*\)\s*;)\s*getchar\s*\(\s*\)\s*;/g, '$1').replace(/\bscanf\s*\(\s*"%\*\[\^\\n\]"\s*\)\s*;\s*getchar\s*\(\s*\)\s*;/g, '__ignore(1000, "\\n");').replace(/([;{}]\s*)(?:getchar\s*\(\s*\)|cin\s*\.\s*get\s*\(\s*\))\s*;/g, '$1__ignore();');
+  s = whileIn(s).replace(/(\bscanf\s*\(\s*"%\d*\[\^\\n\]"\s*,(?:[^;()]|\([^;()]*\))*\)\s*;\s*)__ignore\(\);/g, '$1');
   // čitanje znaka: cin.get(c), c = cin.get(), getchar() (i razmak i novi red); cin >> c za char preskače razmake ("k")
   s = s.replace(/\bcin\s*\.\s*get\s*\(\s*([A-Za-z_][\w.]*(?:\s*\[[^\];]*\])*)\s*\)\s*;/g, '$1 = __in("c");');
   s = s.replace(/\bcin\s*\.\s*get\s*\(\s*\)|\bgetchar\s*\(\s*\)/g, '__in("c")');
   // više vrijednosti iza if/for/while bez vitičastih zagrada: blok
   s = s.replace(/\bcin\s*>>\s*([^;]+);/g, (m, l, off, all) => { const r = splitTop(l, '>>').map(v => v + ' = __in(' + (types[v.trim()] === 'char' ? '"k"' : '') + ');'); return r.length > 1 && /(\)|\belse)\s*$/.test(all.slice(0, off)) ? '{ ' + r.join(' ') + ' }' : r.join(' '); });
-  s = s.replace(/\bgetline\s*\(\s*cin\s*,\s*([A-Za-z_][\w.]*(?:\s*\[[^\];]*\])*(?:\s*\.\s*\w+)?)\s*\)\s*;/g, '$1 = __in("l");');
+  s = s.replace(/\bgetline\s*\(\s*cin\s*,\s*(\(?\*?[\p{L}_][\p{L}\p{N}_.]*\)?(?:\s*(?:\[[^\];]*\]|->\s*[\p{L}\p{N}_]+|\.\s*[\p{L}\p{N}_]+))*)\s*\)\s*;/gu, '$1 = __in("l");');
   s = s.replace(/\b(?:fgets\s*\(\s*([A-Za-z_]\w*)\s*,[^,;]*,\s*stdin\s*\)|gets\s*\(\s*([A-Za-z_]\w*)\s*\))\s*;/g, (m, a, b) => (a || b) + ' = __in("l");');
   // cin.ignore(n, '\n'): __ignore(n, "\n"); bez granice (numeric_limits, INT_MAX) n je -1
   s = s.replace(/\bcin\s*\.\s*ignore\s*\(((?:[^()]|\([^()]*\))*)\)\s*;/g, (m, a) => {
@@ -2850,7 +2850,7 @@ function emitProgram(src, ast, fe, to) {
     if (CPP && targets.length === 1 && targets[0].line && targets[0].t === 'string') return [ind + (/__ignore\(/.test(src) ? 'getline(cin, ' : 'getline(cin >> ws, ') + targets[0].s + ');'];
     if (CPP && targets.length === 1 && targets[0].h === 'c') return [ind + 'cin.get(' + targets[0].s + ');'];
     if (C && targets.length === 1 && targets[0].h === 'c') return [ind + targets[0].s + ' = getchar();'];
-    if (C && targets.length === 1 && targets[0].line && targets[0].t === 'string' && /^[A-Za-z_][\w.\[\]]*$/.test(targets[0].s)) return /__ignore\(/.test(src) ? [ind + 'scanf("%99[^\\n]", ' + targets[0].s + ');', ind + 'getchar();'] : [ind + 'scanf(" %99[^\\n]", ' + targets[0].s + ');'];
+    if (C && targets.length === 1 && targets[0].line && targets[0].t === 'string' && /^[\p{L}_](?:[\p{L}\p{N}_.\[\]]|->|(?<=\[[^\]]*) [-+*] (?=[^\]]*\]))*$/u.test(targets[0].s)) return /__ignore\(/.test(src) ? [ind + 'scanf("%99[^\\n]", ' + targets[0].s + ');', ind + 'getchar();'] : [ind + 'scanf(" %99[^\\n]", ' + targets[0].s + ');'];
     // element para: Python i Java grade novi par s pročitanom vrijednošću
     if ((PY || JAVA) && group.length === 1) {
       const L = group[0].left;
@@ -3259,6 +3259,8 @@ function emitProgram(src, ast, fe, to) {
             if (rc) {
               b[0] = b[0].replace(/while \((.*)\)/, () => 'while (' + (CPP ? rc[1] : '(' + rc[1] + ' = getchar()) != EOF') + ')');
               b.splice(k, 1);
+            } else if (C && r && st.test.arguments.length && /\[\^\\n\]/.test(r[2])) { // dok ima redaka: while (scanf(" %99[^\n]", s) == 1)
+              b[0] = b[0].replace(/while \((.*)\)/, () => 'while (' + r[1] + ' == 1)'); b.splice(k, 1); if (/^\s*getchar\(\);$/.test(b[k] || '')) b.splice(k, 1);
             } else if (r && !st.test.arguments.length) {
               b[0] = b[0].replace(/while \((.*)\)/, () => 'while (' + (CPP ? 'cin >> ' + r[1] : r[1] + ' == ' + (r[2].match(/%[^%]/g) || []).length) + ')');
               b.splice(k, 1);
@@ -5054,5 +5056,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31q' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31r' };
 })();

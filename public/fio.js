@@ -128,6 +128,14 @@
     return s;
   }
   // try { … } catch (iznimka datoteke) { … } → if (postoji) { … } else { … }
+  // try { b.ucitaj("x.txt"); } …: datoteku otvara pozvana funkcija, a njezin je naziv argument poziva → izraz s nazivom
+  function openIn(s, B, py) {
+    for (const x of B.matchAll(RX('(?<![\\p{L}\\p{N}_])(' + I + ')\\('))) { if (/^(?:if|for|while|switch|catch|return|print|_zf_\w+)$/.test(x[1])) continue;
+      const h = RX(py ? '(?:^|\\n)([ \\t]*)def ' + x[1] + '\\(([^()]*)\\)[^\\n]*:' : '(?:^|\\n)[ \\t]*(?:[\\p{L}\\p{N}_<>\\[\\],]+[ \\t]+)*' + x[1] + '\\s*\\(([^()]*)\\)[^;{}()]*\\{', 'u').exec(s); if (!h) continue;
+      const P = (py ? h[2] : h[1]).split(',').map(p => (/(?:^|\s)([\p{L}_][\p{L}\p{N}_]*)\s*$/u.exec(p.replace(/[=:].*$/, '')) || [])[1]).filter(p => p !== 'self'), a = h.index + h[0].length; let b; if (py) { const m = RX('\\n(?=[ \\t]{0,' + h[1].length + '}\\S)', 'u').exec(s.slice(a)); b = s.slice(a, m ? a + m.index : undefined); } else b = s.slice(a, endOf(s, a - 1));
+      const o = RX('_zf_(?:or|all)\\(\\s*(' + I + ')\\s*\\)', 'u').exec(b), k = o ? P.indexOf(o[1]) : -1; if (k < 0) continue; const p = x.index + x[0].length - 1, A = top(B.slice(p + 1, endOf(B, p))); if (A[k]) return A[k].trim(); }
+    return null;
+  }
   function tryPass(s, prt) {
     for (let g = 0; g < 30; g++) {
       const L = [...s.matchAll(/\btry\s*\{/g)], m = L[L.length - 1]; if (!m) break;
@@ -144,7 +152,7 @@
       if (oth.length) bad('try s iznimkom ' + oth[0]);
       const op = /(?<![\w])_zf_(?:or|all)\(/.exec(B); let r;
       if (C !== null && op) { const a = op.index + op[0].length - 1, N = B.slice(a + 1, endOf(B, a)); r = 'if (_zf_ex(' + N + ')) {' + B + '} else {' + C + '}'; }
-      else r = B;
+      else { const N = C !== null && !op && openIn(s, B); r = N ? 'if (_zf_ex(' + N + ')) {' + B + '} else {' + C + '}' : B; }
       s = s.slice(0, m.index) + r + F + s.slice(p);
     }
     return s;
@@ -176,6 +184,8 @@
     const { s: s0, A } = mask(code, 'cpp'); let s = s0.replace(/^[ \t]*#\s*include\s*<fstream>[ \t]*\n?/gm, '').replace(/\bstd\s*::\s*(?=[io]?f?stream\b)/g, '').replace(/\.\s*c_str\s*\(\s*\)/g, '');
     // pomoćne funkcije iz prijevoda
     s = helpers(s, 'cpp', A);
+    // korisnikova funkcija koja samo provjerava postoji li datoteka: bool postoji(string n) { ifstream d(n); return d.good(); }
+    for (;;) { const m = RX('(?:^|\\n)[ \\t]*bool\\s+(' + I + ')\\s*\\(\\s*(?:const\\s+)?(?:std\\s*::\\s*)?string\\s*&?\\s*(' + I + ')\\s*\\)\\s*\\{\\s*ifstream\\s+(' + I + ')\\s*\\(\\s*\\2\\s*\\)\\s*;\\s*return\\s+\\3\\s*\\.\\s*(?:good|is_open)\\s*\\(\\s*\\)\\s*;\\s*\\}\\n?', 'u').exec(s); if (!m) break; s = s.slice(0, m.index) + '\n' + s.slice(m.index + m[0].length); s = s.replace(RX('(?<![\\p{L}\\p{N}_.])' + m[1] + '\\s*\\('), '_zf_ex('); }
     const names = new Set(), op = [], WM = /\bios(?:_base)?\s*::\s*(\w+)/g, flag = t => [...String(t || '').matchAll(WM)].map(m => m[1]);
     const K = (ty, fl) => { const f = flag(fl), z = f.map(x => ({ app: 'a', binary: 'b', trunc: 't' })[x] || '').join(''); if (f.includes('ate')) bad('ios::ate'); if (z.includes('t') && (z.includes('a') || ty === 'ifstream' || f.includes('in') && !f.includes('out'))) bad(z.includes('a') ? 'ios::app zajedno s ios::trunc (datoteka se ne bi otvorila)' : 'ios::trunc bez pisanja (datoteka se ne bi otvorila)'); if (ty === 'ifstream') return 'r' + z; if (ty === 'ofstream') return self.pfKey('w' + z); const i = f.includes('in'), o = f.includes('out'); if (i === o) return 'p' + z; return i ? 'r' + z : self.pfKey('w' + z); };
     // d.read((char *)&x, sizeof(x)), d.write(…)
@@ -226,6 +236,8 @@
     s = call(s, '(?:\\bstd\\s*::\\s*)?\\bgetline\\s*\\(', a => (RX('^' + R + '(?:\\s*>>\\s*(?:std\\s*::\\s*)?ws)?$', 'u').test(a[0]) ? gl(a).slice(0, -1) : null));
     s = s.replace(RX('\\b(' + R + ')\\s*>>([^;]*);'), (m, h, l) => reads(h, l));
     s = s.replace(RX('\\b(' + R + ')\\s*\\.\\s*get\\s*\\(\\s*\\)'), '_zf_rh($1)').replace(RX('\\b(' + R + ')\\s*\\.\\s*get\\s*\\(\\s*([^(),]+)\\)'), '$2 = _zf_rh($1)');
+    // d << "1\n2\n3" → svaki redak posebno
+    s = s.replace(RX('\\b(_zf(?:w_|r_(?=zfp_))[\\p{L}\\p{N}_]+)\\s*<<[^;{}]*;'), (m, w) => m.replace(RX(S0 + '(\\d+)' + S1), (q, i) => { const t = A[+i]; return /^"/.test(t) && /[^\\]\\n(?!"$)/.test(t) ? t.slice(1, -1).split(/(?<=(?:^|[^\\])\\n)/).filter(Boolean).map(x => lit(A, '"' + x + '"')).join('; ' + w + ' << ') : q; }));
     s = s.replace(RX('\\b(_zf(?:w_|r_(?=zfp_))([\\p{L}\\p{N}_]+))\\s*<<'), (m, w, n) => 'cout << ' + lit(A, '"' + M0 + n + M1 + '"') + ' <<').replace(RX('\\b_zf(?:w_|r_(?=zfp_))([\\p{L}\\p{N}_]+)\\s*\\.\\s*put\\s*\\(([^;]*)\\)\\s*;'), (m, n, x) => 'cout << ' + lit(A, '"' + M0 + n + M1 + '"') + ' << ' + x + ';');
     s = call(s, '(?<![\\p{L}\\p{N}_.])(remove|rename)\\s*\\(', (a, m) => (m[1] === 'rename' && a.length === 2 ? '_zf_ren(' + a.join(', ') + ')' : m[1] === 'remove' && a.length === 1 ? '_zf_del(' + a[0] + ')' : null));
     s = rew(s); left(s, 'cpp'); s = autoClose(okPass(s), '_zfw_'); s = marks(s, A);
@@ -520,7 +532,7 @@
       for (;;) { while (j < L.length && !L[j].trim()) j++; const m = j < L.length && ind(L[j]) === I0 && /^\s*(except|finally|else)\b\s*(.*?)\s*(?:as\s+(\w+)\s*)?:/.exec(L[j]); if (!m) break; const k = blk(L, j), b = L.slice(j + 1, k); if (m[1] === 'finally' || m[1] === 'else') F = F.concat(b); else H.push([m[2], m[3], b]); j = k; }
       if (H.some(h => h[0] && !/FileNotFoundError|OSError|IOError|^Exception$/.test(h[0]))) bad('try s iznimkom ' + H.map(h => h[0]).join(', ')); if (!H.length) continue;
       const m = /_zf_(?:or|all)\(/.exec(B.join('\n')), ded = b => { const n = Math.min(...b.filter(x => x.trim()).map(x => ind(x).length)); return b.map(x => I0 + x.slice(n)); }; const C = H[0][1] ? H[0][2].map(x => x.replace(new RegExp('\\b' + H[0][1] + '\\b', 'g'), '"datoteka ne postoji"')) : H[0][2];
-      let out; if (m) { const t = B.join('\n'), a = m.index + m[0].length - 1; out = [I0 + 'if _zf_ex(' + t.slice(a + 1, endOf(t, a)) + '):', ...B, I0 + 'else:', ...C, ...(F.length ? ded(F) : [])]; } else out = ded(B).concat(F.length ? ded(F) : []);
+      const N = m ? null : openIn(s, B.join('\n'), true); let out; if (N) out = [I0 + 'if _zf_ex(' + N + '):', ...B, I0 + 'else:', ...C, ...(F.length ? ded(F) : [])]; else if (m) { const t = B.join('\n'), a = m.index + m[0].length - 1; out = [I0 + 'if _zf_ex(' + t.slice(a + 1, endOf(t, a)) + '):', ...B, I0 + 'else:', ...C, ...(F.length ? ded(F) : [])]; } else out = ded(B).concat(F.length ? ded(F) : []);
       L.splice(i, j - i, ...out);
     }
     s = L.join('\n');
@@ -561,7 +573,7 @@
   function helpers(s, lang, A) {
     for (const [k, [n, d]] of Object.entries(HF[lang] || {})) {
       const re = lang === 'py' ? RX('(?:^|\\n)def\\s+' + n + '\\s*\\([^\\n]*(?:\\n(?:[ \\t]+[^\\n]*|[ \\t]*(?=\\n[ \\t])))+\\n*', 'u') : RX('(?:^|\\n)[ \\t]*(?:static\\s+|public\\s+)*[\\w]+[\\s*]+' + n + '\\s*\\([^()]*\\)\\s*\\{', 'u'), m = re.exec(s); if (!m) continue;
-      const sq = x => x.replace(/\s+/g, ''), txt = lang === 'py' ? m[0] : s.slice(m.index, endOf(s, m.index + m[0].length - 1) + 1); if (sq(unmask(txt, A)) !== sq(d.join('\n'))) continue;
+      const sq = x => x.replace(/\bzbq\d+_/g, '').replace(/\s+/g, ''), txt = lang === 'py' ? m[0] : s.slice(m.index, endOf(s, m.index + m[0].length - 1) + 1); if (sq(unmask(txt, A)) !== sq(d.join('\n'))) continue;
       if (lang === 'py') s = s.slice(0, m.index) + '\n' + s.slice(m.index + m[0].length); else s = s.slice(0, m.index) + s.slice(endOf(s, m.index + m[0].length - 1) + 1).replace(/^[ \t]*\n/, '');
       s = s.replace(RX('(?<![\\p{L}\\p{N}_.])' + n + '\\s*\\('), '_zf_' + k + '(');
     }

@@ -342,5 +342,6 @@ self.ZTranslate.translate = Object.assign(function (code, F, G, ...r) {
     self.__zbNul = q.T.nul; self.__zbDbg = q; let t; try { t = t0(q.code, F, G, ...r); } finally { self.__zbNul = null; } self.__zbDbg2 = t; const s = typeof t === 'string' ? t : t.code; out = write(s, q.T, b); }
   if (MEM.size > 200) MEM.clear(); MEM.set(a + '\u0001' + b + '\u0001' + nrm(out), code); return out;
 }, t0);
+if (self.ZIzk && self.ZIzk.files) self.ZIzk.files();
 self.ZIzp = { readP, liftC, ownC, readB, chainOf, canon, nmOf, MAPT, CAN, IOX, VT, hx, HX, litT, L0, LN, LU, STN, TYL, id: () => ++CT, B0, B1, ID, X, AN };
 })();

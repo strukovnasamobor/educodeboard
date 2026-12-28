@@ -1001,7 +1001,8 @@ function pseudo2js(src) {
   const assigned = new Set(), arrays = new Set();
   const isSt = n => /^(arr:)*st:/.test(types[n] || '');
   const PATH = new RegExp('^' + ID + '(?:\\s*\\[[^\\[\\]]*\\]|\\s*\\.\\s*' + ID + ')*$', 'u');
-  const hint = v => { const ty = types[(v.match(new RegExp('^' + ID, 'u')) || [''])[0]] || ''; const b = ty.replace(/^(arr|ptr|ref):/, ''); return b === 'int' ? "'i'" : b === 'double' ? "'f'" : b === 'string' || b === 'char' ? "'s'" : b === 'bool' ? "'b'" : ''; };
+  let loc = {}; // tip varijable deklarirane u ovoj funkciji (istoimena varijabla druge funkcije može imati drugi tip)
+  const hint = v => { const n = (v.match(new RegExp('^' + ID, 'u')) || [''])[0], ty = n in loc && !/^\s*\[/.test(v.slice(n.length)) ? loc[n] : types[n] || ''; const b = ty.replace(/^(arr|ptr|ref):/, ''); return b === 'int' ? "'i'" : b === 'double' ? "'f'" : b === 'string' || b === 'char' ? "'s'" : b === 'bool' ? "'b'" : ''; };
   const hintF = v => (/^(?:arr:)*char$/.test(types[(v.match(new RegExp('^' + ID, 'u')) || [''])[0]] || '') ? "'c'" : hint(v));
   // varijable funkcije su lokalne: let ide odmah iza { funkcije
   const fns = []; let fn = null, depth = 0;
@@ -1025,6 +1026,7 @@ function pseudo2js(src) {
     // redak(): cijeli redak iz polja Ulaz
     if (/redak\s*\(\s*\)/.test(t) && !pOwn(pNoStr(src)).has('redak')) t = t.replace(/(?<![\p{L}\p{N}_.])redak\s*\(\s*\)/gu, '__in("l")');
     let r, fio;
+    { const h = t.match(PFUNC_RE), d = h ? null : t.match(PTYPE_RE); if (h) { loc = {}; for (const p of pParams(h[3])) if (p.type && !p.arr && /^(?:int|double|string|char|bool)$/.test(p.type)) loc[p.name] = p.type; } else if (/^po[čc]etak$/iu.test(t)) loc = {}; else if (d && /^(?:int|double|string|char|bool)$/.test(ptype(d[1]))) for (const q of pSplit(d[2])) { const x = new RegExp('^\\s*(' + ID + ')\\s*(?:=|:=|←|$)', 'u').exec(q); if (x) loc[x[1]] = ptype(d[1]); } }
     const fh = t.match(PFUNC_RE), rm = (fn || /^vrati$/iu.test(t)) && t.match(PRET_RE);
     if (fh) {
       const ps = pParams(fh[3]);

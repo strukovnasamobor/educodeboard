@@ -1745,7 +1745,7 @@ function javaDoubles(js, code) {
   if (!self.acorn) importScripts('acorn.js');
   let ast;
   try { ast = acorn.parse(js, { ecmaVersion: 'latest', allowReturnOutsideFunction: true }); } catch { return js; }
-  const vt = declTypes(code), fr = {};
+  const vt = declTypes(code), fr = {}, SW = scopeWalk(scopeTypes(maskC(code)));
   // ArrayList<Double> a, List<Double> a, Map<String, Double> m
   for (const m of maskC(code).matchAll(/\b\w+\s*<\s*(?:([\w.]+)\s*,\s*)?(?:Double|Float)\s*>\s+(\w+)\s*[=;,)]/g)) vt[m[2]] = (m[1] ? 'map' : 'list') + ':double';
   for (const m of maskC(code).matchAll(/\b(double|float|int|long|short|byte|String|boolean|char)\s*(\[\s*\])?\s+(\w+)\s*\(/g))
@@ -1757,12 +1757,12 @@ function javaDoubles(js, code) {
     switch (n.type) {
       case 'Literal': return typeof n.value === 'number' ? (/[.eE]/.test(n.raw) && !/^0[xX]/.test(n.raw) ? 'double' : 'int') : typeof n.value === 'string' ? 'string' : typeof n.value === 'boolean' ? 'bool' : '';
       case 'TemplateLiteral': return 'string';
-      case 'Identifier': return vt[n.name] || '';
+      case 'Identifier': return SW.id(n.name) || vt[n.name] || '';
       case 'MemberExpression':
         if (n.computed) { const t = ty(n.object); return t.startsWith('arr:') ? t.slice(4) : t === 'string' ? 'char' : ''; }
         if (n.property.name === 'length') return 'int';
         if (n.object.type === 'Identifier' && n.object.name === 'Math' && /^(PI|E)$/.test(n.property.name)) return 'double';
-        return oo ? vt[n.property.name] || '' : '';
+        return oo ? SW.mb(n) || vt[n.property.name] || '' : '';
       case 'CallExpression': {
         const c = n.callee;
         if (c.type === 'Identifier') return c.name === 'Number' ? 'double' : c.name === '__int' ? 'int' : c.name === '__fmt' ? 'string' : fr[c.name] || '';
@@ -1799,7 +1799,7 @@ function javaDoubles(js, code) {
   const wrap = (e, f) => { ins.push([e.start, f + '(']); ins.push([e.end, ')']); };
   const walk = n => {
     if (!n || typeof n.type !== 'string') return;
-    const LD = { 'list:double': '__jdA', 'map:double': '__jdM' };
+    const out = SW.enter(n), LD = { 'list:double': '__jdA', 'map:double': '__jdM' };
     if (n.type === 'BinaryExpression' && n.operator === '+' && ty(n) === 'string') { for (const x of [n.left, n.right]) { const t = ty(x); if (t === 'double') wrap(x, '__jd'); else if (LD[t]) wrap(x, LD[t]); } }
     if (n.type === 'AssignmentExpression' && n.operator === '+=' && ty(n.left) === 'string' && ty(n.right) === 'double') wrap(n.right, '__jd');
     if (n.type === 'CallExpression') {
@@ -1809,6 +1809,7 @@ function javaDoubles(js, code) {
       if (nm === 'Arrays.toString' && n.arguments[0] && ty(n.arguments[0]) === 'arr:double') wrap(n.arguments[0], '__jdA');
     }
     for (const k in n) { const c = n[k]; if (Array.isArray(c)) c.forEach(walk); else if (c && typeof c.type === 'string') walk(c); }
+    out();
   };
   walk(ast);
   // isto mjesto: zatvaranja prije otvaranja (stabilno sortiranje unatrag)
@@ -2481,8 +2482,9 @@ function trace(lang, code, input, edits, seed) {
   if (self.__zbNeed && !CV.conv) input = needInput(lang, code, input);
   FS.ed = (edits || []).filter(e => e.file !== undefined); FS.k = 0; edits = (edits || []).filter(e => e.file === undefined);
   EDITS = (edits || []).map(e => ({ ...e, ...(ENC ? { n: encIds(e.n), f: e.f && encIds(e.f) } : {}), done: false })); if (KLV) EDITS = EDITS.map(KLV.edit); if (STV) EDITS = EDITS.map(STV.edit); editErr = null;
-  sink = []; sinkLen = 0; inPos = 0; self.__zbScanf = null; self.__zbRet = null;
+  sink = []; sinkLen = 0; inPos = 0; self.__zbScanf = null; self.__zbRet = self.__zbEnd = null;
   const done = () => {
+    self.__zbRet = self.__zbEnd = null;
     const o = sink.join(''); sink = null;
     for (const e of EDITS) if (!e.done && e.k < steps.length) editFail(e, 'Varijabla ' + e.n + ' u tom koraku ne postoji.');
     delete steps.push; // C++: privremeni omotač koji dodaje dubinu poziva
@@ -2731,7 +2733,7 @@ function traceJs(lang, code, input, steps) {
   if (cs) { const js = jsOf(code, 'cs'), R = csEnv(input); src = js + (/function\s+main\s*\(/.test(js) ? '\nmain([]);' : ''); names = envNames(Object.keys(R), js); vals = names.map(n => R[n]); }
   else if (java) { const e = javaEnv(code); src = e.js; names = e.names; vals = names.map(n => JRT[n]); }
   let ptrs = new Set(), vty = {};
-  if (java) vty = declTypes(code);
+  let vST = null; if (java) { vty = declTypes(code); vST = scopeTypes(maskC(code)); }
   if (pseudo) {
     const ty = pseudoTypes(code);
     vty = ty;
@@ -2779,6 +2781,8 @@ function traceJs(lang, code, input, steps) {
     steps.push(FS.mark({ l: line, v: snap(), o: sinkLen, i: ipos(), r: rs.slice(), d: frames.length }));
     return val;
   };
+  // tip varijable u njezinoj funkciji (isto ime smije drugdje biti drugog tipa)
+  const vtOf = (lb, n) => { if (vST) { const q = String(lb || '').split('.'), f = q[q.length - 1], T = !lb ? vST.fn.get('main') || vST.fn.get('Main') : vST.fn.get(f === 'constructor' ? q[0] : f), t = T && T.get(n) || vST.cls.has(lb) && vST.cls.get(lb).get(n) || vST.main.get(n); if (t) return t; } return vty[n] || ''; };
   const snap = () => {
     const v = [], seen = new Set(), inst = {}, own = new Map();
     for (const f of frames) for (const [n, g] of f.gs || []) if (n !== 'this') { try { const x = g(); if (x && typeof x === 'object' && !own.has(x)) own.set(x, n); if (Array.isArray(x)) x.forEach((y, i) => { if (y && typeof y === 'object' && !own.has(y)) own.set(y, n + '[' + i + ']'); }); } catch { } }
@@ -2801,7 +2805,7 @@ function traceJs(lang, code, input, steps) {
           if ((e.n !== n && e.n !== '*' + n) || e.f !== (stc ? label : label ? fl : '')) continue;
           e.done = true;
           try {
-            const ty = (vty[n] || '').replace(/^(ptr|ref):/, '');
+            const ty = vtOf(label, n).replace(/^(ptr|ref):/, '');
             if (isRef(x)) x.v = convVal(e.v, ty, x.v);
             else { const y = convVal(e.v, ty, x); if (y !== x) set(y); }
             x = g();
@@ -2811,7 +2815,7 @@ function traceJs(lang, code, input, steps) {
         if (!label) seen.add(n);
         // pokazivač: *p | vrijednost &a ; referenca (C#): x | vrijednost &a
         if (isRef(x)) v.push([(ptrs.has(n) || x.ptr) ? '*' + n : n, refShow(x, one), stc ? label : label ? fl : '', 'p']);
-        else v.push([ptrs.has(n) ? '*' + n : n, lang === 'java' && /double/.test(vty[n] || '') && (typeof x === 'number' || Array.isArray(x)) ? (Array.isArray(x) ? '[' + x.map(jd).join(', ') + ']' : String(jd(x))) : one(x), stc ? label : label ? fl : '', ptrs.has(n) ? 'p' : undefined]);
+        else v.push([ptrs.has(n) ? '*' + n : n, lang === 'java' && /double/.test(vtOf(label, n)) && (typeof x === 'number' || Array.isArray(x)) ? (Array.isArray(x) ? '[' + x.map(jd).join(', ') + ']' : String(jd(x))) : one(x), stc ? label : label ? fl : '', ptrs.has(n) ? 'p' : undefined]);
       }
     }
     return v;
@@ -2911,6 +2915,14 @@ function traceCpp0(code, input, steps, TP) {
     const v = ordered(frameVars());
     steps.push({ l: ln, v, o: sinkLen, i: cpos(), r: rs.slice() });
     last = ''; lastV = v;
+  };
+  // void funkcija završava bez return: korak na zatvorenoj zagradi } pokazuje što je napravila zadnja naredba
+  self.__zbEnd = name => {
+    const dp = depth(), ln = lineAt[dp], b = ln && fnOf(ln); if (!b || name === 'main' || self.__zbInner || steps.length >= MAXSTEPS) return;
+    let v = ordered(frameVars()); const key = b[1] + '|undefined' + JSON.stringify(v);
+    if (b[0] === b[1] && last.replace(/^\d+\|[^[]*/, '') === JSON.stringify(v)) return;
+    if (applyEdits()) v = ordered(frameVars());
+    steps.push({ l: b[1], v, o: sinkLen, i: cpos(), dp }); last = key; lastV = v;
   };
   const lines = code.split('\n');
   // retci s deklaracijama (debugger ih bez početne vrijednosti preskače) i redak gdje je koja varijabla deklarirana

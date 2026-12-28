@@ -2896,7 +2896,7 @@ function varTypes(lang, code) {
     // nabrajanja: u tablici piše naziv nabrajanja umjesto int
     try { const l = lang === 'ps' ? 'pseudo' : lang, S = ZUgn.src(code), I = lang === 'ps' ? 'cijeli' : 'int', N = '[\\p{L}_][\\p{L}\\p{N}_]*'; if (ZUgn.has(code, l)) for (const e of ZUgn.scan(S, l).E) if (e.n) { const nm = (e.out ? e.out.n + '::' : '') + e.n, vs = new Set([...S.m.matchAll(new RegExp('(?<![\\p{L}\\p{N}_])' + e.n + '\\s+[*&]?\\s*(' + N + ')\\s*(?=[;,)=[({])', 'gu'))].map(m => m[1])); for (const [k, o] of R) { const n = k.split('\u0000')[1]; if (vs.has(n) && o.t && new RegExp('^' + I + '(?![\\p{L}\\p{N}_])', 'u').test(o.t) && !new RegExp('(?<![\\p{L}\\p{N}_])' + I + '\\s+' + n + '(?![\\p{L}\\p{N}_])', 'u').test(S.m)) o.t = nm + o.t.slice(I.length); } } } catch { }
     return { res: R, glob: q.glob }; }
-  const res = new Map(), glob = new Set(), put = (f, n, o) => { const id = f + '\u0000' + n; if (lang === 'ps' && o.t) o.t = o.t.replace(/^(?:(?:pozitivni|mali|veliki)_)+/, w => w.replace(/_/g, ' ')); if (!res.has(id)) res.set(id, o); };
+  const gAt = new Map(), res = new Map(), glob = new Set(), put = (f, n, o) => { const id = f + '\u0000' + n; if (lang === 'ps' && o.t) o.t = o.t.replace(/^(?:(?:pozitivni|mali|veliki)_)+/, w => w.replace(/_/g, ' ')); if (!res.has(id)) res.set(id, o); };
   let c = code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, m => '"' + ' '.repeat(Math.max(0, m.length - 2)) + '"');
   c = lang === 'py' ? c.replace(/#.*$/gm, m => ' '.repeat(m.length)) : c.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '));
   if (lang === 'ps') c = c.replace(/(?<![\p{L}\p{N}_])(?:(?:pozitivni|mali|veliki)[ \t]+)+(?:cijeli|znak)(?![\p{L}\p{N}_])/gu, w => w.replace(/[ \t]+/g, '_'));
@@ -2941,14 +2941,14 @@ function varTypes(lang, code) {
   if (lang === 'c' || lang === 'cpp') {
     for (const m of c.matchAll(/\bstruct\s+(\w+)\s*\{/g)) SNM.add(m[1]);
     for (const m of c.matchAll(/\btypedef\s+struct\b[^{;]*\{/g)) { let d = 0, k = m.index + m[0].length - 1; for (; k < c.length; k++) { if (c[k] === '{') d++; else if (c[k] === '}' && !--d) break; } const t = /^\s*(\w+)/.exec(c.slice(k + 1)); if (t) SNM.add(t[1]); }
-    c = c.replace(/\bstruct\s+(\w+)(?!\s*\{)/g, (w, n) => 'struct_' + n + ' '.repeat(Math.max(0, w.length - 7 - n.length)));
+    c = c.replace(/\bstruct\s+(\w+)\b(?!\s*\{)/g, (w, n) => 'struct_' + n + ' '.repeat(Math.max(0, w.length - 7 - n.length)));
   }
   // C# n-torka kao tip: (int, string) ime = …
   const cstup = [];
   if (lang === 'cs') for (const m of c.matchAll(/(^|[;{}\n])\s*(\((?:[^()]*,[^()]*)\))\s+([A-Za-z_]\w*)\s*(?==|;)/g)) cstup.push([m.index + m[1].length, m[2].replace(/\s+/g, ' '), m[3]]);
   // članovi struktura i klasa nisu varijable (osim statičnih u klasi s mainom)
   const mem = [];
-  for (const m of c.matchAll(/\b(struct|class)\b[^;{}()]*\{/g)) { const a = m.index + m[0].length - 1; let d = 0, k = a; for (; k < c.length; k++) { if (c[k] === '{') d++; else if (c[k] === '}' && !--d) break; } if (!/\b[Mm]ain\s*\(/.test(c.slice(a, k))) mem.push([a, k]); }
+  for (const m of c.matchAll(/(?<![\p{L}\p{N}_])(struct|class|struktura|klasa)(?![\p{L}\p{N}_])[^;{}()]*\{/gu)) { const a = m.index + m[0].length - 1; let d = 0, k = a; for (; k < c.length; k++) { if (c[k] === '{') d++; else if (c[k] === '}' && !--d) break; } if (!/\b[Mm]ain\s*\(/.test(c.slice(a, k))) mem.push([a, k]); }
   const fnAt = i => { let best = null; for (const x of fns) if (i > x.open && i < x.close && (!best || x.open > best.open)) best = x; return best; };
   const TY = '(?:unsigned\\s+|signed\\s+)?(?:long\\s+long|long\\s+double|[A-Za-zčćđšžČĆĐŠŽ_][\\wčćđšžČĆĐŠŽ]*(?:(?:::|\\.)\\w+)*)(?:\\s*<[^;{}=]*?>)?(?:\\s*\\[[\\s,]*\\])*';
   const LOW = /^(int|long|short|double|float|char|bool|boolean|string|byte|sbyte|uint|ulong|ushort|decimal|object|var|auto|size_t|vector|vektor|array|std|map|set|pair|tuple|list|forward_list|deque|queue|stack|(?:(?:pozitivni|mali|veliki)_)*cijeli|pozitivni_znak|realni|decimalni|znakovi|znak|logički|par|ntorka|unsigned|signed)\b/;
@@ -2971,10 +2971,12 @@ function varTypes(lang, code) {
       t = t.replace(/\bstd::/g, '');
       if (/^(auto|var)\b/.test(t) && window.ZMembers) { const r = ZMembers.typeOf(lang, code, n[2], at + m[0].length); if (r) t = r + (n[1] === '&' ? '&' : ''); }
       const st = /\bstatic\b/.test(mods);
-      if (f === null) { glob.add(n[2]); put('', n[2], { t, st, g: true }); }
+      if (f === null) { glob.add(n[2]); if (!gAt.has(n[2])) gAt.set(n[2], at); put('', n[2], { t, st, g: true }); }
       else put(f, n[2], { t, st });
     }
   }
+  // pseudokod: između početak i kraj je glavni program (main), ispred su globalne varijable
+  const beg = lang === 'ps' ? c.search(/^[ \t]*po[čc]etak(?![\p{L}\p{N}_])/imu) : -1; if (beg >= 0) for (const n of [...glob]) if (!(gAt.get(n) < beg)) glob.delete(n);
   for (const [at, t, n] of cstup) { const fx = fnAt(at); if (fx) put(fx.f, n, { t }); else { glob.add(n); put('', n, { t, g: true }); } }
   return fin();
 }
@@ -3128,7 +3130,7 @@ function showStep(el, k, quiet) {
   status(el, s.l ? 'Korak ' + (k + 1) + ' / ' + n + ' · redak ' + s.l + (partName ? ' · ' + partName : '') + ' (sljedeće za izvođenje)' : 'Kraj programa · ' + n + ' koraka', k === n - 1 && !!T.err);
   // retci po funkciji kojoj varijabla pripada; prazna oznaka je glavni program (main)
   const H = new Map(), chg = new Set(), now = new Set(), key = (n, f) => (f || '') + '\u0000' + n;
-  const lang = el.dataset.lang, src = el._cm.getValue(), CL = /^(c|cpp|java|cs)$/.test(lang);
+  const lang = el.dataset.lang, src = el._cm.getValue(), CL = /^(c|cpp|java|cs)$/.test(lang) || (lang === 'ps' && /^[ \t]*po[čc]etak(?![\p{L}\p{N}_])/imu.test(src));
   if (!el._vt || el._vt.src !== src || el._vt.lang !== lang) el._vt = { src, lang, r: varTypes(lang, src) };
   // pokazivač / referenca: samo varijabla na koju pokazuje, s funkcijom kojoj pripada (main::&a);
   // traži se u istom okviru ili u okvirima prije njega (pozivatelji), zatim među globalnima
@@ -3162,7 +3164,9 @@ function showStep(el, k, quiet) {
   for (const [id, x] of H) { const g = grp(x); if (!groups.has(g)) groups.set(g, []); groups.get(g).push([id, x]); }
   if (!groups.get('\u0001g').length) groups.delete('\u0001g');
   const tyHtml = x => {
-    const o = VT.res.get(x.fn.replace(/ #\d+$/, '').replace(/<.*>$/, '') + '\u0000' + x.name.replace(/^\*/, '')) || {}, t0 = o.t || valType(lang, x.h[x.h.length - 1]);
+    // Java, C#: metoda je u tablici Klasa.metoda, a u popisu tipova samo metoda
+    const f0 = x.fn.replace(/ #\d+$/, '').replace(/<.*>$/, ''), n0 = x.name.replace(/^\*/, ''), dt = /^(java|cs)$/.test(lang) && /^(\w+)\.(\w+)$/.exec(f0);
+    const o = VT.res.get(f0 + '\u0000' + n0) || dt && (n0 === 'this' ? { t: dt[1] } : VT.res.get(dt[2] + '\u0000' + n0)) || {}, t0 = o.t || valType(lang, x.h[x.h.length - 1]);
     // predložak funkcije: T zamijenjen tipom primjerka koji se izvodi (T = double)
     const t = x.tb ? t0.replace(/\b[A-Za-z_]\w*\b/g, w => (Object.prototype.hasOwnProperty.call(x.tb, w) ? x.tb[w] : w)) : t0, K = o.k && !t.startsWith(o.k + ' ') ? o.k + ' ' : '';
     const note = o.arg ? 'argument' : o.st ? 'static' : '';

@@ -81,23 +81,38 @@ function java2js(src) {
   self.__zbInts = null;
   const js = java2jsMasked(MS.s).replace(/\u0001(\d+)\u0001/g, (m, n) => MS.strs[+n]), I = self.__zbInts;
   if (!I || !/\//.test(js)) return js;
-  const r = intDivs(js, I.ints, fnTypes(MS.s)); return r === null ? intDivs0(js, I.ints) : r;
+  const r = intDivs(js, I.ints, scopeTypes(MS.s)); return r === null ? intDivs0(js, I.ints) : r;
 }
 // cjelobrojno dijeljenje prema stablu izraza: a * b / 2 → Math.trunc(a * b / 2), (l + d) / 2 → Math.trunc((l + d) / 2)
 // vrste varijabli po funkcijama: isto ime smije u jednoj funkciji biti int, a u drugoj double
-function fnTypes(s) {
-  const r = new Map(), N = '(int|long|short|byte|double|float|decimal|String|string|char|boolean|bool)((?:\\s*\\[\\s*,*\\s*\\])*)\\s+';
-  for (const m of s.matchAll(/(\w+)\s*\(([^()]*)\)\s*(?:throws\s+[\w,\s.]+)?\{/g)) {
-    if (/^(if|for|while|switch|catch|foreach|using|lock)$/.test(m[1])) continue;
-    let d = 0, k = m.index + m[0].length - 1; for (; k < s.length; k++) { if (s[k] === '{') d++; else if (s[k] === '}' && !--d) break; }
-    const T = r.get(m[1]) || new Map(), put = (t, n) => T.set(n, T.has(n) && T.get(n) !== t ? null : t);
-    for (const x of (m[2] + ';' + s.slice(m.index + m[0].length, k)).matchAll(new RegExp('\\b' + N + '([A-Za-z_][^;(){}]*)', 'g'))) { const t = /^(int|long|short|byte)$/.test(x[1]); for (const q of x[3].matchAll(/(?:^|,)\s*([A-Za-z_]\w*)\s*(?=$|[=,:[]|in\b)/g)) put(t, q[1]); }
-    r.set(m[1], T);
+// Java, C#: { fn: funkcija → varijable, cls: klasa → atributi, mem: svi atributi, main: atributi klase s mainom }; null = različiti tipovi
+function scopeTypes(s) {
+  const MP = { int: 'int', long: 'int', short: 'int', byte: 'int', Integer: 'int', Long: 'int', Short: 'int', Byte: 'int', double: 'double', float: 'double', decimal: 'double', Double: 'double', Float: 'double', char: 'char', Character: 'char', boolean: 'bool', bool: 'bool', Boolean: 'bool', String: 'string', string: 'string' };
+  const re = new RegExp('(?<![\\w.])(' + Object.keys(MP).join('|') + ')((?:\\s*\\[\\s*,*\\s*\\])*)\\s+([A-Za-z_][^;(){}]*)', 'g');
+  const set = (T, n, t) => T.set(n, T.has(n) && T.get(n) !== t ? null : t);
+  const add = (T, x) => { for (const m of x.matchAll(re)) for (const q of m[3].matchAll(/(?:^|,)\s*([A-Za-z_]\w*)\s*(?=$|[=,:[]|in\b)/g)) set(T, q[1], (m[2] ? 'arr:' : '') + MP[m[1]]); };
+  const end = k => { let d = 0; for (; k < s.length; k++) { if (s[k] === '{') d++; else if (s[k] === '}' && !--d) break; } return k; }, prm = p => p.replace(/,/g, ';') + ';';
+  const fn = new Map(), cls = new Map(), mem = new Map(), sp = []; let main = new Map();
+  for (const m of s.matchAll(/(\w+)\s*\(([^()]*)\)\s*(?:throws\s+[\w,\s.]+|:\s*(?:base|this)\s*\([^{};]*\)\s*)?\{/g)) {
+    if (/^(if|for|while|switch|catch|foreach|using|lock)$/.test(m[1]) || /\brecord\s+$/.test(s.slice(0, m.index))) continue;
+    const o = m.index + m[0].length, k = end(o - 1), T = fn.get(m[1]) || new Map(); add(T, prm(m[2])); add(T, s.slice(o, k)); fn.set(m[1], T); sp.push([m.index, k]);
   }
-  return r;
+  const cs = [...s.matchAll(/\b(?:class|struct|record)\s+(\w+)\s*(?:<[^{;()]*?>\s*)?(\([^()]*\))?[^{;()]*\{/g)].map(m => ({ n: m[1], p: m[2], a: m.index, o: m.index + m[0].length, k: end(m.index + m[0].length - 1) }));
+  for (const c of cs) {
+    let x = ''; for (let i = c.o; i < c.k; i++) { const q = sp.find(z => z[0] === i) || cs.find(z => z.a === i); if (q) { x += ';'; i = q.k === undefined ? q[1] : q.k; } else x += s[i]; }
+    const T = new Map(); if (c.p) add(T, prm(c.p.slice(1, -1))); add(T, x); cls.set(c.n, T); for (const [n, t] of T) set(mem, n, t); if (/\b[Mm]ain\s*\(/.test(s.slice(c.o, c.k)) && !cs.some(z => z.a > c.o && z.a < c.k && /\b[Mm]ain\s*\(/.test(s.slice(z.o, z.k)))) main = T;
+  }
+  return { fn, cls, mem, main };
+}
+// tip imena na mjestu u stablu: go(čvor) prati funkciju i klasu; id(ime), mb(MemberExpression)
+function scopeWalk(ST) {
+  let cur = null, cl = null;
+  const enter = n => { const o = [cur, cl]; if (/^Class(?:Declaration|Expression)$/.test(n.type)) { cl = n.id ? n.id.name : null; cur = null; } else if (n.type === 'FunctionDeclaration' || n.type === 'MethodDefinition') { const nm = n.kind === 'constructor' ? cl : (n.id || n.key || {}).name; if (n.kind === 'constructor' || ST.fn.has(nm)) cur = ST.fn.get(nm) || null; } return () => { [cur, cl] = o; }; };
+  const own = n => { const c = cl && ST.cls.get(cl); return c && c.get(n) !== undefined ? c.get(n) : ST.mem.get(n); };
+  return { enter, id: n => { const t = cur && cur.get(n); if (t !== undefined && t !== null) return t; if (t === null) return undefined; const c = (cl ? ST.cls.get(cl) : ST.main); return c && c.get(n) || undefined; }, mb: n => (n.object.type === 'ThisExpression' ? own(n.property.name) : ST.mem.get(n.property.name)) || undefined };
 }
 function intDivs(js, ints, FT) {
-  let cur = null; const has = n => { const t = cur && cur.get(n); return t === undefined || t === null ? ints.has(n) : t; };
+  const SW = scopeWalk(FT), isT = (t, n) => (t === undefined ? ints.has(n) : /^(?:arr:)?int$/.test(t)), has = n => isT(SW.id(n), n);
   if (!self.acorn) { if (typeof importScripts !== 'function') return null; importScripts('acorn.js'); }
   let ast; try { ast = self.acorn.parse(js, { ecmaVersion: 'latest', allowReturnOutsideFunction: true }); } catch { return null; }
   const isI = n => {
@@ -105,7 +120,7 @@ function intDivs(js, ints, FT) {
     switch (n.type) {
       case 'Literal': return typeof n.value === 'number' && !/[.eE]/.test(n.raw.replace(/^0[xX].*/, '0'));
       case 'Identifier': return has(n.name);
-      case 'MemberExpression': return n.computed ? isI(n.object) : /^(length|Count)$/.test(n.property.name) || ints.has(n.property.name);
+      case 'MemberExpression': return n.computed ? isI(n.object) : /^(length|Count)$/.test(n.property.name) || isT(SW.mb(n), n.property.name);
       case 'CallExpression': {
         const c = n.callee;
         if (c.type === 'Identifier') return /^(__int|__pi)$/.test(c.name) || ints.has(c.name);
@@ -125,10 +140,11 @@ function intDivs(js, ints, FT) {
   const ins = [];
   (function go(n) {
     if (!n || typeof n.type !== 'string') return;
-    if (FT && (n.type === 'FunctionDeclaration' || n.type === 'MethodDefinition') && FT.has((n.id || n.key || {}).name)) { const c0 = cur; cur = FT.get((n.id || n.key).name); for (const k in n) { const c = n[k]; if (Array.isArray(c)) c.forEach(go); else if (c && typeof c.type === 'string') go(c); } cur = c0; return; }
+    const out = SW.enter(n);
     if (n.type === 'AssignmentExpression' && n.operator === '/=' && isI(n.left)) ins.push([n.left.end, 0, n.end, ' = Math.trunc(' + js.slice(n.left.start, n.left.end)], [n.right.start, 0, n.end, '('], [n.end, 1, n.start, '))']);
     if (n.type === 'BinaryExpression' && n.operator === '/' && isI(n)) ins.push([n.start, 0, n.end, 'Math.trunc('], [n.end, 1, n.start, ')']);
     for (const k in n) { const c = n[k]; if (Array.isArray(c)) c.forEach(go); else if (c && typeof c.type === 'string') go(c); }
+    out();
   })(ast);
   // na istom mjestu: najprije zatvorene zagrade (unutarnje prve), pa otvorene (vanjske prve)
   ins.sort((a, b) => a[0] - b[0] || b[1] - a[1] || b[2] - a[2]);

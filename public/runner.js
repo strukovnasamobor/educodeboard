@@ -17,9 +17,9 @@ importScripts('names.js');
 importScripts('files.js');
 importScripts('konst.js');
 importScripts('stat.js');
-importScripts('izn.js', 'oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js', 'zad.js', 'lis.js', 'mapr.js');
+importScripts('izn.js', 'oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js', 'zad.js', 'lis.js', 'mapr.js', 'upt.js');
 // preopterećene funkcije dobivaju zasebne nazive samo tijekom izvođenja; poruke i koraci nose prave
-let OVB = null; const post0 = self.postMessage; self.postMessage = (m, ...r) => post0.call(self, OVB && m && m.t !== 'out' ? OVB(m) : m, ...r);
+let OVB = null, UPV = false; const post0 = self.postMessage; self.postMessage = (m, ...r) => { if (m && m.t === 'trace' && m.steps && UPV) for (const s of m.steps) if (s.v) s.v = s.v.filter(x => !/^\*?_zu[nri]$/.test(x[0])); return post0.call(self, OVB && m && m.t !== 'out' ? OVB(m) : m, ...r); };
 let IZJ = false; // Java i C# s iznimkama: provjera indeksa polja
 let IZ = false, IZM = null, IZH = null, IZS = ''; // program s iznimkama; redak pripremljenog koda → redak izvornog
 // koraci u ugrađenim klasama iznimaka se ne prikazuju, a uhvaćeni objekt nema oznaku mjesta
@@ -141,7 +141,7 @@ onmessage = async e => {
   let { code, input } = e.data;
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang;
   const SRC0 = IZS = code;
-  { let z = null; try { if (lang === 'pseudo' && self.ZMapR.has(code)) { const q = self.ZMapR.run(code); if (!e.data.check) code = q; } z = self.ZIzn.run(code, lang); } catch (x) { if (!x || !x.izn) throw x;
+  { let z = null; try { if (lang === 'pseudo' && self.ZMapR.has(code)) { const q = self.ZMapR.run(code); if (!e.data.check) code = q; } UPV = lang === 'cpp' && self.ZUpt.has(code); if (lang === 'cpp') code = self.ZUpt.prep(code, self.ZIzn.has(code, lang) || e.data.check); z = self.ZIzn.run(code, lang); } catch (x) { if (!x || !x.izn) throw x;
       const m = String(x.message).replace(/ \(redak (\d+)\)$/, ''), l = +(/ \(redak (\d+)\)$/.exec(x.message) || [0, 1])[1], M = m[0].toUpperCase() + m.slice(1) + '.';
       if (e.data.check) { const L = code.split('\n')[l - 1] || '', c = L.search(/\S|$/); postMessage({ t: 'check', id: e.data.id, errs: [{ l, c, c2: Math.max(c + 1, tokEnd(L, c)), msg: M }], py: lang === 'py' }); return; }
       const em = 'Redak ' + l + ': ' + M; if (e.data.trace) postMessage({ t: 'trace', steps: [], out: '', err: em, need: false, ee: null }); else { postMessage({ t: 'start' }); err(em); } postMessage({ t: 'done', ok: false, ms: 0 }); return; }
@@ -4589,7 +4589,7 @@ self.__zbDynLoad = rt => {
   const hier = (t, x) => {
     const a = nmS(t), b = nmS(x.t); if (!a || !b || a === b || !x.v || nil(x) || !rt.__zbIsS || !isS(rt.isPointerType(t) && (t.targetType || t.eleType))) return null;
     const P = (o, or) => { const v = rt.makeNormalPointerValue(o); v.orig = or; return rt.val(rt.normalPointerType(o.t), v); };
-    for (let v = x.v; v; v = v.orig) { const o = Array.isArray(v.target) ? v.target[v.position] : v.target; if (!o || !o.v || !o.v.members) break; for (let q = o; q && q.v && q.v.members;) { if (q.t.name === a) return P(q, x.v); const k = Object.keys(q.v.members).find(k => /^_(?:public|protected|private)_/.test(k) && q.v.members[k].t && String(q.v.members[k].t.name || '').replace(/^_/, '') === k.replace(/^_[a-z]+_/, '')); q = k && q.v.members[k]; }
+    for (let v = x.v; v; v = v.orig) { const o = Array.isArray(v.target) ? v.target[v.position] : v.target; if (!o || !o.v || !o.v.members) break; const S = [o]; while (S.length) { const q = S.pop(); if (!q || !q.v || !q.v.members) continue; if (q.t.name === a) return P(q, x.v); S.push(...Object.keys(q.v.members).filter(k => /^_(?:public|protected|private)_/.test(k) && q.v.members[k].t && String(q.v.members[k].t.name || '').replace(/^_/, '') === k.replace(/^_[a-z]+_/, '')).reverse().map(k => q.v.members[k])); }
       for (let c = o.v.__ct; c; c = c.v.__ct) if (c.t.name === a) return P(c, x.v); }
     return null;
   };
@@ -4657,7 +4657,7 @@ self.__zbStructLoad = rt => {
     return mkArr(f.dims);
   };
   // osnovni objekt zna kojem objektu pripada
-  const own = o => { for (const k in o.v.members) if (/^_(?:public|protected|private)_/.test(k)) { const m = o.v.members[k]; if (m && m.v && m.v.members && k.endsWith('_' + m.t.name.replace(/^_/, ''))) { const c = { t: o.t, v: o.v, left: true }; Object.defineProperty(m.v, '__ct', { value: c, configurable: true, writable: true, enumerable: false }); } break; } return o; };
+  const own = o => { for (const k in o.v.members) { if (!/^_(?:public|protected|private)_/.test(k)) continue; const m = o.v.members[k]; if (m && m.v && m.v.members && k.endsWith('_' + m.t.name.replace(/^_/, ''))) { const c = { t: o.t, v: o.v, left: true }; Object.defineProperty(m.v, '__ct', { value: c, configurable: true, writable: true, enumerable: false }); } else break; } return o; };
   const build = name => { const d = rt.__zbSt[name].def, mm = {}; for (const f of d.fields) mm[f.name] = field(f); return own({ t: rt.__zbSt[name].t, v: { members: mm }, left: false }); };
   const isS = t => !!(t && t.type === 'class' && rt.__zbSt[t.name]);
   const copy = x => {

@@ -249,7 +249,7 @@
     const fcs = fl.fns.map(f => chart((/^[^(]*::/.test(f.head) ? '' : 'funkcija ') + f.head, f.body, 'vrati' + (f.ret ? ' ' + f.ret : ''), reg({ fn: f, part: 'head' }), reg({ fn: f, part: 'ret' })));
     const mc = chart('početak', fl.main, 'kraj', reg({ tag: 'start' }), reg({ tag: 'end' }));
     // nasljeđivanje: strelica (šuplji trokut) od izvedene prema osnovnoj klasi, lijevo od okvira
-    const kix = new Map((fl.structs || []).map((t, i) => [isK(t) ? kName(t) : '', i])), inh = (fl.structs || []).map((t, i) => [i, isK(t) ? kix.get(kBase(t).replace(/\s*<[\s\S]*$/, '')) : undefined]).filter(e => e[1] !== undefined && e[1] !== e[0]);
+    const kix = new Map((fl.structs || []).map((t, i) => [isK(t) ? kName(t) : '', i])), inh = (fl.structs || []).flatMap((t, i) => (isK(t) ? kBase(t).replace(/\s*<[\s\S]*>/, '').split(/\s*,\s*/).map(b => [i, kix.get(b)]) : [])).filter(e => e[1] !== undefined && e[1] !== e[0]);
     const lanes = [...new Set(inh.map(e => e[1]))], gm = lanes.length ? u * (1.6 + 0.7 * lanes.length) : 0, gp = [];
     const M = u * 1.2, SP = u * 3, top = M + u * 0.8;
     const W = Math.max(mc.L + mc.R, u * 10, ...fcs.map(c => c.L + c.R), ...gls.map(c => c.L + c.R + 2 * gm)), o = [];
@@ -287,7 +287,7 @@
       m = l.match(/^(?:([\s\S]*?(?:\s|(?<=[&*]))))?(operator\s*(?:\[\s*\]|[^\s\p{L}\p{N}_(]+)|[\p{L}_][\p{L}\p{N}_]*)\s*\(([\s\S]*)\)\s*$/u); return m ? { m: true, sg, cst, st, vt, pv, ov, fr, del, ty: (m[1] || '').trim(), n: m[2].replace(/\s+/g, ''), p: m[3].trim() } : null;
     }).filter(Boolean);
   }
-  const kBase = t => (String(t).match(/^\s*(?:[-−–+#]\s*)?klasa\s+(?:[\p{L}_][\p{L}\p{N}_]*::)*[\p{L}_][\p{L}\p{N}_]*\s*(?:<[^{}]*?>)?\s*(?:naslje[đd]uje|:)\s*(?:javn[oia]\s+)?((?:[\p{L}_][\p{L}\p{N}_]*::)*[\p{L}_][\p{L}\p{N}_]*(?:\s*<[^{}\n]*>)?)/iu) || [])[1] || '';
+  const kBase = t => ((String(t).match(/^\s*(?:[-−–+#]\s*)?klasa\s+(?:[\p{L}_][\p{L}\p{N}_]*::)*[\p{L}_][\p{L}\p{N}_]*\s*(?:<[^{}]*?>)?\s*(?:naslje[đd]uje|:)\s*((?:javn[oia]\s+)?(?:[\p{L}_][\p{L}\p{N}_]*::)*[\p{L}_][\p{L}\p{N}_]*(?:\s*<[^{}\n]*>)?(?:\s*,\s*(?:javn[oia]\s+)?[\p{L}_][\p{L}\p{N}_]*)*)/iu) || [])[1] || '').replace(/(^|,)\s*javn[oia]\s+/giu, (w, z) => (z ? ', ' : ''));
   // parametri predloška: klasa Stog<T>
   const kTP = t => (String(t).match(/^\s*(?:[-−–+#]\s*)?klasa\s+(?:[\p{L}_][\p{L}\p{N}_]*::)*[\p{L}_][\p{L}\p{N}_]*\s*(<[^{}]*?>)(?=\s*(?:\{|$|\n|:|naslje))/iu) || [])[1] || '';
   const tyS = t => (t ? t + (/[&*]$/.test(t) ? '' : ' ') : ''), kIsCD = n => /^(?:kon|de)struktor$/i.test(n);
@@ -604,7 +604,7 @@
     if (KP) { const src = String(text), P = [], dbl = (c, m) => (m.cst && c.M.some(q => q !== m && q.n === m.n && q.P.map(ZKlase.tkey).join() === m.P.map(ZKlase.tkey).join()) ? ' konstantna' : ''); for (const c of KP.C.values()) {
       const ms = [...c.cts, ...(c.dtor ? [c.dtor] : []), ...c.M, ...(c.fr || [])].sort((a, b) => a.a - b.a), kn = m => (m.ct ? 'konstruktor' : m.dt ? 'destruktor' : m.n), pr = m => src.slice(m.po + 1, m.pz - 1).replace(/\s+/g, ' ').trim();
       const it = [...[...c.F, ...c.SF].map(f => ({ a: f.i, sg: SG[f.acc], x: (f.st ? 'statički ' : '') + f.ty + ' ' + '*'.repeat(f.p) + f.n + f.ds + (f.def === undefined ? '' : ' = ' + f.def) })), ...(c.frc || []).map(n => { const m = new RegExp('prijateljsk[aio]\\s+klasa\\s+' + n, 'iu').exec(src.slice(c.a, c.end)); return { a: c.a + (m ? m.index : 0), sg: '', x: 'prijateljska klasa ' + n }; }), ...(c.del || []).map(m => ({ a: m.a, m: true, del: true, sg: SG[m.acc], ty: m.ret, n: kn(m), p: pr(m) })), ...ms.map(m => ({ a: m.a, m: true, sg: m.fr ? '' : SG[m.acc], fr: m.fr, vt: m.vt && !m.pv, pv: m.pv, ov: m.ov, cst: m.cst, st: m.st, ty: m.ct || m.dt ? '' : m.ret, n: kn(m), p: pr(m) }))].sort((a, b) => a.a - b.a);
-      structs.push({ name: c.n, a: c.a, text: kText(c.n, it, c.base && c.base.n) });
+      structs.push({ name: c.n, a: c.a, text: kText(c.n, it, c.base && [c.base, ...(c.base2 || [])].map(b => b.n).join(', ')) });
       P.push([c.a, c.end, ms.filter(m => m.bo !== undefined).map(m => 'funkcija ' + c.n + '::' + kn(m) + '(' + pr(m) + ')' + dbl(c, m) + (m.il && m.il.length ? ' ' + src.slice(m.ia, m.ie).replace(/\s+/g, ' ') : '') + '\n' + src.slice(m.bo, m.bz)).join('\n') + '\n']); for (const m of ms) if (m.out) P.push([m.out.a, m.out.e, '']);
     } P.sort((a, b) => b[0] - a[0]); text = src; for (const [a, b, t] of P) text = text.slice(0, a) + t + text.slice(b); }
     text = String(text).replace(/^[ \t]*struktura[ \t]+([\p{L}_][\p{L}\p{N}_]*)\s*\{[^{}]*\}[ \t]*;?/gmu, (m, nm) => { structs.push({ name: nm, a: Math.max(0, T0.search(new RegExp('^[ \\t]*struktura[ \\t]+' + nm + '(?![\\p{L}\\p{N}_])', 'mu'))), text: m.trim() }); return ''; });

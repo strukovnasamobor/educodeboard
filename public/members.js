@@ -185,7 +185,7 @@
       let KS = KS0, UG = null; if (/^(cpp|ps)$/.test(lang) && self.ZUgn) try { UG = self.ZUgn.scan(self.ZUgn.src(KS0), lang === 'ps' ? 'pseudo' : lang); for (const q of [...UG.E, ...UG.C.filter(c => c.out)]) KS = KS.slice(0, q.s) + KS.slice(q.s, q.e).replace(/[^\n]/g, ' ') + KS.slice(q.e); } catch (e) { UG = null; }
       if (/^(cpp|ps)$/.test(lang) && self.ZKlase && self.ZKlase.has(KS, lang)) try {
         const KP = self.ZKlase.parse(KS, lang === 'ps' ? 'pseudo' : lang); KC = q => { for (const c of KP.C.values()) { if (q > c.a && q < c.end) return c.n; for (const m of [...c.cts, c.dtor, ...c.M]) if (m && m.out && q > m.out.a && q < m.out.e) return c.n; } return ''; };
-        const w = KC(pos); for (const c of KP.C.values()) { const CH = [], up = n => { const L = []; for (let x = KP.C.get(n); x && !L.includes(x); x = x.base && KP.C.get(x.base.n)) L.push(x); return L; }, wc = up(w), frd = (c.frc || []).includes(w); CH.push(...up(c.n)); const OW = new Map(CH.flatMap(b => [...b.F, ...b.SF, ...b.M].map(x => [x, b]))), ok = x => x.acc === 'public' || w === OW.get(x).n || x.acc === 'protected' && wc.includes(OW.get(x)) || frd && OW.get(x) === c, all = g => { const R = [], sn = new Set(); for (const b of CH) { const L = b[g].filter(x => !x.op && !sn.has(x.n)); L.forEach(x => sn.add(x.n)); R.unshift(...L); } return R.filter(ok); }, cp = p => (p.ty + ' ' + p.n + (p.def === undefined ? '' : ' = ' + p.def)).replace(/\s+/g, ' '), ff = f => ({ n: f.n, ty: f.ty.replace(/(?<![\p{L}])(?:static|inline)\s+/gu, '') + '*'.repeat(f.p) + '[]'.repeat(f.dm), args: null }), mm = m => ({ n: m.n, ty: m.ret === 'void' ? '' : m.ret, args: m.P.map(cp).join(', ') }), ps = lang === 'ps';
+        const w = KC(pos); for (const c of KP.C.values()) { const CH = [], up = n => { const L = [], go = x => { if (!x || L.includes(x)) return; L.push(x); for (const b of [x.base, ...(x.base2 || [])]) if (b) go(KP.C.get(b.n)); }; go(KP.C.get(n)); return L; }, wc = up(w), frd = (c.frc || []).includes(w); CH.push(...up(c.n)); const OW = new Map(CH.flatMap(b => [...b.F, ...b.SF, ...b.M].map(x => [x, b]))), ok = x => x.acc === 'public' || w === OW.get(x).n || x.acc === 'protected' && wc.includes(OW.get(x)) || frd && OW.get(x) === c, all = g => { const R = [], sn = new Set(); for (const b of CH) { const L = b[g].filter(x => !x.op && !sn.has(x.n)); L.forEach(x => sn.add(x.n)); R.unshift(...L); } return R.filter(ok); }, cp = p => (p.ty + ' ' + p.n + (p.def === undefined ? '' : ' = ' + p.def)).replace(/\s+/g, ' '), ff = f => ({ n: f.n, ty: f.ty.replace(/(?<![\p{L}])(?:static|inline)\s+/gu, '') + '*'.repeat(f.p) + '[]'.repeat(f.dm), args: null }), mm = m => ({ n: m.n, ty: m.ret === 'void' ? '' : m.ret, args: m.P.map(cp).join(', ') }), ps = lang === 'ps';
           SM.set(c.n, { w: w === c.n, st: [...all('SF').map(ff), ...all('M').filter(m => m.st).map(mm)], out: ps ? [] : [...c.SF.filter(f => !f.out).map(ff), ...[...c.cts, ...(c.dtor ? [c.dtor] : []), ...c.M].filter(m => !m.out && m.proto).map(m => ({ ...mm(m), n: m.dt ? '~' + c.n : m.ct ? c.n : m.n, args: m.P.map(p => (p.ty + ' ' + p.n).replace(/\s+/g, ' ')).join(', ') }))] }); S.set(c.n, [...all('F').map(ff), ...all('M').map(mm)]); }
       } catch (e) { }
       if (UG) { const put = (n, x) => { if (!SM.has(n)) SM.set(n, { w: false, st: [], out: [] }); const z = SM.get(n); if (z.w || x.acc !== 'private') z.st.push(x); }; for (const q of UG.E) { const K = q.body.split(',').map(k => k.split('=')[0].trim()).filter(Boolean); if (q.n && (q.cl || !q.out)) K.forEach(k => put(q.n, { n: k, ty: q.n, args: null, own: true })); if (q.out) { if (!q.cl) K.forEach(k => put(q.out.n, { n: k, ty: q.n, args: null, acc: q.acc, own: true })); if (q.n) put(q.out.n, { n: q.n, ty: 'enum', args: null, acc: q.acc, own: true }); } } for (const q of UG.C) if (q.out) put(q.out.n, { n: q.n, ty: q.kw, args: null, acc: q.acc, own: true }); }
@@ -205,7 +205,7 @@
       L.forEach((l, i) => {
         let m;
         if ((m = /^\s*class\s+(\w+)\s*(?:\(([^)]*)\))?\s*:/u.exec(l))) {
-          const e = block(i), out = [...(S.get((m[2] || '').trim()) || [])], add = x => { if (!out.some(y => y.n === x.n)) out.push(x); }, n1 = (L.slice(i + 1, e).find(x => x.trim()) || '').match(/^\s*/)[0].length, dv = new Map(), post = [];
+          const e = block(i), out = (m[2] || '').split(',').flatMap(b => S.get(b.trim()) || []).filter((x, i, A) => A.findIndex(y => y.n === x.n) === i), add = x => { if (!out.some(y => y.n === x.n)) out.push(x); }, n1 = (L.slice(i + 1, e).find(x => x.trim()) || '').match(/^\s*/)[0].length, dv = new Map(), post = [];
           for (let j = i + 1; j < e; j++) {
             const ln = L[j], full = src.slice(starts[j], starts[j] + ln.length); let k;
             if (ln.match(/^\s*/)[0].length === n1) {
@@ -420,7 +420,10 @@
     return { M, S, SM, typeAt, membersOf, elem, varT };
   }
 
+  // unique_ptr<T> čita se kao T* (jednaka duljina, pa položaji ostaju isti)
+  const uptr = src => { let r = src; for (let g = 0; g < 200; g++) { const m = /\bunique_ptr\s*<([^<>\n]*)>/.exec(r); if (!m) break; const t = m[1].replace(/\[\s*\]\s*$/, '').trim() + '*'; r = r.slice(0, m.index) + t.padEnd(m[0].length) + r.slice(m.index + m[0].length); } return r.replace(/\bmake_unique\s*<([^<>\n]*)>/g, (w, t) => ('new ' + t.replace(/\[\s*\]\s*$/, '').trim()).padEnd(w.length)); };
   function at(lang, src, pos) {
+    const UP = lang === 'cpp' && /\bunique_ptr\s*</.test(src), src1 = src; if (UP) { src = uptr(src); if (src.length !== src1.length) src = src1; }
     if (lang === 'dijag') lang = 'ps';
     const line0 = src.lastIndexOf('\n', pos - 1) + 1;
     let i = pos; while (i > line0 && IDC.test(src[i - 1])) i--;
@@ -440,7 +443,7 @@
     let t = E.typeAt(a, dot), L = null, fix = false;
     if (t[0] === '\u0000') L = STAT[lang][t.slice(1)];
     else if (m[1] === '->') L = /\*$/.test(t) || /\[\]$/.test(t) ? E.membersOf(E.elem(t)) : null;
-    else if (/^(c|cpp)$/.test(lang) && /\*$/.test(t)) { L = E.membersOf(E.elem(t)); fix = true; } // p. → p->
+    else if (/^(c|cpp)$/.test(lang) && /\*$/.test(t)) { L = E.membersOf(E.elem(t)) || []; fix = true; const n = rec.trim(), F = n.replace(/\[[^\]]*\]$/, ''); if (UP && /^[\w.>-]+$/.test(F) && new RegExp('\\bunique_ptr\\s*<[^;(){}]*>>?\\s*&?\\s*' + F.replace(/^.*[.>]/, '') + '\\b|\\bauto\\s+' + F.replace(/^.*[.>]/, '') + '\\s*=\\s*(?:std::)?make_unique').test(src1)) L = [...L, ...list('get():T*; reset(); release():T*').map(x => ({ ...x, dotOnly: true }))]; } // p. → p->
     else if (lang === 'ps' && /\*$/.test(t)) { L = E.membersOf(E.elem(t)); fix = true; }
     else if (t) L = E.membersOf(t);
     // nepoznat tip (Python, JavaScript): podaci i metode svih klasa u programu
@@ -459,7 +462,7 @@
       if (seen.has(lab + kind)) return; seen.add(lab + kind);
       const it = { label: lab, kind, text: x.n, grp: k, mem: true };
       if (x.ins !== undefined) { it.text = x.ins.replace(/@/g, rec); it.snip = true; }
-      if (fix) it.arrow = dot;
+      if (fix && !x.dotOnly) it.arrow = dot;
       items.push(it);
     });
     return { word, ch: i - line0, items };

@@ -377,7 +377,7 @@
       const lab = it.label, k = norm(lab).indexOf(np);
       const hl = k >= 0 && np ? esc(lab.slice(0, k)) + '<b>' + esc(lab.slice(k, k + prefix.length)) + '</b>' + esc(lab.slice(k + prefix.length)) : esc(lab);
       const st = it.cls || styleOf(it.snip ? it.text.split('\n')[0].replace(/\?/g, 'x') : lab, mode);
-      return '<div class="zi' + (i === sel ? ' on' : '') + '" role="option"' + (i === sel ? ' aria-selected="true"' : '') + '><span class="zn ' + st + '">' + hl + '</span><span class="zk">' + esc(it.kind) + '</span></div>';
+      return '<div class="zi' + (i === sel ? ' on' : '') + (it.ctor ? ' zc' : '') + '" role="option"' + (i === sel ? ' aria-selected="true"' : '') + '><span class="zn ' + st + '">' + hl + '</span><span class="zk">' + esc(it.kind) + '</span></div>';
     }).join('');
     const on = box.querySelector('.zi.on');
     place();
@@ -477,6 +477,98 @@
       if (F.length) { const P = F.map(f => f.join(' ')).join(', '); if (lang === 'cpp') add(P, ' : ' + F.map(f => f[1] + '(' + f[1] + ')').join(', '), '?', true); else add(P, '', F.map(f => 'this.' + f[1] + ' = ' + f[1] + ';').join('\n    '), true); }
     }
     return out.map(x => ({ ...x, kind: 'predložak: konstruktor', snip: true }));
+  }
+
+  /* ---------- konstruktori iza otvorene zagrade: Tocka t(, new Tocka(, : Tocka( … ---------- */
+  // isti razmaci, bez sadržaja nizova i komentara
+  const maskSrc = (s, py) => s.replace(py ? /#[^\n]*|("""|''')[\s\S]*?(?:\1|$)|"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?/g : /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|`(?:[^`\\]|\\.)*`?/g, w => /^["'`]/.test(w) && !/^("""|''')/.test(w) ? w[0] + '_'.repeat(Math.max(0, w.length - 2)) + (w.length > 1 ? w[w.length - 1] : '') : w.replace(/[^\n]/g, ' '));
+  const NM = '[\\p{L}_$][\\p{L}\\p{N}_$]*';
+  // { name, tp: parametri predloška, base, abs, st: struktura, body, a, b } za svaku klasu u kodu
+  function classList(m, lang) {
+    const out = [];
+    if (lang === 'py') {
+      const L = m.split('\n'); let off = 0; const O = L.map(l => { const o = off; off += l.length + 1; return o; });
+      L.forEach((l, i) => { const q = /^([ \t]*)class\s+(\w+)\s*(?:\(\s*(\w+)?[^)]*\))?\s*:/.exec(l); if (!q) return; let j = i + 1; while (j < L.length && (!L[j].trim() || L[j].match(/^[ \t]*/)[0].length > q[1].length)) j++; out.push({ name: q[2], tp: [], base: q[3], body: L.slice(i + 1, j).join('\n'), a: O[i] + l.length, b: j < L.length ? O[j] : m.length }); });
+      return out;
+    }
+    const kw = lang === 'ps' ? 'klasa|struktura' : lang === 'js' ? 'class' : 'class|struct';
+    for (const q of m.matchAll(new RegExp('(?<![\\p{L}\\p{N}_$])(' + kw + ')\\s+(' + NM + ')([^;{}()]*)\\{', 'giu'))) {
+      const pre = m.slice(Math.max(0, q.index - 120), q.index); if (/\b(?:enum|nabrajanje)\s+$/i.test(pre)) continue;
+      const t = lang === 'java' || lang === 'cs' ? /^\s*<([^<>]*)>/.exec(q[3]) : /(?:template|predložak)\s*<([^<>]*)>\s*$/iu.exec(pre);
+      const bs = (lang === 'java' || lang === 'js' ? /\bextends\s+([\p{L}_$][\p{L}\p{N}_$]*)/u : lang === 'ps' ? /nasljeđuje\s+(?:(?:javno|privatno|zaštićeno)\s+)?([\p{L}_][\p{L}\p{N}_]*)/iu : /:\s*(?:(?:public|private|protected|virtual)\s+)*([\p{L}_][\p{L}\p{N}_]*)/u).exec(q[3]);
+      const a = q.index + q[0].length; let d = 1, i = a; for (; i < m.length && d; i++) if (m[i] === '{') d++; else if (m[i] === '}') d--;
+      out.push({ name: q[2], tp: t ? t[1].split(',').map(x => x.replace(/=.*/, '').trim().split(/\s+/).pop()) : [], base: bs && bs[1], abs: /(?:abstract|apstraktna)\s+(?:\p{L}+\s+)*$/iu.test(pre), st: /^str/i.test(q[1]), body: m.slice(a, d ? i : i - 1), a, b: d ? i : i - 1 });
+    }
+    return out;
+  }
+  // popisi parametara konstruktora klase; lvl: 0 izvan klase (samo javni), 1 iz izvedene (i zaštićeni), 2 iz iste klase (svi)
+  function ctorsOf(k, L, lang, src, lvl, seen) {
+    const out = []; let any = false;
+    const params = p => { let d = 0, i = p; for (; i < src.length; i++) if ('([{'.includes(src[i])) d++; else if (')]}'.includes(src[i]) && !--d) break; return src.slice(p + 1, i).replace(/\s+/g, ' ').trim(); };
+    if (lang === 'py') { const q = /\bdef\s+__init__\s*(?=\()/.exec(k.body); if (q) { any = true; const p = splitTop(params(k.a + 1 + q.index + q[0].length)).map(x => x.trim()).filter(Boolean); out.push(p.slice(1)); } }
+    else {
+      // samo razina tijela klase
+      let f = '', d = 0; for (const c of k.body) { if (c === '}') d--; f += d > 0 && c !== '\n' ? ' ' : c; if (c === '{') d++; }
+      const N = lang === 'js' ? 'constructor' : lang === 'ps' ? 'konstruktor' : k.name; let lab = k.st ? 'public' : 'private';
+      for (const q of f.matchAll(new RegExp((lang === 'cpp' ? '\\b(public|private|protected)\\s*:(?!:)|' : '()') + '(?:^|(?<=[;{}:\\n]))([^;{}:()=]*?)(?<![~\\p{L}\\p{N}_$.])' + N + '\\s*(?=\\()', 'giu'))) {
+        if (q[1]) { lab = q[1]; continue; }
+        if (/\b(?:new|return|vrati)\b/.test(q[2]) || lang !== 'ps' && !q[0].trimEnd().endsWith(N)) continue;
+        const at = q.index + q[0].length; let e = at, x = 0; for (; e < f.length; e++) if (f[e] === '(') x++; else if (f[e] === ')' && !--x) break;
+        if (/^\)\s*=\s*delete/.test(f.slice(e, e + 40))) { any = true; continue; }
+        any = true; const ac = lang === 'cpp' ? lab : /private|privatni/i.test(q[2]) || lang === 'cs' && !/public|internal|protected/.test(q[2]) ? 'private' : /protected|zaštićeni/i.test(q[2]) ? 'protected' : 'public';
+        if (ac === 'private' && lvl < 2 || ac === 'protected' && lvl < 1) continue;
+        out.push(splitTop(params(k.a + at)).map(s => s.trim()).filter(s => s && s !== 'void'));
+      }
+    }
+    if (!any) { const b = (lang === 'js' || lang === 'py') && k.base && !seen.includes(k.base) && L.find(x => x.name === k.base); return b ? ctorsOf(b, L, lang, src, lvl, seen.concat(k.base)) : [[]]; }
+    // zadane vrijednosti: i kraći pozivi
+    const all = []; for (const p of out) { all.push(p); for (let i = p.length; i > 0 && /=/.test(p[i - 1]); i--) all.push(p.slice(0, i - 1)); }
+    return all;
+  }
+  // kursor je tik iza ( ili { koja otvara poziv konstruktora: prijedlozi, inače null
+  function ctorCall(cm, lang) {
+    if (lang === 'c') return null;
+    const cur = cm.getCursor(), line = cm.getLine(cur.line), op = line[cur.ch - 1], rest = line.slice(cur.ch);
+    if (!(op === '(' || op === '{' && lang === 'cpp') || !/^\s*(?:[)}\];,]|$)/.test(rest)) return null;
+    const ty = cm.getTokenAt(cur).type || ''; if (/string|comment/.test(ty)) return null;
+    const src = cm.getValue(), idx = cm.indexFromPos(cur), m = maskSrc(src, lang === 'py'), L = classList(m, lang); if (!L.length) return null;
+    const up = m.slice(0, idx - 1), B = up.slice(-400), own = L.filter(k => k.a <= idx && idx <= k.b).pop(), by = n => L.find(k => k.name === n), cl0 = lang === 'cpp' || lang === 'ps';
+    const NW = lang === 'ps' ? '(?:nov\\p{L}*|dinamički)' : 'new', TA = '(?:\\s*<([^;(){}]*)>)?', R = s => new RegExp(s, 'iu').exec(B);
+    let k = null, ta = null, q, lvl = 0, decl = false, supr = false;
+    const inF = lang === 'py' || insideFn(lang, up, line);
+    if (lang !== 'py' && (q = R('(?<![\\p{L}\\p{N}_$])' + NW + '\\s+(' + NM + ')' + TA + '\\s*$'))) { k = by(q[1]); ta = q[2]; }
+    else if (lang === 'cs' && (q = /([\p{L}_][\p{L}\p{N}_]*)(?:\s*<([^;(){}]*)>)?\s+[\p{L}_][\p{L}\p{N}_]*\s*=\s*new\s*$/u.exec(B))) { k = by(q[1]); ta = q[2]; }
+    else if (own && own.base && (lang === 'java' || lang === 'js' ? /(?<![\w$.])super\s*$/ : lang === 'cs' ? /\)\s*:\s*base\s*$/ : lang === 'py' ? /\bsuper\s*\(\s*\)\s*\.\s*__init__\s*$/ : /$^/).test(B)) { k = by(own.base); lvl = 1; supr = true; }
+    else if (own && (lang === 'java' ? /(?<![\w$.])this\s*$/ : lang === 'cs' ? /\)\s*:\s*this\s*$/ : /$^/).test(B)) { k = own; lvl = 2; supr = true; }
+    else if (cl0 || lang === 'py') {
+      // lista inicijalizacije: ) : Baza(…), clan(
+      const st = up.slice(Math.max(up.lastIndexOf(';'), up.lastIndexOf('}') , 0)), il = cl0 && !inF && /\)\s*:(?!:)[^;]*$/.test(st) && (q = R('[:,]\\s*(' + NM + ')' + TA + '\\s*$'));
+      if (il) {
+        const o = own || by((new RegExp('(' + NM + ')(?:\\s*<[^<>]*>)?\\s*::\\s*' + NM + '\\s*\\([^;{}]*$', 'u').exec(st) || [])[1]); if (!o) return null;
+        k = by(q[1]); ta = q[2]; lvl = k === o ? 2 : 1; supr = true;
+        if (!k) { for (const c of L) if (new RegExp('(?<![\\p{L}\\p{N}_])' + c.name + '(?:\\s*<([^;(){}]*)>)?\\s+(?:[^;(){}]*,\\s*)?' + q[1] + '\\s*[;,]', 'u').test(o.body)) { k = c; lvl = 0; } }
+      } else if (inF && (q = R('(?<![\\p{L}\\p{N}_$.>:~])(' + NM + ')' + TA + '\\s*$')) && by(q[1])) { k = by(q[1]); ta = q[2]; if (own === k) lvl = 2; }
+      else if (inF && cl0) {
+        const s0 = B.slice(Math.max(B.lastIndexOf(';'), B.lastIndexOf('{'), B.lastIndexOf('}')) + 1);
+        q = new RegExp('^\\s*(?:(?:const|static|konstanta|statički|statička)\\s+)*(' + NM + ')' + TA + '\\s+(?:([^;]*),\\s*)?' + NM + '\\s*$', 'u').exec(s0);
+        if (q && depth0(q[3] || '')) { k = by(q[1]); ta = q[2]; decl = true; if (own === k) lvl = 2; }
+      }
+    }
+    if (!k || k.abs && !supr) return null;
+    const A = ta ? splitTop(ta).map(x => x.trim()) : [], sub = s => k.tp.reduce((r, t, i) => A[i] ? r.replace(new RegExp('(?<![\\p{L}\\p{N}_])' + t + '(?![\\p{L}\\p{N}_])', 'gu'), () => A[i]) : r, s);
+    const seen = new Set(), out = [];
+    for (const p of ctorsOf(k, L, lang, src, lvl, [k.name])) {
+      const P = p.map(sub), lb = k.name + '(' + P.join(', ') + ')'; if (seen.has(lb)) continue; seen.add(lb);
+      // u pozivu mjesto drži tip (Python i JavaScript: ime parametra)
+      const args = P.map(x => { x = x.replace(/=.*$/s, '').trim(); if (lang === 'py' || lang === 'js') return x.replace(/:.*$/s, '').trim(); return x.replace(/^(?:const|final|konstantni|konstanta)\s+/, '').replace(new RegExp('\\s*([*&]?)\\s*' + NM + '\\s*((?:\\[[^\\]]*\\])*)$', 'u'), (w, a, b, i) => i ? a + (b ? '[]' : '') : w).trim() || x; });
+      out.push({ label: lb, kind: '', text: lb, snip: true, cls: 'cm-type', ctor: args, bare: decl && op === '(' && !P.length, grp: 0 });
+    }
+    return out.length ? out : null;
+  }
+  function showCtors(cm, lang) {
+    if (cm.somethingSelected() || cm.listSelections().length > 1) return false;
+    let L = null; try { L = ctorCall(cm, lang); } catch (e) { L = null; } if (!L) return false;
+    ensureBox(); const c = cm.getCursor(); state = { nav: false, cm, lang, items: L, sel: 0, prefix: '', from: { line: c.line, ch: c.ch }, kind: 'mem', mode: cm.getOption('mode') }; render(); return true;
   }
 
   // ios::app, ios::binary … (uz #include <fstream>); before = redak do riječi iza ios::
@@ -684,6 +776,13 @@
   function accept(cm) {
     const it = state.items[state.sel], from = state.from, to = cm.getCursor(), state0lang = state.lang;
     hide();
+    if (it.ctor) {
+      // Tocka t() bila bi deklaracija funkcije: bez argumenata piše se Tocka t
+      if (it.bare) { const nx = cm.getLine(to.line)[to.ch] === ')' ? 1 : 0; cm.replaceRange('', { line: from.line, ch: from.ch - 1 }, { line: to.line, ch: to.ch + nx }, '+zbsnip'); return; }
+      const cl = cm.getLine(from.line)[from.ch - 1] === '{' ? '}' : ')', has = cm.getLine(to.line)[to.ch] === cl, a = it.ctor.map(x => '\u0001' + x + '\u0002').join(', ');
+      if (!a) { if (!has) cm.replaceRange(cl, from, from, '+zbsnip'); cm.setCursor({ line: from.line, ch: from.ch + 1 }); return; }
+      insertSnippet(cm, from, has ? { line: to.line, ch: to.ch + 1 } : to, a + cl); return;
+    }
     // pokazivač na strukturu: p.ime → p->ime
     if (it.arrow !== undefined) { const a = cm.posFromIndex(it.arrow); cm.replaceRange('->', a, { line: a.line, ch: a.ch + 1 }, '+zbsnip'); from.ch++; to.ch++; }
     if (it.lib) {
@@ -699,6 +798,11 @@
     if (it.more) { const next = cm.getLine(to.line).slice(to.ch); cm.replaceRange(it.text, from, next.startsWith('::') ? { line: to.line, ch: to.ch + 2 } : to, '+zbsnip'); update(cm, state0lang, true); return; }
     if (it.snip || it.text.includes('?')) return insertSnippet(cm, from, to, it.text);
     const lang = state0lang, t = after(it, lang), next = cm.getLine(to.line).slice(to.ch);
+    // new Tocka → new Tocka( ) i popis konstruktora
+    if (!next.startsWith('(') && !next.startsWith('<') && (lang === 'py' ? /[=(,\[]\s*$|\breturn\s+$/ : lang === 'ps' ? /(?<![\p{L}\p{N}_])(?:nov\p{L}*|dinamički)\s+$/iu : /\bnew\s+$/).test(cm.getLine(from.line).slice(0, from.ch))) {
+      const k = classList(maskSrc(cm.getValue(), lang === 'py'), lang).find(x => x.name === it.text);
+      if (k && !k.tp.length) { cm.replaceRange(it.text + '()', from, to, '+zbsnip'); cm.setCursor({ line: from.line, ch: from.ch + it.text.length + 1 }); showCtors(cm, lang); return; }
+    }
     // poziv funkcije: ime(?) s mjestom za argumente, ili ime() bez argumenata
     if (t === '()' || t === '(?)') {
       if (next.startsWith('(')) { cm.replaceRange(it.text, from, to, '+zbsnip'); cm.setCursor({ line: from.line, ch: from.ch + it.text.length + 1 }); return; }
@@ -1002,6 +1106,8 @@
       else hide();
     });
     cm.on('change', (c, ch) => {
+      // otvorena zagrada (i kad je zatvorena dodana sama): konstruktori klase
+      if (/^[({][)}]?$/.test(ch.text.join('\n')) && !/^(setValue|undo|redo|paste|\+zb)/.test(ch.origin || '') && c.hasFocus()) setTimeout(() => { if (c.hasFocus()) showCtors(c, getLang()); }, 0);
       if (state && state.cm === c && ch.origin === '+delete') update(c, getLang());
       // kompozicija na mobitelu: riječ se mijenja u mjestu (i brisanjem slova)
       else if (ch.origin === '*compose' && c.hasFocus()) { const t = ch.text.join('\n'); if (!t.includes('\n') && (LET.test(t.slice(-1)) || /(\.|->|::)$/.test(t) || (state && state.cm === c))) update(c, getLang(), true); }

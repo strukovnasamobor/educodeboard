@@ -2390,6 +2390,8 @@ function emitProgram(src, ast, fe, to) {
         if ((CLIKE || PS) && typeOf(n.left, env) === 'char' && n.right.type === 'Literal' && typeof n.right.value === 'string' && n.right.value.length === 1) r = "'" + (n.right.value === "'" ? "\\'" : n.right.value) + "'";
         if ((C || CAN(n.left)) && (n.operator === '=' || n.operator === '+=') && typeOf(n.left, env) === 'string' && (n.left.type === 'Identifier' || (n.left.type === 'MemberExpression' && (n.left.computed ? C && /^arr:/.test(typeOf(n.left.object, env) || '') : stOf(typeOf(n.left.object, env)))))) return cConcat(n, env);
         if ((JAVA || CS) && /^[-+*/]?=$/.test(n.operator) && isF(n.left)) r = fcast(n.right, r, env);
+        // C#: a += d uz cijeli (ili float) a i realni d traži izričitu pretvorbu
+        if (CS && /^[-+*/]=$/.test(n.operator) && (isF(n.left) ? typeOf(n.right, env) === 'double' && bare(n.right).type !== 'Literal' && !isF(n.right) && isDblEx(n.right, env) : typeOf(n.left, env) === 'int' && typeOf(n.right, env) === 'double')) { const L = ex(n.left, env).s; return { s: L + ' = (' + (isF(n.left) ? 'float' : 'int') + ')(' + L + ' ' + n.operator[0] + ' ' + (/^[\w.]+$/.test(r) || isF(n.left) ? r.replace(/^\(float\) /, '').replace(/^\(([\w.]+)\)$/, '$1') : '(' + r + ')') + ')', p: 2 }; }
         return { s: ex(n.left, env).s + ' ' + n.operator + ' ' + r, p: 2 };
       }
       case 'ConditionalExpression': {
@@ -5050,5 +5052,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31k' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31l' };
 })();

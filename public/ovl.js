@@ -18,7 +18,9 @@ const STD = { to_string: 'string', string: 'string', stoi: 'int', stol: 'long', 
 function ovc(code, m0, D, Q, nn) {
   for (const n of Q.keys()) if (new RegExp('template\\s*<[^\\n]*>\\s*[^\\n;{}()]*(?<!\\w)' + n + '\\s*\\(').test(m0)) fail('funkcija ' + n + ' postoji i kao predložak i kao obična funkcija, a to se zasad ne prevodi: daj im različite nazive');
   const up = new Map([...m0.matchAll(/\b(?:class|struct)\s+(\w+)\s*:\s*(?:public\s+)?(\w+)/g)].map(x => [x[1], x[2]])), G = new Map([...Q].map(([n, g]) => [n, [...g.values()].map(d => ({ k: d.k, mn: d.mn, nn: nn(d) }))]));
-  code = put(code, D.filter(d => Q.has(d.n)).map(d => [d.i, nn(d)])); const line = i => code.slice(0, i).split('\n').length, skip = new Set();
+  // zapisi friend u klasi dobivaju isti naziv kao i funkcija
+  const FR = []; for (const x of m0.matchAll(/(?<!\w)friend\s+(?=[^;{}()]*?[\s*&](\w+)\s*\(([^(){};]*)\)\s*[{;])/g)) if (Q.has(x[1])) { const a = x.index + x[0].length, d = defs(m0.slice(a, m0.indexOf(')', a) + 1).replace(/\s+/g, ' ') + ';', 'cpp')[0], g = d && [...Q.get(d.n).values()].find(y => y.k.join('|') === d.k.join('|')); if (g) FR.push([a + m0.slice(a).search(new RegExp('(?<!\\w)' + d.n + '\\s*\\(')), nn(g)]); }
+  code = put(code, [...D.filter(d => Q.has(d.n)).map(d => [d.i, nn(d)]), ...FR]); const line = i => code.slice(0, i).split('\n').length, skip = new Set();
   for (let g = 0; g < 200; g++) {
     let e = null; try { e = self.ZKlase.typ(code); } catch { } if (!e) fail('preopterećene funkcije u ovom se programu ne mogu razlučiti: daj im različite nazive'); for (const k in STD) if (!e.FR.has(k)) e.FR.set(k, e.ty(STD[k]));
     const T = e.T, S = j => (T[j] ? T[j].s : ''), L = [];

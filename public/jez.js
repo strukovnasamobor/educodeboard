@@ -49,9 +49,10 @@ function refs(o) {
     k.M.push({ ...m, n: m.n + '_postavi', on: null, f: g, np: m.np + 1, setOf: m }); }
   o.code = c;
 }
+const FRC = '// pristup za prijateljske funkcije';
 function raise(out, b, o) {
   { const K = [...new Set([...out.matchAll(/(?<![\p{L}\p{N}_])_const_([\p{L}\p{N}_]+)/gu)].map(x => x[1]))]; if (K.length) out = out.replace(/^([ \t]*\u0002K)(.*)$/gm, (w, p, j) => { const q = JSON.parse(j); q.F.forEach(f => { for (const k of K) if (typeof f.d === 'string') f.d = f.d.replace(RX('(?<![\\p{L}\\p{N}_.])' + esc(k) + IE), '_const_' + k); }); return p + JSON.stringify(q); }); }
-  const JV = b === 'java', CS = b === 'cs', JS = b === 'js', PY = b === 'py', T4 = JV || CS, I = '    ', END = PY ? '' : ';', SELF = PY ? 'self' : 'this', MAIN = JV ? 'Main' : 'Program';
+  if (RX(ID + '_friend_', 'u').test(VK.mask(o.src || ''))) throw new JErr('naziv koji počinje s _friend_ rezerviran je za prijevod prijateljskih funkcija; preimenuj ga'); const JV = b === 'java', CS = b === 'cs', JS = b === 'js', PY = b === 'py', T4 = JV || CS, I = '    ', END = PY ? '' : ';', SELF = PY ? 'self' : 'this', MAIN = JV ? 'Main' : 'Program';
   const PC = o.C.values ? [...o.C.values()] : o.C, C = new Map(), src = o.src;
   const K = [...out.matchAll(/^[ \t]*\u0002K(.*)$/gm)].map(m => JSON.parse(m[1]));
   for (const c of o.M) { const k = K.find(x => x.n === c.n); if (!k) continue; C.set(c.n, { n: c.n, M: c, k, P: PC.find(x => x.n === c.n) || {}, base: c.base && c.base.n, fn: new Map(), st: [], cp: k.cp }); }
@@ -70,17 +71,58 @@ function raise(out, b, o) {
   const cutFn = n => { const x = fnRe(n).exec(out); if (!x) return null; let e; const s = x.index + x[0].length; if (PY) { const z = /\n(?=[^\s])/.exec(out.slice(s)); e = z ? s + z.index : out.replace(/\s+$/, '').length; } else { const z = out.indexOf('\n' + (T4 ? I : '') + '}', s - 1); e = z; } const body = out.slice(s, Math.max(s, e)); let a = x.index, com = []; for (;;) { const p = out.lastIndexOf('\n', a - 2) + 1, l = out.slice(p, a - 1); if (a > 0 && /^\s*(?:\/\/|#(?!include))/.test(l)) { com.unshift(l.trim()); a = p; } else break; } let z = PY ? e : e + (T4 ? 6 : 2); while (out[z] === '\n') z++; out = out.slice(0, a) + out.slice(z); return { n, com, ret: T4 ? x[1].trim() : '', ps: split(T4 ? x[2] : x[1]), body: body.replace(/\s+$/, '').split('\n').map(l => (T4 ? l : l.trim() ? I + l : l)).filter((l, i, L) => L.length > 1 || l.trim()) }; };
   for (const [n, q] of FN) { const f = cutFn(n); if (!f) continue; if (q.kind === 'new' || q.kind === 'del' || q.kind === 'dt') continue; q.fn = f; q.c.fn.set(n, q); }
   for (const c of C.values()) for (const h of c.M.H || []) while (cutFn(h));
+  /* prijateljske funkcije ostaju izvan klase: privatnim članovima pristupaju preko članova _friend_ime (Python: _Klasa__ime) */
+  function bridge() {
+    const T = out.split('\n'), hd = T4 ? RX('^    (?:private |public )?static [^\\n(=;]*?(' + W + '+)\\(([^\\n]*)\\)(?: \\{)?$', 'u') : JS ? RX('^function (' + W + '+)\\(([^\\n]*)\\) \\{$', 'u') : RX('^def (' + W + '+)\\(([^\\n]*)\\):$', 'u'), at = [], H = new Map(); let cur = null;
+    T.forEach((l, i) => { if (/^[ \t]*\u0002K/.test(l)) { at.push(undefined); return; } const m = hd.exec(l); if (m && !/^(?:main|Main)$/.test(m[1])) { cur = m[1]; H.set(cur, { i, np: split(m[2]).length }); } else if (T4 ? /^ {0,4}\S/.test(l) && !/^    [{}]$/.test(l) : /^\S/.test(l) && !/^\}/.test(l)) cur = null; at.push(cur || null); if (T4 ? /^    \}$/.test(l) : JS && /^\}/.test(l)) cur = null; });
+    const FD = [...C.values()].flatMap(c => c.M.F.filter(f => f.acc !== 'public' && !/^_(?:public|private|protected)_/.test(f.n)).map(f => ({ c, f }))), KN = m => [...C.values()].filter(c => c.M.F.some(f => f.m === m));
+    const body0 = new Map(), txt = n => { if (!body0.has(n)) { const x = RX('^[^\\n;=]*?' + ID + esc(n || 'main') + '\\([^\\n;]*\\)\\s*\\{[\\s\\S]*?^\\}', 'mu').exec(o.code); body0.set(n, x ? x[0] : ''); } return body0.get(n); };
+    // klasa objekta ispred atributa
+    const owner = (pre, m, fn, q) => { const L = KN(m); if (L.length === 1) return L[0]; const x = RX('(' + W + '+)((?:\\[[^\\]\\n]*\\])*)$', 'u').exec(pre); if (!x) return null; const u = /^_(?:public|private|protected)_(.*)$/.exec(x[1]); if (u && C.has(u[1]) && BS0.has(x[1])) return C.get(u[1]); if (x[1] === '_this' && q) return q.c; if (/[.)\]>]$/.test(pre.slice(0, x.index)) || u) return null; const y = RX(ID + '(' + [...C.keys()].sort((a, b) => b.length - a.length).map(esc).join('|') + ')\\s*>?[\\s*&]*(?:_ref_)?' + esc(x[1].replace(/^_ref_/, '')) + IE, 'u').exec(txt(fn)); return y ? C.get(y[1]) : null; };
+    const BS0 = new Set([...C.values()].flatMap(c => c.M.F.filter(f => /^_(?:public|private|protected)_/.test(f.n)).map(f => f.m)));
+    const op = new Set(), br = new Map(), fr = new Map(), cls = new Map(), reS = f => (f.st ? RX(ID + '(?:_const_)?' + esc(f.m) + IE) : RX('\\.' + esc(f.m) + IE)), key = (c, f) => c.n + '.' + f.m, add = (n, c) => (fr.get(n) || fr.set(n, new Set()).get(n)).add(c.n);
+    // pristup iz drugih klasa
+    for (const { c, f } of FD) for (const d of C.values()) if (d !== c && !(f.acc === 'protected' && anc(d.n).includes(c))) for (const q of d.fn.values()) { const t = q.fn.body.join('\n'); for (const x of t.matchAll(reS(f))) { const w = f.st ? c : owner(t.slice(0, x.index), f.m, q.m.f, q); if (!w && !d.M.F.some(g => g.m === f.m) || w === c) op.add(key(c, f)); } }
+    const bad = l => /^\s*global /.test(l), lines = [];
+    // dodjela u Javi: gdje počinje objekt i je li cijela naredba
+    const back = (l, p) => { let i = p; for (;;) { const c = l[i - 1]; if (c === ']' || c === ')') { let d = 0, j = i - 1; for (; j >= 0; j--) { if (/[\])]/.test(l[j])) d++; else if (/[\[(]/.test(l[j]) && !--d) break; } if (j < 0) return i; i = j; if (l[j] === '(' && !RX('[\\p{L}\\p{N}_]$', 'u').test(l.slice(0, j))) return i; continue; } if (c && RX('[\\p{L}\\p{N}_.]$', 'u').test(c)) { i--; continue; } return i; } };
+    const setter = (l, a, z) => { const h = l.slice(0, a), t = l.slice(z); if (/\b(?:ref|out)\s+$|&\s*$/.test(h) && !/&&\s*$/.test(h)) return { bad: 1 }; const pr = /(\+\+|--)\s*$/.exec(h), x = pr ? null : /^\s*(\+\+|--|(?:<<|>>|[-+*\/%&|^])?=(?!=))\s*/.exec(t); if (!pr && !x) return null; const p = pr ? h.slice(0, pr.index) : h, st = (/(?:^|[;{}]|\belse|\))\s*$/.test(p) || /\bfor \($/.test(p)) && !/\((?:int|double|char|long|float|short|byte)\)\s*$/.test(p); let e = z + (x ? x[0].length : 0), v = ''; if (x && !/^(?:\+\+|--)$/.test(x[1])) { let d = 0, s = null, i = e; for (; i < l.length; i++) { const c = l[i]; if (s) { if (c === '\\') i++; else if (c === s) s = null; continue; } if (c === '"' || c === "'") s = c; else if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) { if (!d--) break; } else if (!d && (c === ';' || c === ',')) break; } v = l.slice(e, i); e = i; } return { o: pr ? pr[1] : x[1], v, a: pr ? pr.index : a, e, st: st && /^\s*[;)]/.test(l.slice(e)) }; };
+    const uses = []; T.forEach((l, i) => { const fn = at[i]; if (fn === undefined || bad(l)) return; for (const { c, f } of FD) for (const x of l.matchAll(reS(f))) { if (f.st && (!fn || BS0.has(x[0]))) continue; const z = x.index + x[0].length, w = f.st ? c : owner(l.slice(0, x.index), f.m, fn); if (w && w !== c) continue; const s = PY ? null : setter(l, f.st ? x.index : back(l, x.index), z); uses.push({ c, f, i, fn, w, s }); } });
+    for (const u of uses) { const k = key(u.c, u.f), pc = !u.w || !u.fn || PY && u.f.acc !== 'private' || u.s && (u.s.bad || JV && !u.s.st) || !PY && anc(u.c.n).concat(desc(u.c.n)).some(d => d !== u.c && d.M.F.some(f => f.n === u.f.n)); if (u.fn && u.w) add(u.fn, u.c); if (pc) op.add(k); else { const q = br.get(k) || { w: false }; if (u.s) q.w = true; br.set(k, q); } }
+    // isti atribut u više klasa ima jedan naziv: ili su svi otvoreni ili nijedan
+    if (!T4) for (const k of [...op]) { const m = k.slice(k.indexOf('.') + 1); for (const j of [...br.keys()]) if (j.slice(j.indexOf('.') + 1) === m) op.add(j); }
+    for (const k of op) br.delete(k);
+    // privatne metode koje poziva prijateljska funkcija
+    for (const c of C.values()) for (const q of c.fn.values()) { const m = q.m; if (m.acc === 'public' || m.ct || m.dt || m.free || m.on || m.setOf || PY && m.acc !== 'private') continue; const re = RX(ID + esc(m.f) + '\\('); let n = 0, no = false; T.forEach((l, i) => { if (at[i] === undefined || !re.test(l)) return; if (at[i]) { n++; add(at[i], c); } else no = true; re.lastIndex = 0; }); if (n && !no && ![...C.values()].some(d => d !== c && [...d.fn.values()].some(y => re.test(y.fn.body.join('\n'))))) m.br = true; }
+    // zapisi friend u klasi
+    for (const c of C.values()) for (const g of c.P.fr || []) if (!g.op) for (const [n, h] of H) { const n0 = n.replace(/^_(?:string|float|struct)_/, ''); if ((n0 === g.n || n0.startsWith(g.n + '_') && ![...H.keys()].includes(g.n)) && h.np === g.P.length) add(n, c); }
+    void lines; void cls;
+    const dbl = v => [...v.matchAll(RX(ID + W + '+', 'gu'))].some(x => /^\d+\.\d/.test(v.slice(x.index)) || RX('(?<![\\p{L}\\p{N}_])(?:double|float)\\s[\\s*&]*(?:_ref_)?' + esc(x[0].replace(/^_ref_/, '')) + IE, 'u').test(o.code)) || /\d\.\d|\bMath\.(?!floor|abs|max|min)|\(double\)/.test(v);
+    const apply = () => {
+      const get = (c, x) => (PY ? '_' + c.n.replace(/^_+/, '') + x.t : '_friend_' + x.f.n + (JV ? '()' : ''));
+      const plain = l => { for (const x of F.values()) { const re = x.st ? RX(ID + '(?:_const_)?' + esc(x.f.m) + IE) : RX('\\.' + esc(x.f.m) + IE); l = l.replace(re, x.st ? x.c.n + '.' + x.t : '.' + x.t); } return l; };
+      T.forEach((l, i) => { const fn = at[i]; if (!fn) return; const l0 = l; let cmp = false;
+        for (let g = 0; g < 500; g++) { let B = null; for (const x of F.values()) if (x.br) for (const y of l.matchAll(reS(x.f))) { if (!x.st && owner(l.slice(0, y.index), x.f.m, fn) !== x.c) continue; if (!B || y.index > B.y.index) B = { x, y }; } if (!B) break; const { x, y } = B, z = y.index + y[0].length, a = x.st ? y.index : back(l, y.index), E = x.st ? x.c.n : l.slice(a, y.index), n = get(x.c, x);
+          const s = JV && setter(l, a, z); if (!s) { l = l.slice(0, y.index) + (x.st ? E : '') + '.' + n + l.slice(z); continue; }
+          let v = s.v; if (s.o !== '=') { cmp = true; const o1 = s.o.replace(/=$/, '').slice(0, s.o.length === 2 && /^(?:\+\+|--)$/.test(s.o) ? 1 : 9), one = /^(?:\+\+|--)$/.test(s.o), ty = x.st ? (RX('^    static (?:final )?([^\\n=;]*?) ' + esc(x.f.m) + IE, 'mu').exec(out) || [])[1] : x.kf.ty; v = E + '.' + n + ' ' + o1 + ' ' + (one ? '1' : RX('^[\\p{L}\\p{N}_.]+$|^"[^"]*"$', 'u').test(v) || simple(v) ? v : '(' + v + ')'); if (/^(?:char|short|byte)$/.test(ty) || ty === 'float' && !one || /^(?:int|long)$/.test(ty) && !one && dbl(s.v)) v = '(' + ty + ') (' + v + ')'; }
+          l = l.slice(0, s.a) + E + '.' + n.slice(0, -1) + v + ')' + l.slice(s.e); }
+        if (l !== l0) { const m = /^\s*(.*);$/.exec(l0); if (cmp && m && !/;|\/\/|^for /.test(m[1])) l += '  // ' + plain(m[1]); T[i] = l; } });
+      for (const [n, S] of fr) { const h = H.get(n); if (!h) continue; const sp = T4 ? I : ''; T[h.i] = sp + (PY ? '# friend ' + [...S].join(', ') : '/* friend ' + [...S].join(', ') + ' */') + '\n' + T[h.i]; }
+      out = T.join('\n'); };
+    return { op, br, apply };
+  }
   /* polja: naziv u ciljnom jeziku */
   const all0 = () => out + [...C.values()].map(c => [...c.fn.values()].map(q => q.fn.body.join('\n')).join('\n')).join('\n');
   const cpH = new Set(); for (const c of C.values()) if (c.cp && RX('\\.kopija\\(\\)').test(all0())) anc(c.n).forEach(x => { x.cp = true; cpH.add(x.n); }); else c.cp = false;
   for (const c of C.values()) if (c.M.M.some(m => m.cp)) c.ucp = true;
   const asn = /\.pridruzi\(/.test(all0()); const F = new Map(), BS = new Set();
-  const out0 = out.replace(/^[ \t]*\u0002K.*$/gm, ''), seenOut = (c, m) => { const re = RX('\\.' + m + IE); if (re.test(out0)) return true; for (const d of C.values()) if (d !== c) for (const q of d.fn.values()) if (RX('\\.' + m + IE).test(q.fn.body.join('\n'))) return true; for (const q of c.fn.values()) if (q.m.free) return !T4 && false; return false; };
+  const out0 = out.replace(/^[ \t]*\u0002K.*$/gm, ''), FR = bridge();
   for (const c of C.values()) for (const f of c.M.F) { const kf = c.k.F.find(x => x.n === f.m); if (/^_(?:public|private|protected)_/.test(f.n)) { BS.add(f.m); continue; }
-    let n = f.n; while (RS[b].has(n) || PY && /^(?:print|input|range|str|int|float|len|list)$/.test(n) && f.st) n += '_'; const op = f.acc !== 'public' && !f.st && seenOut(c, f.m); let acc = f.acc;
+    let n = f.n; while (RS[b].has(n) || PY && /^(?:print|input|range|str|int|float|len|list)$/.test(n) && f.st) n += '_'; const br = FR.br.get(c.n + '.' + f.m), op = !br && FR.op.has(c.n + '.' + f.m); let acc = f.acc;
     if (JS) n = acc === 'public' ? n : acc === 'private' && !op && !cpH.has(c.n) ? '#' + n : '_' + n; if (PY) n = acc === 'public' ? n : acc === 'private' && !op ? '__' + n : '_' + n;
     if (JS && /^_/.test(n)) while ([...F.values()].some(x => x.t === n && x.c !== c && (anc(c.n).includes(x.c) || anc(x.c.n).includes(c)))) n = '_' + c.n + n;
-    F.set(c.n + '.' + f.m, { c, f, kf, t: n, acc, op, st: f.st }); }
+    F.set(c.n + '.' + f.m, { c, f, kf, t: n, acc, op, br, st: f.st }); }
+  FR.apply();
   const byM = new Map(); for (const x of F.values()) if (!byM.has(x.f.m) || true) byM.set(x.f.m, [...(byM.get(x.f.m) || []), x]);
   // ista oznaka u više klasa: JavaScript i Python mogu dobiti različite nazive, pa se svode na isti
   for (const [, L] of byM) if (L.length > 1 && new Set(L.map(x => x.t)).size > 1) { const t = L.map(x => x.t).find(t => !/^#|^__/.test(t)); for (const x of L) x.t = t; }
@@ -93,7 +135,8 @@ function raise(out, b, o) {
   const virt = (c, m) => { const p = pm(c, m); return !!(p.vt || p.ov || p.vir); };
   const mName = q => { const { c, m } = q; if (q.name) return q.name; const op = opOf(m); let n; if (m.setOf) { const g = FN.get(m.setOf.f); n = /^operator/.test(m.setOf.on || '') ? 'postavi' : 'postavi_' + mName(g); q.setx = g; } else if (op) { const un = (q.fn ? q.fn.ps.length : m.np + 1) === 1; if (m.free && q.fn && !RX(ID + esc(c.n) + IE).test(sig(m.f)[0] || '')) q.rev = true; n = op === '-' && un ? 'suprotno' : OPS[op] || 'operator'; const cnt = [...c.fn.values()].filter(x => opOf(x.m) === op && x !== q && (x.fn.ps.length === 1) === un).length; if (/^(?:\+\+|--)$/.test(op) && !un) n += 'Poslije'; if (cnt && !T4) n += '_' + m.f.split('_').pop(); q.op = op; q.un = un; } else { n = m.on || m.n; if (!T4 && ovl.get(c.n + '.' + n) > 1) n = m.f.slice(c.n.length + 2).replace(/^static_/, ''); if (!CS && !virt(c, m) && !m.st && anc(c.n).slice(1).some(a => a.M.M.some(x => (x.on || x.n) === (m.on || m.n)))) n += c.n; while (RS[b].has(n)) n += '_'; const tos = n === 'toString' && !m.st && m.acc === 'public' && q.fn && q.fn.ps.length === 1; if (CS && tos) n = 'ToString'; if (JV && /^(?:getClass|notify|notifyAll|wait|toString|finalize)$/.test(n) && !tos) n += '_'; }
     if (!op && m.acc === 'private' && !seenCall(c, m)) n = JS ? '#' + n : PY ? '__' + n : n; if (!op && m.acc === 'protected' && !T4) n = '_' + n; return (q.name = n); };
-  const seenCall = (c, m) => RX(ID + esc(m.f) + '\\(').test(out) || [...C.values()].some(d => d !== c && [...d.fn.values()].some(q => RX(ID + esc(m.f) + '\\(').test(q.fn.body.join('\n'))));
+  const brN = (d, q) => (!d.m.br || q ? mName(d) : PY ? '_' + d.c.n.replace(/^_+/, '') + mName(d) : '_friend_' + mName(d).replace(/^#/, ''));
+  const seenCall = (c, m) => !m.br && RX(ID + esc(m.f) + '\\(').test(out) || [...C.values()].some(d => d !== c && [...d.fn.values()].some(q => RX(ID + esc(m.f) + '\\(').test(q.fn.body.join('\n'))));
   for (const c of C.values()) c.cts = c.M.M.filter(m => m.ct && FN.get(m.f).fn);
   // JavaScript i Python imaju samo jedan konstruktor: više njih postaju metode konstruktor_…
   for (const c of C.values()) c.multi = !T4 && (c.cts.length > 1);
@@ -111,7 +154,7 @@ function raise(out, b, o) {
       const L = [...t.matchAll(re)]; if (!L.length) break; const x = L[L.length - 1], z = close(t, x.index + x[0].length - 1); if (z < 0) throw new JErr('izraz se ne može prevesti'); let a = split(t.slice(x.index + x[0].length, z)), r; const d = FN.get(x[1]), K1 = d.kind;
       const put = s => { t = t.slice(0, x.index) + s + t.slice(z + 1); };
       if (K1 === 'new') { put(NEW(d, a)); continue; }
-      if (K1 === 'st') { const n = mName(d); put((T4 && c === d.c ? '' : d.c.n + '.') + n + '(' + a.join(', ') + ')'); continue; }
+      if (K1 === 'st') { const n = brN(d, q); put((T4 && c === d.c ? '' : d.c.n + '.') + n + '(' + a.join(', ') + ')'); continue; }
       if (K1 === 'del' || K1 === 'dt') { const ls = t.lastIndexOf('\n', x.index) + 1; let le = t.indexOf('\n', z); if (le < 0) le = t.length; t = t.slice(0, ls) + t.slice(le + 1); continue; }
       const o0 = a.shift() || '', base = upR && upR.test(o0); if (upR) upR.lastIndex = 0; const ob = upd(o0);
       if (K1 === 'ct') {
@@ -129,7 +172,7 @@ function raise(out, b, o) {
       if (d.setx && opOf(d.m.setOf) === '[]' && (CS || PY) && !(c && c === d.c && ob === '_this' && false)) { put(par(ob) + '[' + a.slice(0, -1).join(', ') + '] = ' + a[a.length - 1]); continue; }
       const inh = c && ob === '_this' && d.c !== c && anc(c.n).includes(d.c);
       if (inh && base && RX(ID + '(?:' + anc(c.n).slice(1).map(a => esc(a.n)).join('|') + ')\\s*::\\s*' + (op ? 'operator' : esc(d.m.n)) + '', 'u').test(src.slice(c.P.a, c.P.end)) && [c, ...desc(c.n), ...anc(c.n)].some(y => y !== d.c && y.M.M.some(m => (m.on || m.n) === (d.m.on || d.m.n)))) rc = PY ? 'super()' : CS ? 'base' : 'super';
-      else if (ob === '_this' && T4) rc = ''; put((rc ? par(rc) + '.' : '') + n + '(' + a.join(', ') + ')');
+      else if (ob === '_this' && T4) rc = ''; put((rc ? par(rc) + '.' : '') + (d.m.br && !q ? brN(d, q) : n) + '(' + a.join(', ') + ')');
     } }
     // sliceanje: X._public_Lik.kopija()
     if (upR) t = t.replace(RX('((?:' + W + '|\\.|\\[[^\\]\\n]*\\])+)\\.(?:' + [...BS].map(esc).join('|') + ')\\.kopija\\(\\)'), (w, e) => { const y = w.slice(e.length + 1).split('.')[0].replace(/^_(?:public|private|protected)_/, ''); if (!T4) throw new JErr('dodjela izvedenog objekta varijabli tipa ' + y + ' (kopira se samo dio klase ' + y + ') ne prevodi se u ' + NM[b]); return 'new ' + y + '(' + e + ')'; });
@@ -153,7 +196,7 @@ function raise(out, b, o) {
     const pvd = c.pvd = [];
     // statički atributi
     for (const x of SF) { const re = T4 ? RX('^    ((?:static|const|readonly|final) (?:final |readonly )?[^\\n=;]*?) ' + esc(x.f.m) + '( = [^\\n]*)?;\\n?', 'mu') : JS ? RX('^(?:let|const|var) ' + esc(x.f.m) + '( = [^\\n]*)?;\\n?', 'mu') : RX('^(?:_const_)?' + esc(x.f.m) + '( = [^\\n]*)\\n?', 'mu'), y = re.exec(out); if (!y) continue; out = out.slice(0, y.index) + out.slice(y.index + y[0].length); const v = rw(y[T4 ? 2 : 1] || '', { c, kind: 'st', fn: { ps: [], body: [] } });
-      if (PY && RX(ID + esc(c.n) + '\\(').test(v)) { pvd.push(c.n + '.' + x.t.replace(/^__/, '_' + c.n + '__') + v); continue; } L.push(I + (T4 ? A(x) + y[1] + ' ' : JS ? 'static ' : '') + x.t + v + END + cmt(x)); }
+      if (PY && RX(ID + esc(c.n) + '\\(').test(v)) { pvd.push(c.n + '.' + x.t.replace(/^__/, '_' + c.n + '__') + v); continue; } x.sty = y[1]; L.push(I + (T4 ? A(x) + y[1] + ' ' : JS ? 'static ' : '') + x.t + v + END + cmt(x)); }
     for (const x of FL) { const d = rw(x.kf.d, { c, kind: 'm', fn: { ps: [], body: [] } }), al = always(x); x.al = al; if (T4) L.push(I + A(x) + x.kf.ty + ' ' + x.t + (x.kf.nd && !al ? ' = ' + d : '') + ';' + cmt(x)); else if (JS) L.push(I + x.t + (al ? '' : ' = ' + d) + ';' + cmt(x)); }
     const gap = () => { if (L.length) L.push(''); };
     const psT = (q, k) => q.fn.ps.slice(k).map(p => p.replace(/^final /, '').replace(RX(ID + '_ref_(?=' + W + ')'), '')).join(', ');
@@ -183,9 +226,17 @@ function raise(out, b, o) {
       if (CS && q.setx && opOf(q.m.setOf) === '[]') continue; if (q.setx) { const L0 = [...c.fn.values()].map(x => x.name); B = B.map(l => l.replace(/(?<![\p{L}\p{N}_])_v(?![\p{L}\p{N}_])/gu, 'vrijednost')); ps = ps.replace(/_v$/, 'vrijednost'); void L0; }
       const nn = PY && q.setx && opOf(q.m.setOf) === '[]' ? '__setitem__' : PY && op && (PYO[op] && !q.un || op === '-' || op === '[]' || op === '()') ? (op === '-' && q.un ? '__neg__' : op === '[]' ? '__getitem__' : op === '()' ? '__call__' : PYO[op]) : n;
       if (T4) emit(accM(q) + (q.kind === 'st' ? 'static ' : '') + (CS ? (over || n === 'ToString' && ps === '' ? 'override ' : p.vt && !q.m.st ? 'virtual ' : !q.m.st && !q.m.free && anc(c.n).slice(1).some(a => a.M.M.some(m => !m.ct && !m.dt && (m.on || m.n) === (q.m.on || q.m.n))) ? 'new ' : '') : '') + q.fn.ret + ' ' + n + '(' + ps + ')', B, [...com, ...(JV && over ? [I + '@Override'] : [])]);
-      else if (JS) emit((q.kind === 'st' ? 'static ' : '') + n + '(' + ps + ')', B, com); else emit(nn + '(' + [...(q.kind === 'st' ? [] : ['self']), ...(ps ? [ps] : [])].join(', ') + ')', B, [...com, ...(q.kind === 'st' ? [I + '@staticmethod'] : []), ...(/^__/.test(nn) && [...c.fn.values()].filter(y => y.op === op && !y.un === !q.un && y.fn && !y.setx && !y.rev).length > 1 ? ['# tip ' + (sig(q.m.f)[q.m.free ? 1 : 1] || '').replace(/\bconst\b|[&*\s]/g, '')] : [])]);
+      else if (JS) emit((q.kind === 'st' ? 'static ' : '') + n + '(' + ps + ')', B, com); else emit(nn + '(' + [...(q.kind === 'st' ? [] : ['self']), ...(ps ? [ps] : [])].join(', ') + ')', B, [...com, ...(q.kind === 'st' ? [I + '@staticmethod'] : []), ...(/^__\w+__$/.test(nn) && [...c.fn.values()].filter(y => y.op === op && !y.un === !q.un && y.fn && !y.setx && !y.rev).length > 1 ? ['# tip ' + (sig(q.m.f)[q.m.free ? 1 : 1] || '').replace(/\bconst\b|[&*\s]/g, '')] : [])]);
     }
     if (CS) for (const [x, y] of [['==', '!='], ['<', '>'], ['<=', '>=']]) for (const [s, d] of [[x, y], [y, x]]) if (cs2.has(s) && !cs2.has(d)) { const q = [...c.fn.values()].find(q => q.op === s); const [me, ps] = q.cs, p2 = ps.match(RX('(' + W + '+)$', 'u'))[1]; emit('public static bool operator ' + d + '(' + (q.cs0 || c.n + ' ' + me) + ', ' + ps + ')', [I + I + 'return ' + (/=$/.test(s) && /^[!=]/.test(s) ? '!(' + me + ' ' + s + ' ' + p2 + ')' : p2 + ' ' + s + ' ' + me) + ';']); cs2.add(d); }
+    /* pristup za prijateljske funkcije: atributi ostaju privatni */
+    if (!PY) { const B = [], F0 = [...FL, ...SF], par1 = n => (F0.some(x => x.t === n) ? 1 : 0);
+      for (const x of F0) if (x.br) { const n = '_friend_' + x.f.n, ty = T4 ? (x.st ? (x.sty || '').replace(/^(?:static|const|final|readonly)(?: (?:static|final|readonly))* /, '') : x.kf.ty) : '', st = x.st ? 'static ' : '', o = x.st ? c.n + '.' : 'this.', w = x.br.w, vn = CS ? 'value' : 'v', g = T4 ? (x.st || x.t !== vn ? '' : '') + x.t : o + x.t, z = T4 ? (par1(vn) ? o : '') + x.t : o + x.t;
+        if (JV) { B.push(st + ty + ' ' + n + '() { return ' + g + '; }'); if (w) B.push(st + 'void ' + n + '(' + ty + ' v) { ' + z + ' = v; }'); }
+        else if (CS) B.push('internal ' + st + ty + ' ' + n + ' { get { return ' + g + '; }' + (w ? ' set { ' + z + ' = value; }' : '') + ' }');
+        else { B.push(st + 'get ' + n + '() { return ' + g + '; }'); if (w) B.push(st + 'set ' + n + '(v) { ' + z + ' = v; }'); } }
+      for (const q of c.fn.values()) if (q.m.br && q.kind !== 'ct') { const st = q.kind === 'st' ? 'static ' : '', P = q.fn.ps.slice(st ? 0 : 1), n = mName(q); B.push((CS ? 'internal ' : '') + st + (T4 ? q.fn.ret + ' ' : '') + '_friend_' + n.replace(/^#/, '') + '(' + psT(q, st ? 0 : 1) + ') { ' + (q.fn.ret === 'void' ? '' : 'return ') + (T4 ? '' : st ? c.n + '.' : 'this.') + n + '(' + P.map(p => p.replace(RX(ID + '_ref_(?=' + W + ')'), '').match(RX('(' + W + '+)$', 'u'))[1]).join(', ') + '); }'); }
+      if (B.length) { gap(); L.push(I + FRC, ...B.map(l => I + l)); } }
     /* kopiranje */
     const need = c.cp, SL = PY ? 'self' : '', FC = FL.map(x => [x, x.kf.cp || '_this.' + x.f.m]), KN = ['k', 'o', 'drugi', 'izvor', 'original'].find(n => !FL.some(x => x.t === n || x.t === '_' + n)) || 'k', un = '\u0006', cx = { c, kind: 'm', fn: { ps: ['x _k'], body: [] } }, hasB = c.base && C.has(c.base);
     const src2 = e => rw(e.replace(/(?<![\p{L}\p{N}_])_this\./gu, '_k.'), cx).replace(/(?<![\p{L}\p{N}_])_k\./gu, KN + '.');
@@ -230,7 +281,7 @@ function kao(s, b) {
 }
 /* ---------- iz klase.js: svedeni C++ → ciljni jezik ---------- */
 function out(code, b, tr, F, G, r) {
-  code = noDtor(code, b);
+  code = noDtor(code, b); { const m = VK.mask(code); code = code.replace(/(^|\n)([ \t]*)(?:class|struct)\s+([\p{L}_][\p{L}\p{N}_]*)\s*;/gu, (w, q, sp, n, i) => (m.slice(i, i + w.length) === w && RX('\\b(?:class|struct)\\s+' + esc(n) + '\\b[^;{]*\\{', 'u').test(m) ? q : w)); }
   const o = KL.lower(code, 'cpp', false, b); if (!o) return null; o.bad = o.bad.filter(x => !/^Vektor objekata klase/.test(x.msg)); if (o.bad.length) throw new JErr('redak ' + lineOf(code, o.bad[0].i) + ': ' + o.bad[0].msg.replace(/\.$/, '')); o.src = code;
   refs(o); const D = self.ZDyn, oo = D.oo, fc = D.force; D.oo = new Map(o.M.map(c => [c.n, c.M.some(m => m.ct)])); D.force = true; let s; try { s = tr(o.code, 'cpp', G, ...r); } finally { D.oo = oo; D.force = fc; }
   return raise(s, b, o);

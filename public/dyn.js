@@ -1951,14 +1951,15 @@ function emit(P, to, from) {
     if (B.t === 'init') { if (CPP) return [ex(a).s + ' = ' + cbr(B)]; if (C) return [ex(a).s + ' = (' + bt(t) + ')' + cbr(B)]; if (PS) return [ex(a).s + ' = ' + cbr(B)]; }
     if (op === '=' && B.t === 'asg' && B.op === '=') {
       if (PS || B.a.ty.k !== t.k || isSt(t) || isTxt(t)) return [...asgS(B), ...asgS({ ...e, b: B.a })];
-      return [ex(a).s + ' = ' + asgS(B)[0]];
+      const y = asgS(B); if (y.length !== 1 || !y[0].startsWith(ex(B.a).s + ' = ')) return [...y, ...asgS({ ...e, b: B.a })];
+      return [ex(a).s + ' = ' + y[0]];
     }
     const L = ex(a).s; if (C && op === '=' && isSt(t) && hasVec(t)) return [L + ' = ' + vv(b, t)];
     if (op === '=') { const v = conv(b, t).s; if (e.a && B.t === 'bin' && PY && B.op !== '%' && ex(B.a).s === L && /^[-+*]$/.test(B.op) && isNum(t) && t.k !== 'char') return [L + ' ' + B.op + '= ' + ex(B.b).s]; return [L + ' = ' + v]; }
     // složena dodjela
     if (HL) {
       const full = { t: 'bin', op: a1, a, b, ty: t.k === 'double' || B.ty.k === 'double' ? DBL : INT, line: e.line };
-      if (PS || t.k === 'char' && !(JV || CS) || a1 === '%' && PY || a1 === '/' && (PY || JS) && isInt(t) || (PY || JS) && t.k === 'int' && B.ty.k === 'double' || (B.ty.k === 'char' && (PY || JS))) return [L + ' = ' + conv(full, t).s];
+      if (PS || t.k === 'char' && !(JV || CS) || a1 === '%' && PY || a1 === '/' && (PY || JS) && isInt(t) || (PY || JS) && t.k === 'int' && B.ty.k === 'double' || (B.ty.k === 'char' && (PY || JS)) || CS && /^[-+*\/]$/.test(a1) && B.ty.k === 'double' && !isPtr(B.ty) && (t.k === 'int' || t.fl && !B.ty.fl && B.t !== 'num')) return [L + ' = ' + conv(full, t).s];
     }
     return [L + ' ' + op + ' ' + (HL ? ari(b) : ex(b)).s];
   };

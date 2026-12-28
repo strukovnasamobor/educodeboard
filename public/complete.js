@@ -525,15 +525,43 @@
     const all = []; for (const p of out) { all.push(p); for (let i = p.length; i > 0 && /=/.test(p[i - 1]); i--) all.push(p.slice(0, i - 1)); }
     return all;
   }
+  // konstruktori ugrađenih tipova: popisi parametara (T, K, V su tipovi iz <…>); || odvaja konstruktore
+  const BCT = {
+    cpp: {
+      string: 'const char *tekst||int n, char znak||const string &s||const string &s, int početak, int n||iterator početak, iterator kraj',
+      vector: 'int n||int n, T x||const vector<T> &v||iterator početak, iterator kraj', list: 'int n||int n, T x||const list<T> &l||iterator početak, iterator kraj', forward_list: 'int n||int n, T x||const forward_list<T> &l||iterator početak, iterator kraj',
+      pair: 'T first, U second', tuple: '*',
+      ifstream: 'const char *naziv||const char *naziv, ios::binary', ofstream: 'const char *naziv||const char *naziv, ios::app||const char *naziv, ios::binary', fstream: 'const char *naziv, ios::in | ios::out||const char *naziv, ios::in | ios::out | ios::binary'
+    },
+    java: {
+      Scanner: 'System.in||new File("naziv")||String tekst', ArrayList: '||int kapacitet||Collection<T> c', LinkedList: '||Collection<T> c', HashMap: '', HashSet: '||Collection<T> c', Random: '||long seed', String: 'String s||char[] znakovi', StringBuilder: '||String s',
+      File: 'String naziv', FileReader: 'String naziv', FileWriter: 'String naziv||String naziv, true', PrintWriter: 'String naziv||new FileWriter("naziv", true)', BufferedReader: 'new FileReader("naziv")||new InputStreamReader(System.in)', BufferedWriter: 'new FileWriter("naziv")', FileInputStream: 'String naziv', FileOutputStream: 'String naziv',
+      Exception: '||String poruka', RuntimeException: '||String poruka', IllegalArgumentException: '||String poruka', ArithmeticException: '||String poruka', IOException: '||String poruka'
+    },
+    cs: {
+      List: '||int kapacitet||IEnumerable<T> c', Dictionary: '', Random: '||int seed', string: 'char znak, int n||char[] znakovi', String: 'char znak, int n||char[] znakovi', StringBuilder: '||string s', StreamReader: 'string naziv', StreamWriter: 'string naziv||string naziv, true', Tuple: '*',
+      Exception: '||string poruka', ArgumentException: '||string poruka', InvalidOperationException: '||string poruka'
+    },
+    js: { Array: '||n||x, y, z', Map: '||[[ključ, vrijednost]]', Set: '||[x, y]', Date: '||godina, mjesec, dan', Error: 'poruka' },
+    ps: { vektor: 'cijeli n||cijeli n, T x||vektor<T> v' }
+  };
+  // [popis popisa parametara] za ugrađeni tip ili null; ta: tekst iz <…>
+  function builtinCtors(lang, n, ta) {
+    const B = BCT[lang], s = B && Object.prototype.hasOwnProperty.call(B, n) ? B[n] : null; if (s === null) return null;
+    const A = ta && ta.trim() ? splitTop(ta).map(x => x.trim()) : [];
+    if (s === '*') return A.length ? [A.map((t, i) => t + ' x' + (i + 1))] : null;
+    const sub = x => A.length ? x.replace(/(?<![\p{L}\p{N}_])[TU](?![\p{L}\p{N}_])/gu, w => A[w === 'T' ? 0 : 1] || w) : x;
+    return s.split('||').map(p => splitTop(sub(p)).map(x => x.trim()).filter(Boolean));
+  }
   // kursor je tik iza ( ili { koja otvara poziv konstruktora: prijedlozi, inače null
   function ctorCall(cm, lang) {
     if (lang === 'c') return null;
     const cur = cm.getCursor(), line = cm.getLine(cur.line), op = line[cur.ch - 1], rest = line.slice(cur.ch);
     if (!(op === '(' || op === '{' && lang === 'cpp') || !/^\s*(?:[)}\];,]|$)/.test(rest)) return null;
     const ty = cm.getTokenAt(cur).type || ''; if (/string|comment/.test(ty)) return null;
-    const src = cm.getValue(), idx = cm.indexFromPos(cur), m = maskSrc(src, lang === 'py'), L = classList(m, lang); if (!L.length) return null;
-    const up = m.slice(0, idx - 1), B = up.slice(-400), own = L.filter(k => k.a <= idx && idx <= k.b).pop(), by = n => L.find(k => k.name === n), cl0 = lang === 'cpp' || lang === 'ps';
-    const NW = lang === 'ps' ? '(?:nov\\p{L}*|dinamički)' : 'new', TA = '(?:\\s*<([^;(){}]*)>)?', R = s => new RegExp(s, 'iu').exec(B);
+    const src = cm.getValue(), idx = cm.indexFromPos(cur), m = maskSrc(src, lang === 'py'), L = classList(m, lang);
+    const up = m.slice(0, idx - 1), B = up.slice(-400), own = L.filter(k => k.a <= idx && idx <= k.b).pop(), by = n => L.find(k => k.name === n) || (BCT[lang] && Object.prototype.hasOwnProperty.call(BCT[lang], n) ? { name: n, tp: [], bi: true } : null), cl0 = lang === 'cpp' || lang === 'ps';
+    const NW = lang === 'ps' ? '(?:nov\\p{L}*|dinamički)' : 'new', TA = '(?:\\s*<([^;(){}]*)>)?', NS = lang === 'cpp' ? '(?:std\\s*::\\s*)?' : '', R = s => new RegExp(s, 'iu').exec(B);
     let k = null, ta = null, q, lvl = 0, decl = false, supr = false;
     const inF = lang === 'py' || insideFn(lang, up, line);
     if (lang !== 'py' && (q = R('(?<![\\p{L}\\p{N}_$])' + NW + '\\s+(' + NM + ')' + TA + '\\s*$'))) { k = by(q[1]); ta = q[2]; }
@@ -547,20 +575,21 @@
         const o = own || by((new RegExp('(' + NM + ')(?:\\s*<[^<>]*>)?\\s*::\\s*' + NM + '\\s*\\([^;{}]*$', 'u').exec(st) || [])[1]); if (!o) return null;
         k = by(q[1]); ta = q[2]; lvl = k === o ? 2 : 1; supr = true;
         if (!k) { for (const c of L) if (new RegExp('(?<![\\p{L}\\p{N}_])' + c.name + '(?:\\s*<([^;(){}]*)>)?\\s+(?:[^;(){}]*,\\s*)?' + q[1] + '\\s*[;,]', 'u').test(o.body)) { k = c; lvl = 0; } }
-      } else if (inF && (q = R('(?<![\\p{L}\\p{N}_$.>:~])(' + NM + ')' + TA + '\\s*$')) && by(q[1])) { k = by(q[1]); ta = q[2]; if (own === k) lvl = 2; }
+      } else if (inF && (q = R('(?<![\\p{L}\\p{N}_$.>:~])(' + NM + ')' + TA + '\\s*$')) && by(q[1]) && !(by(q[1]).bi && (lang === 'py' || !q[2] && !/^string$/.test(q[1])))) { k = by(q[1]); ta = q[2]; if (own === k) lvl = 2; }
       else if (inF && cl0) {
         const s0 = B.slice(Math.max(B.lastIndexOf(';'), B.lastIndexOf('{'), B.lastIndexOf('}')) + 1);
-        q = new RegExp('^\\s*(?:(?:const|static|konstanta|statički|statička)\\s+)*(' + NM + ')' + TA + '\\s+(?:([^;]*),\\s*)?' + NM + '\\s*$', 'u').exec(s0);
+        q = new RegExp('^\\s*(?:(?:const|static|konstanta|statički|statička)\\s+)*' + NS + '(' + NM + ')' + TA + '\\s+(?:([^;]*),\\s*)?' + NM + '\\s*$', 'u').exec(s0);
         if (q && depth0(q[3] || '')) { k = by(q[1]); ta = q[2]; decl = true; if (own === k) lvl = 2; }
       }
     }
-    if (!k || k.abs && !supr) return null;
+    if (!k || k.abs && !supr || k.bi && op === '{' && !/^(?:pair|tuple|[io]?fstream)$/.test(k.name)) return null; // vector<int> v{1, 2} su elementi
     const A = ta ? splitTop(ta).map(x => x.trim()) : [], sub = s => k.tp.reduce((r, t, i) => A[i] ? r.replace(new RegExp('(?<![\\p{L}\\p{N}_])' + t + '(?![\\p{L}\\p{N}_])', 'gu'), () => A[i]) : r, s);
-    const seen = new Set(), out = [];
-    for (const p of ctorsOf(k, L, lang, src, lvl, [k.name])) {
+    if (k.bi && lang === 'java' && !(ta || '').trim()) { const g = /<([^;(){}=]*)>\s*[\p{L}_][\p{L}\p{N}_]*\s*=\s*new\s+[^;=]*$/u.exec(B); if (g) ta = g[1]; }
+    const seen = new Set(), out = [], CT = k.bi ? builtinCtors(lang, k.name, ta) : ctorsOf(k, L, lang, src, lvl, [k.name]); if (!CT) return null;
+    for (const p of CT) {
       const P = p.map(sub), lb = k.name + '(' + P.join(', ') + ')'; if (seen.has(lb)) continue; seen.add(lb);
       // u pozivu mjesto drži tip (Python i JavaScript: ime parametra)
-      const args = P.map(x => { x = x.replace(/=.*$/s, '').trim(); if (lang === 'py' || lang === 'js') return x.replace(/:.*$/s, '').trim(); return x.replace(/^(?:const|final|konstantni|konstanta)\s+/, '').replace(new RegExp('\\s*([*&]?)\\s*' + NM + '\\s*((?:\\[[^\\]]*\\])*)$', 'u'), (w, a, b, i) => i ? a + (b ? '[]' : '') : w).trim() || x; });
+      const args = P.map(x => { x = x.replace(/=.*$/s, '').trim(); if (k.bi && !/^(?:const\s+)?[\p{L}_][^("|]*\s[*&]?[\p{L}_][\p{L}\p{N}_]*$/u.test(x) || k.bi && lang === 'js') return x; if (lang === 'py' || lang === 'js') return x.replace(/:.*$/s, '').trim(); if (k.bi && /^iterator /.test(x)) return x.slice(9); if (k.bi && /\*tekst|\*naziv|^[Ss]tring (?:naziv|tekst|poruka)$/.test(x)) return '"' + /[\p{L}]+$/u.exec(x)[0] + '"'; return x.replace(/^(?:const|final|konstantni|konstanta)\s+/, '').replace(new RegExp('\\s*([*&]?)\\s*' + NM + '\\s*((?:\\[[^\\]]*\\])*)$', 'u'), (w, a, b, i) => i ? a + (b ? '[]' : '') : w).trim() || x; });
       out.push({ label: lb, kind: '', text: lb, snip: true, cls: 'cm-type', ctor: args, bare: decl && op === '(' && !P.length, grp: 0 });
     }
     return out.length ? out : null;
@@ -800,8 +829,9 @@
     const lang = state0lang, t = after(it, lang), next = cm.getLine(to.line).slice(to.ch);
     // new Tocka → new Tocka( ) i popis konstruktora
     if (!next.startsWith('(') && !next.startsWith('<') && (lang === 'py' ? /[=(,\[]\s*$|\breturn\s+$/ : lang === 'ps' ? /(?<![\p{L}\p{N}_])(?:nov\p{L}*|dinamički)\s+$/iu : /\bnew\s+$/).test(cm.getLine(from.line).slice(0, from.ch))) {
-      const k = classList(maskSrc(cm.getValue(), lang === 'py'), lang).find(x => x.name === it.text);
-      if (k && !k.tp.length) { cm.replaceRange(it.text + '()', from, to, '+zbsnip'); cm.setCursor({ line: from.line, ch: from.ch + it.text.length + 1 }); showCtors(cm, lang); return; }
+      const k = classList(maskSrc(cm.getValue(), lang === 'py'), lang).find(x => x.name === it.text), bi = !k && lang !== 'py' && lang !== 'ps' && BCT[lang] && BCT[lang][it.text] !== undefined && !/^(?:List|Dictionary|Tuple|vector|list|forward_list|pair|tuple)$/.test(it.text);
+      if (bi && lang === 'java' && /^(?:ArrayList|LinkedList|HashMap|HashSet)$/.test(it.text)) it.text += '<>';
+      if (k && !k.tp.length || bi) { cm.replaceRange(it.text + '()', from, to, '+zbsnip'); cm.setCursor({ line: from.line, ch: from.ch + it.text.length + 1 }); showCtors(cm, lang); return; }
     }
     // poziv funkcije: ime(?) s mjestom za argumente, ili ime() bez argumenata
     if (t === '()' || t === '(?)') {

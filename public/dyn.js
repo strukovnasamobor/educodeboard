@@ -446,6 +446,12 @@ function parse(src, lang, run, to) {
       if (n === 'back' || n === 'front' || n === 'at') return { t: 'idx', a: e, i: n === 'at' ? a[0] : n === 'front' ? zero(l) : addE({ t: 'len', e: c, ty: INT }, numE(1), l, '-'), ty: CHR, line: l };
       if (n === 'push_back' || n === 'append' && a.length === 1) return { t: 'asg', op: '+=', a: e, b: a[0], ty: STR, line: l };
       if (n === 'pop_back') return { t: 'asg', op: '=', a: e, b: sf('dio', [clone(e), zero(l), addE({ t: 'len', e: clone(e), ty: INT }, numE(1), l, '-')], l, true), ty: STR, line: l };
+      // s.insert(p, x), s.erase(p, n) na zadanom mjestu: spajanje dijelova
+      if ((n === 'insert' && a.length === 2 || n === 'erase' && (a.length === 1 || a.length === 2)) && a[0].ty.k === 'int' && !isPtr(a[0].ty) && !isArr(a[0].ty)) {
+        const len = () => ({ t: 'len', e: clone(e), ty: INT, line: l }), L = sf('dio', [clone(e), zero(l), a[0]], l, true), plus = (x, y) => ({ t: 'bin', op: '+', a: x, b: y, ty: STR, line: l });
+        const R = n === 'insert' ? sf('dio', [clone(e), clone(a[0]), len()], l, true) : a[1] ? sf('dio', [clone(e), addE(clone(a[0]), a[1], l), len()], l, true) : null;
+        return { t: 'asg', op: '=', a: e, b: n === 'insert' ? plus(plus(L, txt(a[1])), R) : R ? plus(L, R) : L, ty: STR, line: l };
+      }
       if (n === 'clear') return { t: 'asg', op: '=', a: e, b: { t: 'str', s: '""', ty: { ...CHR, p: 1, lit: true }, line: l }, ty: STR, line: l };
     }
     if (run) return { t: 'unk', a, ty: /^(substr|append|insert|replace|erase)$/.test(n) ? STR : INT, line: l };
@@ -850,7 +856,7 @@ function parse(src, lang, run, to) {
       if (isArr(t) && t.k === 'vec' && !t.p && OBJT && !run) { let q = { ...t, d: null }; delete q.cn; for (const n of t.d.slice().reverse()) { q = { k: 'vec', p: 0, el: q, dn: n }; } s = declare(name, q); const mk = q => ({ t: 'vfill', n: q.dn, b: q.el.dn ? mk(q.el) : null, ty: clean(q), line: l }); let init = null; if (eat('=')) { init = is('{') ? initList() : asg(); retype(init, q); } items.push({ s, init: init && init.t !== 'init' && init.v && init.v.length ? init : mk(q) }); continue; }
       if (t.k !== 'auto') s = declare(name, t);
       if (s && to === 'pseudo' && t.p && is('=') && is('&', 1) && onlyStar(name)) s.one = true;
-      if (eat('=')) init = is('{') ? initList() : asg(); else if (is('{')) init = initList(); else if (is('(')) { i++; if (isV(t) && !run) { const a = args(); init = vecC(t, a, l); } else { init = asg(); while (eat(',')) asg(); need(')'); } }
+      if (eat('=')) init = is('{') ? initList() : asg(); else if (is('{')) init = initList(); else if (is('(')) { i++; if (isSt(t) && !isPtr(t) && !isArr(t) && P.structs.get(t.s).pr && !run) { const a = args(); init = a.length === 2 ? { t: 'init', v: a, line: l } : a.length === 1 ? a[0] : bad('pair ima dva člana', l); } else if (isV(t) && !run) { const a = args(); init = vecC(t, a, l); } else { init = asg(); while (eat(',')) asg(); need(')'); } }
       if (!run && init && init.ty && init.t === 'lam') { if (t.k !== 'auto') bad('lambdu spremi u varijablu tipa auto', l); const L = lift(init, name); declare(name, ty('lam'), { lam: L.f, caps: L.cs }); if (items.length || is(',')) bad('lambdu ' + name + ' zapiši u zasebnoj naredbi', l); return { t: 'many', b: [], line: l }; }
       if (!run && init && init.ty && (init.ty.it !== undefined || t.it !== undefined)) { const q = toIt(init, l); if (strip(init).t === 'vm') { s = t.k === 'auto' ? declare(name, IT(q.c)) : s; if (t.k !== 'auto') s.type = IT(q.c); return { t: 'many', b: [{ t: 'expr', e: strip(init), line: l }, { t: 'decl', items: [{ s, init: strip(init).k }], line: l }], line: l }; } const nt = IT(q.c, init.ty.rev ? { rev: true } : {}); if (t.k !== 'auto') s.type = nt; init = { ...q.i, ty: nt }; }
       if (t.k === 'auto') { s = declare(name, { ...init.ty, cn: false, lit: false }); if (run && AU && init.ty.k !== 'unk' && init.ty.k !== 'vec' && init.ty.k !== 'lam' && init.ty.p >= t.p && !isArr(init.ty) && !(init.ty.lit && !t.p) && !/^(stream|void|null)$/.test(init.ty.k)) note(AU.pos, AU.end, clean({ ...init.ty, p: init.ty.p - t.p })); }
@@ -2769,6 +2775,8 @@ self.ZDyn = {
     const m = mask(code); if (/^(c|cpp|pseudo)$/.test(from) && /(?:^|[;{}])\s*[\p{L}_][\p{L}\p{N}_]*\s*\*+\s*[\p{L}_][\p{L}\p{N}_]*\s*=\s*&\s*[^;,()\n]*(?:[.\[]|->)/mu.test(m)) return true;
     if (from !== 'c' && from !== 'cpp') return false;
     if (from === 'cpp' && this.algs(m)) return true;
+    // radnje s tekstom koje stari prevoditelj ne prevodi: s.substr(1, 2), s.find("a") …
+    if (from === 'cpp' && /\bstring\b/.test(m) && /\.\s*(?:substr|find|at|back|front|empty|push_back|pop_back|clear|append|insert|erase)\s*\(/.test(m)) return true;
     // referenca na element, člana ili strukturu (int &r = a[i]; U &x = u[1];)
     const ref = [...m.matchAll(/(?:^|[;{}(])\s*(?:const\s+)?([A-Za-z_]\w*)\s*&\s*\w+\s*=\s*([^;=][^;]*);/gm)].some(x => /[.\[]|->/.test(x[2]) || !/^(int|double|float|char|bool|string|long|short|unsigned|auto|return)$/.test(x[1]) && x[1] !== 'return');
     if (from === 'cpp' && ref) return true;

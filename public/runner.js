@@ -357,8 +357,9 @@ self.__zbStringLoad = rt => {
   rt.regFunc((r, _, x) => mkStr(rt, /float|double/.test(rt.makeTypeString(x.t)) ? x.v.toFixed(6) : String(x.v)), 'global', 'to_string', [rt.intTypeLiteral], T);
   rt.regFunc((r, _, x) => { const n = parseInt(S(x), 10); if (isNaN(n)) rt.raiseException('stoi: „' + S(x) + '” nije broj'); return I(n); }, 'global', 'stoi', [T], rt.intTypeLiteral);
   rt.regFunc((r, _, x) => { const n = parseFloat(S(x)); if (isNaN(n)) rt.raiseException('stod: „' + S(x) + '” nije broj'); return rt.val(rt.primitiveType('double'), n); }, 'global', 'stod', [T], rt.primitiveType('double'));
-  // string("abc"), string(3, '*'), string()
-  rt.regFunc((r, _, x, c) => mkStr(rt, !x ? '' : c && !rt.isPointerType(x.t) ? String.fromCharCode(c.v).repeat(Math.max(0, x.v)) : c && rt.isPointerType(x.t) ? x.v.target.slice(x.v.position, c.v.position).map(z => String.fromCharCode(z.v)).join('') : S(x)), 'global', '__zbstr', ['?'], T);
+  // string("abc"), string(3, '*'), string(); string(s, od, koliko), string("abc", koliko)
+  const sSub = (x, c, n) => { if (isStrT(x.t) || n) { const t = S(x); if (c.v < 0 || c.v > t.length) rt.raiseException('string: početak ' + c.v + ' je izvan teksta duljine ' + t.length); return t.slice(c.v, n ? c.v + Math.max(0, n.v) : undefined); } return S(x).slice(0, Math.max(0, c.v)); };
+  rt.regFunc((r, _, x, c, n) => mkStr(rt, x && c && !rt.isPointerType(c.t) && (isStrT(x.t) || rt.isPointerType(x.t) || rt.isArrayType(x.t)) ? sSub(x, c, n) : !x ? '' : c && !rt.isPointerType(x.t) ? String.fromCharCode(c.v).repeat(Math.max(0, x.v)) : c && rt.isPointerType(x.t) ? x.v.target.slice(x.v.position, c.v.position).map(z => String.fromCharCode(z.v)).join('') : S(x)), 'global', '__zbstr', ['?'], T);
   // getline(cin, s)
   const cin = rt.scope[0].variables.cin;
   if (cin) rt.regFunc((r, _, c, s) => {

@@ -1357,6 +1357,22 @@ function zbStrCtor(code) {
   for (const i of ins.reverse()) code = code.slice(0, i).replace(/[ \t]+$/, '') + ' = string' + code.slice(i);
   return code;
 }
+// dio teksta kao konstruktor: string s(t, 1, 2) → t.substr(1, 2); string("abcdef", 3) → string("abcdef").substr(0, 3)
+function zbStrSub(code) {
+  if (!/\bstring\b[^;()]*\(/.test(code)) return code;
+  const N = new Set([...zbMaskC(code).matchAll(/\bstring\s*&?\s+&?([A-Za-z_]\w*)(?!\w)(?!\s*\()/g)].map(m => m[1])); for (const m of zbMaskC(code).matchAll(/\bstring\s+([A-Za-z_]\w*)\s*\((?=\s*["\w])/g)) N.add(m[1]);
+  const re = /(?<![\w<.])(?:std\s*::\s*)?string\s*\(/g, m0 = zbMaskC(code), has = /\bstring\s*(?:[A-Za-z_]\w*\s*)?\(\s*(?:"_*"|[A-Za-z_]\w*)\s*,/.test(m0); if (!has) return code;
+  let c = zbStrCtor(code), ch = false;
+  for (let from = 0, g = 0; g < 2000; g++) {
+    const m = zbMaskC(c); re.lastIndex = from; const x = re.exec(m); if (!x) break;
+    const o = x.index + x[0].length, A = []; let d = 1, i = o, a = o; for (; i < m.length && d; i++) { if ('([{'.includes(m[i])) d++; else if (')]}'.includes(m[i])) d--; else if (m[i] === ',' && d === 1) { A.push(c.slice(a, i).trim()); a = i + 1; } }
+    A.push(c.slice(a, i - 1).trim()); from = o; if (d || A.length < 2 || A.length > 3) continue;
+    const lit = /^"(?:[^"\\\n]|\\.)*"$/.test(A[0]), v = N.has(A[0]); if (!lit && !v) continue;
+    const S = lit ? 'string(' + A[0] + ')' : A[0], t = lit && A.length === 2 ? S + '.substr(0, ' + A[1] + ')' : S + '.substr(' + A.slice(1).join(', ') + ')';
+    c = c.slice(0, x.index) + t + c.slice(i); from = x.index + S.length; ch = true;
+  }
+  return ch ? c : code;
+}
 // poziv s dva argumenta: name(a, b) → f(a, b); zagrade i tekst se poštuju
 function zbCall2(code, re, f, one) {
   for (let from = 0, g = 0; g < 5000; g++) {

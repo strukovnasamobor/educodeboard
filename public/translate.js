@@ -5016,6 +5016,8 @@ function translate(code, from, to, old) {
   const F = from === 'ps' ? 'pseudo' : from, TO = to === 'ps' ? 'pseudo' : to;
   if (F === TO) return code;
   if (F === 'cpp' && typeof zbStrSub === 'function') code = zbStrSub(code);
+  // C: _vector_int s pomoćnim funkcijama → vector<int>; ako se tako ne može prevesti, prevodi se kako je napisano
+  if (F === 'c' && self.ZDyn && self.ZDyn.liftC && /\b_vector_\w/.test(code)) { const v = self.ZDyn.liftC(code); if (v !== null) try { return translate(v, from, to, old); } catch (e) { self.ZDyn.lerr = e; } }
   // program s datotekama: fio.js
   if (self.ZFio && usesFiles(F, code)) return self.ZFio.translate(code, F, TO, translate);
   if (!self.ZDef || defBusy || !self.ZDef.has(code, F)) return translate0(code, from, to, old);
@@ -5052,5 +5054,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31m' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31n' };
 })();

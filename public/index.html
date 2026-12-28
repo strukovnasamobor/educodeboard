@@ -1231,9 +1231,9 @@ function makeCode(lang, code, input = '') {
     '<button class="ib2 stp" title="Korak po korak (Alt + Enter)" aria-label="Korak po korak">' + STEP + '<span class="tx">Korak po korak</span></button>' +
     '<span class="sc"><button class="ib2 stop" data-s="exit" title="Zaustavi izvođenje (Alt + Pause)" aria-label="Zaustavi">' + STOP + '<span class="tx">Zaustavi</span></button>' +
     '<button class="ib2" data-s="prev" title="Natrag: jedan korak (Alt + ←), prvi korak (Alt + Home)" aria-label="Natrag">' + SPREV + '<span class="tx">Natrag</span></button>' +
+    '<button class="ib2" data-s="next" title="Naprijed: jedan korak (Alt + →), zadnji korak (Alt + End)" aria-label="Naprijed"><span class="tx">Naprijed</span>' + SNEXT + '</button>' +
     '<button class="ib2" data-s="up" title="Prethodni: korak natrag bez ulaska u funkcije (Alt + ↑)" aria-label="Prethodni">' + SUP + '<span class="tx">Prethodni</span></button>' +
     '<button class="ib2" data-s="down" title="Sljedeći: korak naprijed bez ulaska u funkcije (Alt + ↓)" aria-label="Sljedeći"><span class="tx">Sljedeći</span>' + SDOWN + '</button>' +
-    '<button class="ib2" data-s="next" title="Naprijed: jedan korak (Alt + →), zadnji korak (Alt + End)" aria-label="Naprijed"><span class="tx">Naprijed</span>' + SNEXT + '</button>' +
     '<button class="ib2 pri" data-s="end" title="Izvedi do kraja i izađi (Ctrl + Enter ili Shift + Enter)" aria-label="Nastavi"><span class="tx">Nastavi</span>' + PLAY + '</button></span>' +
     '<select aria-label="Programski jezik">' +
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>' + (k === 'ps' ? '<option value="dijag">Dijagram toka</option>' : '')).join('') +

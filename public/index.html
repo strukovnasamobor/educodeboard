@@ -147,18 +147,18 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .cb[data-lang=py]{--lc:var(--py)}.cb[data-lang=cpp]{--lc:var(--cpp)}.cb[data-lang=c]{--lc:var(--c)}.cb[data-lang=java]{--lc:var(--java)}.cb[data-lang=js]{--lc:var(--js)}.cb[data-lang=ps]{--lc:var(--ps)}.cb[data-lang=cs]{--lc:var(--cs)}
 .cm-s-zb .cm-operator-word{color:#c586c0;font-weight:600}
 /* prijedlozi koda */
-#zac{position:fixed;z-index:60;min-width:280px;max-width:min(600px,92vw);background:#1b1f24;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 12px 32px #000a;font:15px/1.35 "JetBrains Mono",Consolas,monospace;color:#d4d4d4}
+#zac{position:fixed;z-index:60;min-width:min(18.6em,92vw);max-width:min(40em,96vw);background:#1b1f24;border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 12px 32px #000a;font:max(11.5px,calc(var(--fs)*.68))/1.35 "JetBrains Mono",Consolas,monospace;color:#d4d4d4}
 #zac[hidden]{display:none}
-#zac .zl{max-height:min(320px,45vh);overflow:auto}
-#zac .zi{display:flex;align-items:baseline;gap:18px;padding:4px 9px;border-radius:6px;white-space:nowrap}
+#zac .zl{max-height:min(21.4em,45vh);overflow:auto}
+#zac .zi{display:flex;align-items:baseline;gap:1.2em;padding:.27em .6em;border-radius:6px;white-space:nowrap}
 #zac .zi.zc{white-space:normal}#zac .zi.zc .zn{padding-left:1.2em;text-indent:-1.2em;overflow-wrap:anywhere}
-@media (pointer:coarse){#zac .zi{padding:10px 12px}#zac{font-size:16px}}
+@media (pointer:coarse){#zac .zi{padding:10px 12px}#zac{font-size:max(13px,calc(var(--fs)*.73))}}
 #zac .zi.on{background:#243243}
 #zac .zn b{font-weight:800;text-decoration:underline;text-underline-offset:3px}
-#zac .zk{margin-left:auto;color:var(--mut);font:12.5px Roboto,system-ui,sans-serif}
+#zac .zk{margin-left:auto;color:var(--mut);font:.83em Roboto,system-ui,sans-serif}
 #zac .zi.on .zk{color:#b8c2cc}
-#zac .zf{color:var(--mut);font:11.5px Roboto,system-ui,sans-serif;padding:5px 9px 2px;border-top:1px solid var(--line);margin-top:4px}
-#zac kbd{font:600 11px Roboto,system-ui,sans-serif;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--ink)}
+#zac .zf{color:var(--mut);font:.77em Roboto,system-ui,sans-serif;padding:5px 9px 2px;border-top:1px solid var(--line);margin-top:4px}
+#zac kbd{font:600 .95em Roboto,system-ui,sans-serif;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--ink)}
 .CodeMirror .zph{background:#ffd23c26;outline:1px dashed #ffd23c99;border-radius:2px}
 #lm{position:fixed;z-index:20;min-width:240px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 12px 32px #000a;font-size:16px}
 #lm[hidden]{display:none}
@@ -716,6 +716,7 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 <script src="izp.js"></script>
 <script src="upt.js"></script>
 <script src="red.js"></script>
+<script src="lam.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
 <script src="flow.js"></script>
@@ -3547,7 +3548,7 @@ let fs = store.get('fs', EMB ? 14 : 22); // ugrađeni prikaz počinje najmanjim 
 function setFs(v) {
   const ctr = centerAnchor(), a = ctr ? null : topAnchor();
   fs = Math.max(14, Math.min(44, v)); document.documentElement.style.setProperty('--fs', fs + 'px'); store.set('fs', fs);
-  requestAnimationFrame(() => { refresh(); layoutAll(); ZFlow.renderAll(); if (ctr) keepCenter(ctr); else keepAnchor(a); paintSoon(); });
+  requestAnimationFrame(() => { refresh(); layoutAll(); ZFlow.renderAll(); if (ctr) keepCenter(ctr); else keepAnchor(a); paintSoon(); document.dispatchEvent(new Event('scroll')); });
 }
 /* pri A− / A+: pravokutnik koda koji je bio centriran na vidljivom dijelu ploče ostaje centriran */
 function centerAnchor() {

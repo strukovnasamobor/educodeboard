@@ -340,6 +340,11 @@ function lower0(code, lang, run, ag) {
       if (!x && f.dm === 1 && f.def !== undefined && /^\s*\{/.test(f.def)) { const L = dex(c, f.def).trim().slice(1, -1).split(/,(?=(?:[^"']*["'][^"']*["'])*[^"']*$)(?![^(]*\))/).map(v => v.trim()).filter(Boolean), N = +f.N || 0; L.forEach((v, i) => O.push('_this->' + mf(f) + '[' + i + '] = ' + v + ';')); if (N > L.length) { if (N - L.length > 20) O.push(...loopN(f.N, (PS ? 'ako je _i >= ' + L.length + ' onda { ' : 'if (_i >= ' + L.length + ') { ') + '_this->' + mf(f) + '[_i] = ' + zero({ ...f, dm: 0 }) + '; }')); else for (let i = L.length; i < N; i++) O.push('_this->' + mf(f) + '[' + i + '] = ' + zero({ ...f, dm: 0 }) + ';'); } continue; }
       if (x && f.dm) { say(x.j, 'Polje ' + f.n + ' u listi inicijalizacije zasad nije podržano.'); continue; }
       if (o && (o.cts.length)) { const L = x ? args(x.o, x.z) : [], q = pick(o, L, x ? x.j : at.get((m.nm || c.h).i)); if (q === 0) { if (o.dtor) ; O.push(setv(f, pcs(T[x.o].e, T[x.z].i))); continue; } if (!q) continue; if (RP && x) argz(x.o, x.z, q.rf); const A = [x ? pcs(T[x.o].e, T[x.z].i).trim() : '', ...more(o, q, L.length)].filter(Boolean); O.push(fnn(o, q) + '(&_this->' + mf(f) + A.map(a => ', ' + a).join('') + ');'); continue; }
+      // v(n, 1), v(n): vektor zadane duljine
+      if (x && !f.p && /^ve[ck]tor\s*</i.test(f.ty.trim()) && S(x.o) === '(' && x.z > x.o + 1 && S(x.o + 1) !== '{') {
+        const L = args(x.o, x.z), num = () => { for (let j = x.o + 1; j < x.z; j++) { if (/^[-+*\/%()]$/.test(S(j)) || /^\d+$/.test(S(j))) continue; const p = id(j) && m.P.find(p => p.n === S(j)); if (!p || /[<*]/.test(p.ty)) return false; } return true; };
+        if (L.length > 1 || num()) { O.push('_this->' + mf(f) + ' = ' + f.ty.trim() + '(' + pcs(T[x.o].e, T[x.z].i).trim() + ');'); continue; }
+      }
       if (x) O.push(setv(f, x.z === x.o + 1 ? zero(f) : pcs(T[x.o].e, T[x.z].i).trim())); else if (f.def !== undefined) O.push(setv(f, dex(c, f.def))); }
     return O; };
   for (const c of C.values()) for (const m of c.cts) m.pro = prol(c, m);
@@ -624,12 +629,21 @@ function run(code, lang) {
   const nm = s => String(s).replace(/(?<![\p{L}\p{N}_])_this(?![\p{L}\p{N}_])/gu, TH).replace(/(?<![\p{L}\p{N}_])_ref_(?=[\p{L}\p{N}_])/gu, '');
   // broj elemenata za delete[] i pomoćni pokazivač ne prikazuju se
   const arr = v => (v.includes('_array_size') ? v.replace(/,? ?"?_array_size"?: (?:\?|-?\d+)/g, '') : v).replace(/ &_[pt](?:\[\d+\])?$/, '');
+  // lista inicijalizacije konstruktora: svaki atribut je svoj korak; s.il = naziv, s.l = redak u kojem piše
+  const ilNm = t0 => { const t = t0.replace(/\(\*_this\)\./g, '_this->'), m = /^[\p{L}_][\p{L}\p{N}_]*__konstruktor(?:_\d+)?\(\s*(?:&_this->([\p{L}_][\p{L}\p{N}_]*)|_this(?=\s*[,)]))/u.exec(t); if (m) return (m[1] || t.replace(/__konstruktor[\s\S]*$/, '')).replace(/^_public_/, ''); const a = /^_this->([\p{L}_][\p{L}\p{N}_]*)\s*=[^=]/u.exec(t); return a ? a[1] : null; };
+  const ilAt = (l, n) => { let on = false; for (let k = l; k <= Math.min(src.length, l + 12); k++) { let t = (src[k - 1] || '').replace(/"(?:[^"\\]|\\.)*"|\/\/.*$/g, w => ' '.repeat(w.length)); if (!on) { const m = /\)\s*:(?!:)|^\s*:(?!:)/.exec(t); if (!m) { if (/[{;]\s*$/.test(t)) return 0; continue; } on = true; t = t.slice(m.index + m[0].length); } if (new RegExp('(?<![\\p{L}\\p{N}_])' + n + '\\s*[({]', 'u').test(t.replace(/(?<=\))\s*\{.*$/, ''))) return k; if (/^\s*\{|\)\s*\{/.test(t)) return 0; } return 0; };
+  const PSI = new Map(); if (PS && o.map) for (let k = 2; k < dst.length; k++) if (/__konstruktor(?:_\d+)?\([^{}]*\)\s*$/.test(dst[k - 1]) && /^\s*\{\s*$/.test(dst[k] || '')) for (let j = k + 2; j <= dst.length && o.map[j] === o.map[k + 1]; j++) { const n = ilNm((dst[j - 1] || '').trim()), l = n && ilAt(o.map[k], n); if (l) PSI.set(j, [n, l]); }
+  const vfix = V => V.filter(x => !HID.has(String(x[2] || '').replace(/ #\d+$/, '')) && !/^\*?(?:_ref_)?(?:_i|_j|_r|_n0|_o|_temp\d+)$/.test(x[0])).map(x => { const y = [...x], sv = SV.get(String(y[0]).replace(/^\*/, '')); if (sv && !y[2]) { y[0] = y[0].replace(/[^*]+$/, () => sv[0]); y[2] = sv[1]; if (typeof y[1] === 'string') y[1] = arr(y[1]); return y; } if (typeof y[1] === 'string') y[1] = arr(y[1]); const rf = /^\*?_ref_/.test(y[0]); y[0] = rf ? y[0].replace(/^\*?_ref_/, '') : nm(y[0]); if (typeof y[1] === 'string' && y[3]) y[1] = nm(y[1]); y[2] = lab(y[2]); return y; });
+  let ilP = null; const ilD = [];
   const step = s => {
+    if (PS && s.r && PSI.size) { const x = PSI.get(s.l); if (x) s = { ...s, l: seen.get(x[1]) || s.l, r: s.r.map(y => (PSI.has(y[0]) ? [seen.get(PSI.get(y[0])[1]) || y[0], ...y.slice(1)] : y)) }; }
+    { let q = null; if (PS) q = !s.r && PSI.get(s.l); else if (s.r && ilD[s.d] && ilD[s.d][0] === s.l) { const [w, y] = ilD[s.d]; s = { ...s, l: y, r: s.r.map(x => (x[0] === w ? [y, ...x.slice(1)] : x)) }; } else if (s.il) { const n = ilNm(s.il); q = n && [n, ilAt(s.l, n)]; const d = s.dp !== undefined ? s.dp : s.d; ilD[d] = q && q[1] ? [s.l, q[1]] : null; if (!q || !q[1]) { q = null; delete s.il; if (ilP && ilP.l === s.l && ilP.d === d && !ilP.n) return null; } ilP = { l: s.l, d, n: q ? q[0] : '' }; } else ilP = null;
+      if (q) { s.il = q[0]; s.l = q[1]; if (s.v) s.v = vfix(s.v); return s; } }
     if (VL.size) { if (VL.has(s.l)) { if (s.r) lastV = s.r[s.r.length - 1][1]; return null; } if (s.r) { s.r = s.r.map(x => (VH.has(x[1]) ? (lastV ? [x[0], lastV, ...x.slice(2)] : null) : x)).filter(x => x && !VL.has(x[0])); if (!s.r.length) delete s.r; } if (s.v) s.v = s.v.filter(x => !VH.has(String(x[2] || '').replace(/ #\d+$/, ''))); }
     if (HL.has(s.l) && !s.r) return null; if (s.r) { s.r = s.r.filter(x => !HL.has(x[0])); if (!s.r.length) { delete s.r; if (HL.has(s.l)) return null; } }
     if (s.r) { s.r = s.r.filter(x => !HID.has(x[1])).map(x => [x[0], lab(x[1]), ...x.slice(2).map((v, i) => (i && typeof v === 'string' ? arr(v) : v))]); if (!s.r.length) delete s.r; }
     if (o.map) { if (s.l) { const n = ln(s.l); if (seen.get(n) !== s.l && !s.r) return null; s.l = n; } if (s.r) s.r = s.r.map(x => [ln(x[0]), ...x.slice(1)]); }
-    if (s.v) s.v = s.v.filter(x => !HID.has(String(x[2] || '').replace(/ #\d+$/, '')) && !/^\*?(?:_ref_)?(?:_i|_j|_r|_n0|_o|_temp\d+)$/.test(x[0])).map(x => { const y = [...x], sv = SV.get(String(y[0]).replace(/^\*/, '')); if (sv && !y[2]) { y[0] = y[0].replace(/[^*]+$/, () => sv[0]); y[2] = sv[1]; if (typeof y[1] === 'string') y[1] = arr(y[1]); return y; } if (typeof y[1] === 'string') y[1] = arr(y[1]); const rf = /^\*?_ref_/.test(y[0]); y[0] = rf ? y[0].replace(/^\*?_ref_/, '') : nm(y[0]); if (typeof y[1] === 'string' && y[3]) y[1] = nm(y[1]); y[2] = lab(y[2]); return y; });
+    if (s.v) s.v = vfix(s.v);
     return s;
   };
   const RF = new Map([...F].map(([k, v]) => [v, k]));

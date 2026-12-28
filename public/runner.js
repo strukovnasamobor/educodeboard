@@ -2361,6 +2361,13 @@ function headerParts(text) {
   }
   return parts.length ? parts : null;
 }
+// pretvoreni konstruktor „… K__konstruktor(…) { _this->a = a; _this->b = b;”: [redni broj, tekst] naredbe u stupcu
+function ilStmt(t, col) {
+  const m = /^(.*?__konstruktor(?:_\d+)?\([^{}]*\)\s*\{)\s*\S/.exec(t); if (!m || col < m[1].length || /;.*__konstruktor/.test(m[1])) return null;
+  let d = 0, q = null, k = 0, a = m[1].length;
+  for (let i = a; i < t.length; i++) { const c = t[i]; if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; } if (c === '"' || c === "'") q = c; else if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--; else if (c === ';' && !d) { if (col <= i) return [k, t.slice(a, i).trim()]; k++; a = i + 1; } }
+  return null;
+}
 const MAXSTEPS = 5000;
 /* ---------- promjena varijable u tablici tijekom izvođenja korak po korak ----------
    izmjena {k, n, f, v}: u koraku k varijabla n (funkcija f, '' = glavni program) dobiva vrijednost v,
@@ -3113,13 +3120,15 @@ function traceCpp0(code, input, steps, TP) {
     return any;
   };
   const mb = blocks.filter(([a, b, dpt]) => dpt === 0 && a >= mainLine).sort((x, y) => x[0] - y[0])[0];
-  let last = '', guard = 0, lastV = [], prevLine = mb ? mb[0] : mainLine;
+  let last = '', ilLast = null, guard = 0, lastV = [], prevLine = mb ? mb[0] : mainLine;
   for (;;) {
     if (++guard > MAXSTEPS * 8 || steps.length >= MAXSTEPS) throw { __stop: true };
     const nn = d.nextNode();
     if (nn) {
       const dp = depth();
-      if (/Statement|^Declaration$/.test(nn.type || '') || lineAt[dp] !== nn.sLine) rsAt[dp] = null;
+      // lista inicijalizacije konstruktora ( : a(a), b(b) ): naredba iz pretvorenog retka
+      const il = KLV ? ilStmt(lines[nn.sLine - 1] || '', nn.sColumn - 1) : null, ilk = il ? dp + '|' + nn.sLine + '|' + il[0] : null, ilSame = ilk === ilLast; ilLast = ilk;
+      if (ilk && !ilSame || /Statement|^Declaration$/.test(nn.type || '') || lineAt[dp] !== nn.sLine) rsAt[dp] = null;
       lineAt[dp] = nn.sLine; lineAt.length = dp + 1;
       // ostatak istog izraza nakon vraćene vrijednosti (npr. drugi poziv): bez dodatnog koraka
       if (rsAt[dp]) { let r; try { r = d.next(); } catch (x) { if (!x || x.__exit === undefined) throw x; r = { v: x.__exit }; } if (r !== false) { steps.push({ l: 0, v: lastV, o: sinkLen, i: cpos() }); return; } continue; }
@@ -3140,11 +3149,11 @@ function traceCpp0(code, input, steps, TP) {
       let p;
       const hp = headerParts(lines[nn.sLine - 1] || ''), col = nn.sColumn - 1;
       if (hp) { const k = hp.findIndex(([a, b]) => col >= a && col <= b); if (k >= 0) p = k; }
-      const key = nn.sLine + '|' + p + JSON.stringify(v);
+      const key = nn.sLine + '|' + p + (il ? 'i' + il[0] : '') + JSON.stringify(v);
       // dijelovi iste naredbe u istom retku (npr. cin >> a >> b;) ne dobivaju svoj korak
       const isSt = /Statement|^Declaration$/.test(nn.type || ''), pv = steps[steps.length - 1];
-      const same = !isSt && pv && !pv.r && pv.l === nn.sLine && pv.p === p && pv.dp === dp;
-      if (key !== last && !same) { const v2 = applyEdits() ? ordered(frameVars()) : v; steps.push({ l: nn.sLine, v: v2, o: sinkLen, p, i: cpos(), dp }); last = nn.sLine + '|' + p + JSON.stringify(v2); lastV = v2; }
+      const same = !isSt && (!il || ilSame) && pv && !pv.r && pv.l === nn.sLine && pv.p === p && pv.dp === dp;
+      if (key !== last && !same) { const v2 = applyEdits() ? ordered(frameVars()) : v; steps.push({ l: nn.sLine, v: v2, o: sinkLen, p, i: cpos(), dp, ...(il ? { il: il[1] } : {}) }); last = nn.sLine + '|' + p + (il ? 'i' + il[0] : '') + JSON.stringify(v2); lastV = v2; }
     }
     let r; try { r = d.next(); } catch (x) { if (!x || x.__exit === undefined) throw x; r = { v: x.__exit }; }
     if (r !== false) {

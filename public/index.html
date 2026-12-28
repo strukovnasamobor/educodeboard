@@ -2866,6 +2866,12 @@ function pyParts(text) {
   if (c < 0 || !text.slice(c + 1).trim() || /^\s*#/.test(text.slice(c + 1))) return null;
   return { kw: m[2], parts: [[m[0].length, c], [c + 1, text.length]], meta: [{ kw: m[2], n: 1, k: 0 }, { kw: 'body', n: 1, k: 0 }] };
 }
+// dio liste inicijalizacije: P(…) : a(a), b(b) → raspon „b(b)”
+function ilPart(t, n) {
+  const c = /\)\s*:(?!:)/.exec(t), f = c ? c.index + 1 : 0, m = new RegExp('(?<![\\p{L}\\p{N}_])' + n + '\\s*[({]', 'u').exec(t.slice(f)); if (!m) return null;
+  const a = f + m.index; let d = 0; for (let i = a + m[0].length - 1; i < t.length; i++) { if ('({'.includes(t[i])) d++; else if (')}'.includes(t[i]) && !--d) return [a, i + 1]; }
+  return null;
+}
 function headerParts(text, lang) {
   if (lang === 'py') return pyParts(text);
   // sva zaglavlja for/while u retku (i ugniježđena petlja u istom retku): dijelovi redom
@@ -3084,13 +3090,14 @@ function showStep(el, k, quiet) {
     T.hl = s.l - 1;
     cm.addLineClass(T.hl, 'background', 'zb-cur'); cm.addLineClass(T.hl, 'gutter', 'zb-curg');
     const hp = s.p !== undefined && s.p !== null ? headerParts(cm.getLine(T.hl), el.dataset.lang) : null;
-    const part = hp && hp.parts[s.p];
     const txt = cm.getLine(T.hl);
+    const ilp = s.il ? ilPart(txt, s.il) : null, part = ilp || hp && hp.parts[s.p];
     let a = 0, b = txt.length;
     if (part) {
       [a, b] = part;
-      const mt = hp.meta ? hp.meta[s.p] : { kw: hp.kw, n: hp.parts.length, k: s.p };
-      partName = mt.kw === 'body' ? 'tijelo petlje' : mt.kw === 'for' && mt.n === 1 ? 'sljedeći element' : (PARTNAME[mt.n] || [])[mt.k] || '';
+      if (ilp) partName = 'lista inicijalizacije: ' + s.il;
+      const mt = ilp ? {} : hp.meta ? hp.meta[s.p] : { kw: hp.kw, n: hp.parts.length, k: s.p };
+      if (!ilp) partName = mt.kw === 'body' ? 'tijelo petlje' : mt.kw === 'for' && mt.n === 1 ? 'sljedeći element' : (PARTNAME[mt.n] || [])[mt.k] || '';
     }
     while (a < b && /\s/.test(txt[a])) a++;
     while (b > a && /\s/.test(txt[b - 1])) b--;

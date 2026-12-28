@@ -231,7 +231,7 @@
     if (M) for (const n of fns) mcand.add(n);
     const bad = new Set();
     for (const j of new Set(unkT)) {
-      const n = s(j); if (tyKnown(n) || /^[A-Z]$|^T[A-Z]\w*$/.test(n) || (CC && has(lib, n))) continue;
+      const n = s(j); if (tyKnown(n) || /^[A-Z]$|^T[A-Z]\w*$/.test(n) || (CC && has(lib, n)) || (CC && !C && fns.has(n) && /^>/.test(s(j + 1)))) continue;
       const b = near(n, types, pt, [...kw], cl), low = /^[a-zčćšđž]/.test(n);
       if (b || CC || low) { bad.add(n); flag(j, 'Tip ' + Q(n) + ' nije poznat.' + hint(b)); }
     }

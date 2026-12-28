@@ -20,6 +20,12 @@
       vec: list('size():int; push_back(T); pop_back(); empty():bool; clear(); front():T; back():T; at(i):T; insert(gdje, T) => insert(@.begin() + ?, ?); erase(gdje) => erase(@.begin() + ?); erase(od, do) => erase(@.begin() + ?, @.begin() + ?); resize(n); emplace_back(T); assign(n, T); swap(vector); reserve(n); capacity():int; ' + IT),
       lis: list('push_back(T); push_front(T); pop_back(); pop_front(); size():int; empty():bool; front():T; back():T; clear(); insert(gdje, T):T*; erase(gdje):T*; erase(od, do):T*; sort(); sort(usporedba); reverse(); remove(T); remove_if(uvjet); unique(); merge(list); splice(gdje, list); swap(list); emplace_back(T); emplace_front(T); assign(n, T); resize(n); ' + IT),
       fli: list('push_front(T); pop_front(); empty():bool; front():T; clear(); insert_after(gdje, T):T*; erase_after(gdje):T*; before_begin():T*; begin():T*; end():T*; sort(); sort(usporedba); reverse(); remove(T); remove_if(uvjet); unique(); merge(forward_list); splice_after(gdje, forward_list); swap(forward_list); emplace_front(T); emplace_after(gdje, T):T*; assign(n, T); resize(n)'),
+      stk: list('push(T); pop(); top():T; empty():bool; size():int; emplace(T); swap(stack)'),
+      que: list('push(T); pop(); front():T; back():T; empty():bool; size():int; emplace(T); swap(queue)'),
+      prq: list('push(T); pop(); top():T; empty():bool; size():int; emplace(T); swap(priority_queue)'),
+      deq: list('push_back(T); push_front(T); pop_back(); pop_front(); front():T; back():T; size():int; empty():bool; at(i):T; clear(); insert(gdje, T) => insert(@.begin() + ?, ?); erase(gdje) => erase(@.begin() + ?); resize(n); emplace_back(T); emplace_front(T); assign(n, T); swap(deque); ' + IT),
+      mst: list('insert(T); erase(T):int; erase(gdje) => erase(@.find(?)); count(T):int; find(T):T*; size():int; empty():bool; clear(); lower_bound(T):T*; upper_bound(T):T*; ' + IT),
+      mmp: list('insert({K, V}) => insert({?, ?}); erase(K):int; count(K):int; find(K):pair<K, V>*; equal_range(K); size():int; empty():bool; clear(); lower_bound(K):pair<K, V>*; upper_bound(K):pair<K, V>*; begin():pair<K, V>*; end():pair<K, V>*'),
       arr: list('size():int; empty():bool; fill(T); front():T; back():T; at(i):T; swap(array); ' + IT),
       pair: list('first:K; second:V'),
       map: list('insert({K, V}) => insert({?, ?}); erase(K):int; count(K):int; find(K); at(K):V; size():int; empty():bool; clear(); begin():pair<K, V>*; end():pair<K, V>*; rbegin():pair<K, V>*; rend():pair<K, V>*'),
@@ -324,6 +330,7 @@
       if (S.has(h)) return ['S', h];
       if (/^(string|String|str)$/.test(h)) return [F0.string, {}];
       if (h === 'forward_list' && lang === 'cpp') return [F0.fli, { T: A[0] }];
+      if (lang === 'cpp') { const k = { stack: 'stk', queue: 'que', priority_queue: 'prq', deque: 'deq', multiset: 'mst' }[h]; if (k) return [F0[k], { T: A[0] }]; if (h === 'multimap') return [F0.mmp, { K: A[0], V: A[1] }]; }
       if (h === 'list' && lang === 'cpp') return [F0.lis, { T: A[0] }];
       if (/^(vector|vektor|ArrayList|List|LinkedList|list|Array)$/.test(h)) return [F0.vec, { T: A[0] }];
       if (h === 'array' && lang === 'cpp') return [F0.arr, { T: A[0] }];

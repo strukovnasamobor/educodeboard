@@ -17,7 +17,7 @@ importScripts('names.js');
 importScripts('files.js');
 importScripts('konst.js');
 importScripts('stat.js');
-importScripts('izn.js', 'oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js', 'zad.js', 'lis.js', 'mapr.js', 'upt.js');
+importScripts('izn.js', 'oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js', 'zad.js', 'lis.js', 'mapr.js', 'upt.js', 'red.js');
 // preopterećene funkcije dobivaju zasebne nazive samo tijekom izvođenja; poruke i koraci nose prave
 let OVB = null, UPV = false; const post0 = self.postMessage; self.postMessage = (m, ...r) => { if (m && m.t === 'trace' && m.steps && UPV) for (const s of m.steps) if (s.v) s.v = s.v.filter(x => !/^\*?_zu[nri]$/.test(x[0])); return post0.call(self, OVB && m && m.t !== 'out' ? OVB(m) : m, ...r); };
 let IZJ = false; // Java i C# s iznimkama: provjera indeksa polja
@@ -141,13 +141,13 @@ onmessage = async e => {
   let { code, input } = e.data;
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang;
   const SRC0 = IZS = code;
-  { let z = null; try { if (lang === 'pseudo' && self.ZMapR.has(code)) { const q = self.ZMapR.run(code); if (!e.data.check) code = q; } UPV = lang === 'cpp' && self.ZUpt.has(code); if (lang === 'cpp') code = self.ZUpt.prep(code, self.ZIzn.has(code, lang) || e.data.check); z = self.ZIzn.run(code, lang); } catch (x) { if (!x || !x.izn) throw x;
+  { let z = null; try { if (lang === 'pseudo' && self.ZMapR.has(code)) { const q = self.ZMapR.run(code); if (!e.data.check) code = q; } UPV = lang === 'cpp' && self.ZUpt.has(code); if (lang === 'cpp') code = self.ZUpt.prep(self.ZRed.prep(code), self.ZIzn.has(code, lang) || e.data.check); z = self.ZIzn.run(code, lang); } catch (x) { if (!x || !x.izn) throw x;
       const m = String(x.message).replace(/ \(redak (\d+)\)$/, ''), l = +(/ \(redak (\d+)\)$/.exec(x.message) || [0, 1])[1], M = m[0].toUpperCase() + m.slice(1) + '.';
       if (e.data.check) { const L = code.split('\n')[l - 1] || '', c = L.search(/\S|$/); postMessage({ t: 'check', id: e.data.id, errs: [{ l, c, c2: Math.max(c + 1, tokEnd(L, c)), msg: M }], py: lang === 'py' }); return; }
       const em = 'Redak ' + l + ': ' + M; if (e.data.trace) postMessage({ t: 'trace', steps: [], out: '', err: em, need: false, ee: null }); else { postMessage({ t: 'start' }); err(em); } postMessage({ t: 'done', ok: false, ms: 0 }); return; }
     IZJ = /^(?:java|cs)$/.test(lang) && self.ZIzn.has(code, lang); IZ = !!z && /^(?:c|cpp|pseudo)$/.test(lang); IZM = z && z.map || null; { const N = [...Object.keys(self.ZIzn.STD), ...Object.values(self.ZIzn.PSB)].filter(n => !new RegExp('(?:class|struct|klasa)\\s+' + n + '(?![\\p{L}\\p{N}_])', 'u').test(code)); IZH = IZ ? N : null; } self.ZIzn.set(z && z.H, lang === 'pseudo'); if (z) code = z.code; }
   { const z = self.ZZad.run(code, lang, e.data.check); if (z) code = z; }
-  const LE = lang === 'cpp' ? self.ZLis.check(code) : []; // list: l[i], it + 1 … ne prevode se ni u pravom C++-u
+  const LE = lang === 'cpp' ? [...self.ZRed.lib(code), ...self.ZLis.check(code)] : []; // list: l[i], it + 1 … ne prevode se ni u pravom C++-u
   // promjena konstante: program se ne pokreće (JavaScript to javlja tek kad dođe do te naredbe)
   if (!e.data.check && lang !== 'js') {
     const KL = self.ZKlase.run(code, lang), kc = KL ? KL.code : code, B = (KL && KL.err[0]) || (B0 => (B0 && KL ? KL.pos(B0) : B0))(self.ZKonst.check(kc, lang)[0] || self.ZStat.check(kc, lang)[0]) || LE[0];
@@ -826,8 +826,8 @@ const VRE = /__zbv\d+c?\b/g;
 const vecText = s => (self.__zbVecs ? String(s).replace(VRE, n => { const d = self.__zbVecs.find(q => q.name === n.replace(/c$/, '')); return d ? d.text : n; }).replace(/__zbbr\b/g, '{ … }').replace(/__zbn\b/g, 'size') : s);
 const ALGS = 'sort|stable_sort|partial_sort|nth_element|reverse|min_element|max_element|minmax_element|count|count_if|find|find_if|find_if_not|accumulate|fill|fill_n|iota|copy|copy_if|copy_n|unique|remove|remove_if|replace|replace_if|binary_search|lower_bound|upper_bound|next_permutation|prev_permutation|for_each|all_of|any_of|none_of|transform|is_sorted|rotate|equal|swap_ranges|merge|partition|stable_partition|adjacent_find|partial_sum|inner_product|adjacent_difference|generate|distance|advance|next|prev|begin|end|size';
 // spremnici koje program koristi: map i set samo uz odgovarajuće zaglavlje
-const cpCt = m => { const i = [...m.matchAll(/#[ \t]*include[ \t]*<[ \t]*(map|set|unordered_map|unordered_set|bits)\b/g)].map(x => x[1]), a = i.includes('bits'), own = n => new RegExp('\\b(?:class|struct)\\s+' + n + '\\b').test(m);
-  return ['vector', 'array', 'list', 'forward_list', ...(a || i.includes('map') ? ['map', 'multimap'] : []), ...(a || i.includes('set') ? ['set', 'multiset'] : []), ...(a || i.includes('unordered_map') ? ['unordered_map'] : []), ...(a || i.includes('unordered_set') ? ['unordered_set'] : [])].filter(n => !own(n)).join('|'); };
+const cpCt = m => { const i = [...m.matchAll(/#[ \t]*include[ \t]*<[ \t]*(map|set|unordered_map|unordered_set|queue|stack|deque|bits)\b/g)].map(x => x[1]), a = i.includes('bits'), own = n => new RegExp('\\b(?:class|struct)\\s+' + n + '\\b').test(m);
+  return ['vector', 'array', 'list', 'forward_list', ...(a || i.includes('map') ? ['map', 'multimap'] : []), ...(a || i.includes('set') ? ['set', 'multiset'] : []), ...(a || i.includes('unordered_map') ? ['unordered_map'] : []), ...(a || i.includes('unordered_set') ? ['unordered_set'] : []), ...(a || i.includes('queue') ? ['queue', 'priority_queue'] : []), ...(a || i.includes('stack') ? ['stack'] : []), ...(a || i.includes('deque') || i.includes('queue') || i.includes('stack') ? ['deque'] : [])].filter(n => !own(n)).join('|'); };
 function cppVec(code) {
   self.__zbVecs = null;
   let m = maskC(code);
@@ -861,16 +861,19 @@ function cppVec(code) {
     let n = null, el = norm(inner);
     if (/(?:map|set)$/.test(kind)) { // map<K, V>: elementi su parovi poredani po ključu; set<K>: poredani elementi
       const A = []; let d = 0, c = ''; for (const h of el) { if (h === '<' || h === '(') d++; else if (h === '>' || h === ')') d--; if (h === ',' && !d) { A.push(norm(c)); c = ''; } else c += h; } A.push(norm(c));
-      const mp = /map$/.test(kind), K = A[0].replace(/^const /, ''), vv = mp ? (A[1] || '').replace(/^struct /, '').replace(/^size_t$/, 'int') : null, cp = A[mp ? 2 : 1]; let ds = false;
-      if (cp) { const g = /^greater\s*<[^<>]*(?:<[^<>]*>)?\s*>$/.test(cp); if (!g && !/^less\s*</.test(cp)) throw new Error('0:1 ' + kind + ' s vlastitom usporedbom nije podržan (samo less i greater)'); ds = g; }
-      const e2 = mp ? 'pair<' + K + ', ' + vv + '>' : K; let q = V.find(z => z.el === e2 && z.l === kind && z.ds === ds);
-      if (!q) { const sh = t => t.replace(VRE, z => V.find(q => q.name === z).text); V.push(q = { name: '__zbv' + V.length, el: e2, n: null, l: kind, mp, st: !mp, un: /^unordered/.test(kind), mu: /multi/.test(kind), ds, k: K, vv, text: kind + '<' + sh(K) + (mp ? ', ' + sh(vv) : '') + (ds ? ', greater<' + sh(K) + '>' : '') + '>' }); }
+      const mp = /map$/.test(kind), K = A[0].replace(/^const /, ''), vv = mp ? (A[1] || '').replace(/^struct /, '').replace(/^size_t$/, 'int') : null, cp = A[mp ? 2 : 1]; let ds = false, cf;
+      if (cp) { const g = /^greater\s*<[^<>]*(?:<[^<>]*>)?\s*>$/.test(cp); if (!g && !/^less\s*</.test(cp)) { if (/^unordered/.test(kind) || !/^\w+$/.test(cp)) throw new Error('0:1 ' + kind + ': usporedba može biti less, greater ili struktura s operatorom ()'); cf = cp; } ds = g; }
+      const e2 = mp ? 'pair<' + K + ', ' + vv + '>' : K; let q = V.find(z => z.el === e2 && z.l === kind && z.ds === ds && z.cf === cf);
+      if (!q) { const sh = t => t.replace(VRE, z => V.find(q => q.name === z).text); V.push(q = { name: '__zbv' + V.length, el: e2, n: null, l: kind, mp, st: !mp, un: /^unordered/.test(kind), mu: /multi/.test(kind), ds, cf, k: K, vv, text: kind + '<' + sh(K) + (mp ? ', ' + sh(vv) : '') + (cf ? ', ' + cf : ds ? ', greater<' + sh(K) + '>' : '') + '>' }); }
       return q.name;
     }
+    let ds, cf; if (/^(?:queue|stack|priority_queue)$/.test(kind)) { // drugi argument je spremnik, treći usporedba
+      const A = []; let d = 0, c = ''; for (const h of el) { if (h === '<' || h === '(') d++; else if (h === '>' || h === ')') d--; if (h === ',' && !d) { A.push(norm(c)); c = ''; } else c += h; } A.push(norm(c)); el = A[0];
+      if (kind === 'priority_queue') { const cp = A[2] || ''; if (/^greater\s*</.test(cp)) ds = true; else if (cp && !/^less\s*</.test(cp)) { if (!/^\w+$/.test(cp)) throw new Error('0:1 priority_queue: usporedba može biti less, greater ili struktura s operatorom ()'); cf = cp; } } }
     if (kind === 'array') { const j = el.lastIndexOf(','); n = norm(el.slice(j + 1)); el = norm(el.slice(0, j)); }
     el = el.replace(/^const /, '').replace(/^struct /, '').replace(/^size_t$/, 'int');
-    const l = /list$/.test(kind) && kind; let d = V.find(q => q.el === el && q.n === n && q.l === l);
-    if (!d) { const show = el.replace(VRE, z => V.find(q => q.name === z).text); V.push(d = { name: '__zbv' + V.length, el, n, l, text: kind + '<' + show + (n !== null ? ', ' + n : '') + '>' }); }
+    const l = /list$|^(?:queue|stack|priority_queue|deque)$/.test(kind) && kind; let d = V.find(q => q.el === el && q.n === n && q.l === l && q.ds === ds && q.cf === cf);
+    if (!d) { const show = el.replace(VRE, z => V.find(q => q.name === z).text); V.push(d = { name: '__zbv' + V.length, el, n, l, ds, cf, ad: /queue$|^stack$/.test(kind), text: kind + '<' + show + (n !== null ? ', ' + n : '') + (ds || cf ? ', vector<' + show + '>, ' + (cf || 'greater<' + show + '>') : '') + '>' }); }
     return d.name;
   };
   for (let from = 0; ; ) {
@@ -955,7 +958,7 @@ function cppVec(code) {
   for (const h of m.matchAll(/\b(\w+)\s*\(([^;{}()]*)\)\s*(?:const\s*)?[{;]/g)) { const ps = h[2].split(',').map(p => (/^\s*(?:const\s+)?(__zbv\d+)c?\b\s*&?\s*\w*/.exec(p) || [])[1] || null); if (ps.some(Boolean) && !fP[h[1]]) fP[h[1]] = ps; }
   for (const f in fP) for (let from = 0; ; ) { const re = new RegExp('(?<![\\w.])' + f + '\\s*\\(', 'g'); re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1; from = o; const c = close(o); if (c < 0) continue; const ps = split(o + 1, c); for (let i = ps.length - 1; i >= 0; i--) { const s = ws(ps[i][0]); if (fP[f][i] && m[s] === '{') cut(s, close(s) + 1, IL(fP[f][i]) + br(s + 1, close(s)).trim() + ')'); } }
   // v.push_back({…}), v.insert(it, {…}), m[i].push_back({…})
-  if (V.length) for (let from = 0; ; ) { const re = /\.\s*(push_back|insert|insert_after|assign|push_front|resize|emplace_back|emplace|insert_or_assign|find|count|erase|at)\s*\(/g; re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1; from = o; const c = close(o); if (c > 0 && /\{/.test(m.slice(o, c))) cut(o + 1, c, br(o + 1, c)); }
+  if (V.length) for (let from = 0; ; ) { const re = /\.\s*(push_back|push|insert|insert_after|assign|push_front|resize|emplace_back|emplace|insert_or_assign|find|count|erase|at)\s*\(/g; re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1; from = o; const c = close(o); if (c > 0 && /\{/.test(m.slice(o, c))) cut(o + 1, c, br(o + 1, c)); }
   for (let from = 0; ; ) { const re = /\b(?:max|min)\s*\(\s*\{/g; re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1, c = close(o); from = o; if (c < 0) continue; cut(o, c + 1, '__zbbr(' + code.slice(o + 1, c) + ')'); }
   // vidi li se deklaracija s mjesta a na mjestu b (blokovi i parametri)
   const vis = (a, b) => { let d = 0, p = 0; for (let k = a; k < b; k++) { const c = m[k]; if (c === '(') p++; else if (c === ')') { if (--p < 0) { while (k < b && m[k] !== '{' && m[k] !== ';') k++; if (m[k] === ';') return false; const e = close(k); return e < 0 || e > b; } } else if (c === '{') d++; else if (c === '}' && --d < 0) return false; } return true; };
@@ -1023,18 +1026,21 @@ self.__zbVecLoad = rt => {
       }
       if (L.length === 1) return conv(L[0], tn); if (!L.length) return def(tn); err('{ … } nije vrijednost tipa ' + vecText(tn));
     }
-    if (by[tn]) { if (!isV(x.t) || (x.t.name !== tn && (by[x.t.name].el !== by[tn].el || by[x.t.name].l !== by[tn].l))) err('vrijednost nije ' + by[tn].text); const c = copy(x); c.t = T[tn]; return c; }
+    if (by[tn]) { if (!isV(x.t) || (x.t.name !== tn && (by[x.t.name].el !== by[tn].el || by[x.t.name].l !== by[tn].l || by[x.t.name].ds !== by[tn].ds))) err('vrijednost nije ' + by[tn].text); const c = copy(x); c.t = T[tn]; return c; }
     if (/^(pair|tuple)\b/.test(tn)) return rt.__zbPairConv(x, tn);
     if (tn === 'string') return mkStr(rt, strOf(rt, x));
     if (rt.isClassType(x.t)) { if (!isS(x.t) || x.t.name !== tn) err('vrijednost ' + (isS(x.t) ? x.t.name : vecText(x.t.name)) + ' ne može u vector<' + vecText(tn) + '>'); return copy(x); }
     const t = tyOf(tn), c = rt.cast(t, x); return rt.isPointerType(t) ? { t: c.t, v: c.v, left: false } : rt.val(t, c.v);
   };
   // map i set: elementi poredani po ključu, bez ponavljanja (unordered_: redom dodavanja)
-  const keyE = (d, e) => (d.mp ? e.v.members.first : e), kcmp = (d, a, b) => (d.ds ? -1 : 1) * cmp(a, b);
+  const keyE = (d, e) => (d.mp ? e.v.members.first : e), kcmp = (d, a, b) => (d.cf ? (callF(d.cf, a, b) ? -1 : callF(d.cf, b, a) ? 1 : 0) : (d.ds ? -1 : 1) * cmp(a, b)), ksam = (d, a, b) => (d.cf ? !kcmp(d, a, b) : eqv(a, b));
   const kpos = (d, a, k) => { if (d.un) { const i = a.findIndex(e => eqv(keyE(d, e), k)); return i < 0 ? [a.length, false] : [i, true]; } let i = 0; while (i < a.length && kcmp(d, keyE(d, a[i]), k) < 0) i++; return [i, i < a.length && !kcmp(d, keyE(d, a[i]), k)]; };
   const upos = (d, a, k) => { let i = 0; while (i < a.length && kcmp(d, keyE(d, a[i]), k) <= 0) i++; return i; };
   const mnorm = (d, a) => { const R = []; for (const e of a) { const k = keyE(d, e); if (d.mu) R.splice(upos(d, R, k), 0, e); else { const [i, h] = kpos(d, R, k); if (!h) R.splice(i, 0, e); } } return R; };
-  const wrap = (d, a) => ({ t: T[d.name], v: { members: {}, a: d.mp !== undefined ? mnorm(d, a) : a }, left: false });
+  // priority_queue: elementi stoje redom kojim izlaze (prvi je top)
+  const pbef = (d, x, y) => (d.cf ? callF(d.cf, y, x) : (d.ds ? -1 : 1) * cmp(x, y) > 0), pput = (d, a, e) => { let i = a.length; while (i > 0 && pbef(d, e, a[i - 1])) i--; a.splice(i, 0, e); }, pnorm = (d, a) => { const R = []; for (const e of a) pput(d, R, e); return R; };
+  const callF = (n, x, y) => { let f; try { f = rt.readVar(n); } catch { err('usporedba ' + n + ' nije struktura s operatorom ()'); } return !!(self.__zbCall(rt, f, tl(x), tl(y)) || {}).v; };
+  const wrap = (d, a) => ({ t: T[d.name], v: { members: {}, a: d.mp !== undefined ? mnorm(d, a) : d.l === 'priority_queue' ? pnorm(d, a) : a }, left: false });
   const lim = n => { if (!(n >= 0) || n > 2e6) err('neispravna duljina vectora: ' + n); return n; };
   const N = d => (d.n === null ? null : lim(/^\d+$/.test(d.n) ? +d.n : rt.readVar(d.n).v));
   const isIt = x => !!(x && x.t && rt.isPointerType(x.t) && x.v && Array.isArray(x.v.target));
@@ -1074,7 +1080,9 @@ self.__zbVecLoad = rt => {
     rbegin: s => rt.val(rt.arrayPointerType(tyOf(by[s.t.name].el), s.v.a.length), rt.makeArrayPointerValue(rvs(s), 0)), rend: s => rt.val(rt.arrayPointerType(tyOf(by[s.t.name].el), s.v.a.length), rt.makeArrayPointerValue(rvs(s), s.v.a.length)),
     crbegin: s => M.rbegin(s), crend: s => M.rend(s)
   };
-  const cmp0 = rt.__zbCmp, cmp = (a, b) => { if (isV(a.t) && isV(b.t)) { const x = a.v.a, y = b.v.a; for (let i = 0; i < Math.min(x.length, y.length); i++) { const c = cmp(x[i], y[i]); if (c) return c; } return x.length - y.length; } if (isS(a.t) || isS(b.t)) err('struktura ' + (isS(a.t) ? a : b).t.name + ' nema usporedbu <; zadaj funkciju usporedbe'); return cmp0(a, b); };
+  const cmp0 = rt.__zbCmp, cmp = (a, b) => { if (isV(a.t) && isV(b.t)) { const x = a.v.a, y = b.v.a; for (let i = 0; i < Math.min(x.length, y.length); i++) { const c = cmp(x[i], y[i]); if (c) return c; } return x.length - y.length; } if (isS(a.t) || isS(b.t)) { const n = (isS(a.t) ? a : b).t.name; for (const fn of ['_' + n + '_operator_lt', n + '__operator_lt']) { let f; try { f = rt.readVar(fn); } catch { continue; }
+      const L = (p, q) => (fn[0] === '_' ? !!(self.__zbCall(rt, f, tl(p), tl(q)) || {}).v : opl(f, p, q)); return L(a, b) ? -1 : L(b, a) ? 1 : 0; } } if (isS(a.t) || isS(b.t)) err('struktura ' + (isS(a.t) ? a : b).t.name + ' nema usporedbu <; zadaj funkciju usporedbe ili operator<'); return cmp0(a, b); };
+  const opl = (f, p, q) => { const r = f.__zbRef; f.__zbRef = false; try { const P = x => rt.val(rt.normalPointerType(x.t), rt.makeNormalPointerValue(x)); return !!(self.__zbCall(rt, f, P(p), tl(q)) || {}).v; } finally { f.__zbRef = r; } };
   rt.__zbCmp = cmp;
   const op = f => ({ default: f }), cm = f => op((r, a, b) => { if (!isV(b.t)) err('vector se može usporediti samo s vectorom'); return B(f(cmp(a, b))); });
   const eqv = (a, b) => { if (isV(a.t)) return isV(b.t) && a.v.a.length === b.v.a.length && a.v.a.every((x, i) => eqv(x, b.v.a[i])); return cmp(a, b) === 0; };
@@ -1139,13 +1147,14 @@ self.__zbVecLoad = rt => {
     size: ML.size, empty: ML.empty, begin: ML.begin, end: ML.end, cbegin: ML.cbegin, cend: ML.cend, rbegin: ML.rbegin, rend: ML.rend, clear: ML.clear, max_size: ML.max_size,
     at: (s, k) => { noM(s, 'at'); const [i, h] = kpos(D(s), s.v.a, kc(s, k)); if (!h) err('at: ključ ' + String(rt.makeValueString(kc(s, k))) + ' ne postoji'); return s.v.a[i].v.members.second; },
     find: (s, k) => { const [i, h] = kpos(D(s), s.v.a, kc(s, k)); return it(s, h ? i : s.v.a.length); },
-    count: (s, k) => { const q = kc(s, k); return I(s.v.a.filter(e => eqv(keyE(D(s), e), q)).length); }, contains: (s, k) => B(kpos(D(s), s.v.a, kc(s, k))[1]),
+    count: (s, k) => { const q = kc(s, k); return I(s.v.a.filter(e => ksam(D(s), keyE(D(s), e), q)).length); }, contains: (s, k) => B(kpos(D(s), s.v.a, kc(s, k))[1]),
     lower_bound: (s, k) => { if (D(s).un) err(D(s).l + ' nema naredbu lower_bound'); return it(s, kpos(D(s), s.v.a, kc(s, k))[0]); }, upper_bound: (s, k) => { if (D(s).un) err(D(s).l + ' nema naredbu upper_bound'); return it(s, upos(D(s), s.v.a, kc(s, k))); },
     insert: (s, ...A) => { const d = D(s); if (A.length === 2 && isIt(A[0]) && isIt(A[1]) && A[0].v.target !== s.v.a) { for (const x of rng(A[0], A[1], 'insert')) mput(s, elc(s, x)); return; } if (A.length === 2) return mput(s, elc(s, A[1]))[0];
       const x = A[0]; if (isB(x.t) && (d.st && !/^(pair|tuple|__zbv)/.test(d.el) || d.mp && x.v.items.length && x.v.items.every(q => isB(q.t) || isPT(q.t)))) { x.v.items.forEach(q => mput(s, elc(s, q))); return; } const [i, n] = mput(s, elc(s, x)); return d.mu ? i : IB(i, n); },
     emplace: (s, ...x) => { const d = D(s), [i, n] = mput(s, d.mp && x.length === 2 ? mel(s, x[0], x[1]) : elc(s, x[0])); return d.mu ? i : IB(i, n); }, try_emplace: (s, k, v) => IB(...mput(s, mel(s, k, v))),
     insert_or_assign: (s, k, v) => { noM(s, 'insert_or_assign'); const [i, h] = kpos(D(s), s.v.a, kc(s, k)); if (h) { const e = s.v.a[i].v.members.second; e.v = conv(v, D(s).vv).v; return IB(it(s, i), false); } return IB(...mput(s, mel(s, k, v))); },
-    erase: (s, p, q) => { if (isIt(p) && (p.v.target === s.v.a || p.v.target.__del || !/\*$|^string$/.test(D(s).k))) { const k = lpos(s, p, 'erase', !!q); return del(s, k, q ? Math.max(0, lpos(s, q, 'erase', true) - k) : 1); } let n = 0; const k = kc(s, p); for (let i = s.v.a.length - 1; i >= 0; i--) if (eqv(keyE(D(s), s.v.a[i]), k)) { del(s, i, 1); n++; } return I(n); },
+    erase: (s, p, q) => { if (isIt(p) && (p.v.target === s.v.a || p.v.target.__del || !/\*$|^string$/.test(D(s).k))) { const k = lpos(s, p, 'erase', !!q); return del(s, k, q ? Math.max(0, lpos(s, q, 'erase', true) - k) : 1); } let n = 0; const k = kc(s, p); for (let i = s.v.a.length - 1; i >= 0; i--) if (ksam(D(s), keyE(D(s), s.v.a[i]), k)) { del(s, i, 1); n++; } return I(n); },
+    equal_range: (s, k) => { const d = D(s); if (d.un) err(d.l + ' nema naredbu equal_range'); const q = kc(s, k); return { t: rt.__zbPairT, v: { members: { first: lv(it(s, kpos(d, s.v.a, q)[0])), second: lv(it(s, upos(d, s.v.a, q))) } }, left: false }; },
     swap: (s, o) => { const x = s.v.a.slice(), y = o.v.a.slice(); mut(s, y, o, x); }
   };
   const HMP = { ...H, 'o(=)': op((r, l, x) => { if (!l.left) err('lijevo od = mora biti varijabla'); const c = conv(x, l.t.name); mut(l, c.v.a); return l; }),
@@ -1161,8 +1170,16 @@ self.__zbVecLoad = rt => {
   });
   for (const n of ['at', 'capacity', 'reserve', 'shrink_to_fit', 'data', 'fill']) ML[n] = () => err('list nema naredbu ' + n);
   const HL = { ...H, 'o(=)': op((r, l, x) => { if (!l.left) err('lijevo od = mora biti varijabla'); const c = conv(x, l.t.name); mut(l, c.v.a); return l; }) }; meth(HL, ML);
+  // stack, queue, priority_queue i deque
+  const nad = (s, w) => { if (!s.v.a.length) err(w + '(): ' + D(s).l + ' je prazan; prije toga provjeri empty()'); }, no1 = (k, L, t) => Object.fromEntries(L.split(' ').map(n => [n, () => err(k + ' nema naredbu ' + n + '()' + (t || ''))]));
+  const AD = { size: M.size, empty: M.empty, swap: (s, o) => { if (!isV(o.t) || by[o.t.name].l !== D(s).l) err('swap: očekuje se ' + D(s).l); M.swap(s, o); } }, NX = 'clear begin end push_back pop_back push_front pop_front insert erase at';
+  const MSt = { ...AD, ...no1('stack', NX + ' front back'), push: (s, x) => { s.v.a.push(elc(s, x)); }, emplace: (s, ...x) => { s.v.a.push(one(s, x)); }, top: s => { nad(s, 'top'); return s.v.a[s.v.a.length - 1]; }, pop: s => { nad(s, 'pop'); s.v.a.pop(); } };
+  const MQu = { ...AD, ...no1('queue', NX + ' top'), push: MSt.push, emplace: MSt.emplace, front: s => { nad(s, 'front'); return s.v.a[0]; }, back: s => { nad(s, 'back'); return s.v.a[s.v.a.length - 1]; }, pop: s => { nad(s, 'pop'); s.v.a.shift(); } };
+  const MPq = { ...AD, ...no1('priority_queue', NX + ' front back'), push: (s, x) => { pput(D(s), s.v.a, elc(s, x)); }, emplace: (s, ...x) => { pput(D(s), s.v.a, one(s, x)); }, top: s => { nad(s, 'top'); const e = copy(s.v.a[0]); e.left = !!isS(e.t); return e; }, pop: MQu.pop };
+  const MDq = { ...M, ...no1('deque', 'push pop top capacity reserve data'), front: MQu.front, back: MQu.back, push_front: (s, x) => { s.v.a.unshift(elc(s, x)); }, emplace_front: (s, ...x) => { s.v.a.unshift(one(s, x)); }, pop_front: s => { nad(s, 'pop_front'); s.v.a.shift(); }, pop_back: s => { nad(s, 'pop_back'); s.v.a.pop(); } };
+  const HAD = {}; for (const [k, m] of [['stack', MSt], ['queue', MQu], ['priority_queue', MPq], ['deque', MDq]]) { HAD[k] = { ...H }; if (k !== 'deque') HAD[k]['o([])'] = op(() => err(k + ' nema operator []: dostupan je samo ' + (k === 'queue' ? 'front() i back()' : 'top()'))); meth(HAD[k], m); }
   for (const d of V) {
-    for (const s of ['', 'c']) rt.types[rt.getTypeSignature(T[d.name + s])] = { father: 'object', cConstructor(r, v) { v.v = mk(d, []).v; }, handlers: d.mp !== undefined ? HMP : d.l ? HL : H };
+    for (const s of ['', 'c']) rt.types[rt.getTypeSignature(T[d.name + s])] = { father: 'object', cConstructor(r, v) { v.v = mk(d, []).v; }, handlers: d.mp !== undefined ? HMP : HAD[d.l] || (d.l ? HL : H) };
     rt.regFunc((r, _, ...a) => mk(d, a), 'global', d.name + '_mk', ['?'], T[d.name]); rt.regFunc((r, _, ...a) => il(d, a), 'global', d.name + '_il', ['?'], T[d.name]);
   }
   rt.types[rt.getTypeSignature(BR)] = { father: 'object', cConstructor() {}, handlers: {} };
@@ -1603,7 +1620,7 @@ function loadCpp() {
     add('back_inserter', (r, _, x) => { const p = ptr(x, true); p.v.bi = x; return p; });
   } };
   // sva zaglavlja s algoritmima i spremnicima učitavaju iste funkcije; tipovi vector i array registriraju se uz strukture
-  for (const k of ['vector', 'array', 'list', 'forward_list', 'map', 'set', 'unordered_map', 'unordered_set', 'numeric', 'functional', 'iterator', 'random']) if (!self.JSCPP.includes[k]) self.JSCPP.includes[k] = { load(rt) { self.JSCPP.includes.algorithm.load(rt); self.__zbStructLoad(rt); } };
+  for (const k of ['vector', 'array', 'list', 'forward_list', 'map', 'set', 'unordered_map', 'unordered_set', 'queue', 'stack', 'deque', 'numeric', 'functional', 'iterator', 'random']) if (!self.JSCPP.includes[k]) self.JSCPP.includes[k] = { load(rt) { self.JSCPP.includes.algorithm.load(rt); self.__zbStructLoad(rt); } };
   { const al = self.JSCPP.includes.algorithm.load; self.JSCPP.includes.algorithm.load = function (rt) { if (self.__zbVecNeed && self.__zbHasIo && !rt.__zbIo) self.JSCPP.includes.iostream.load(rt); al.call(this, rt); self.__zbStructLoad(rt); }; }
   self.__zbLibs();
 }

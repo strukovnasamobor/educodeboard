@@ -18,7 +18,7 @@ self.ZLib = (function () {
     vector: 'vector', array: 'array', utility: 'pair make_pair swap', tuple: 'tuple make_tuple get tie',
     algorithm: 'sort stable_sort partial_sort nth_element reverse min max min_element max_element minmax_element clamp swap iter_swap swap_ranges count count_if find find_if find_if_not all_of any_of none_of for_each transform fill fill_n generate copy copy_if copy_n unique remove remove_if replace replace_if rotate random_shuffle merge equal is_sorted adjacent_find binary_search lower_bound upper_bound next_permutation prev_permutation partition',
     numeric: 'accumulate iota gcd lcm inner_product partial_sum adjacent_difference',
-    map: 'map', set: 'set', unordered_map: 'unordered_map', unordered_set: 'unordered_set',
+    map: 'map multimap', set: 'set multiset', queue: 'queue priority_queue', stack: 'stack', deque: 'deque', unordered_map: 'unordered_map', unordered_set: 'unordered_set',
     functional: 'function greater less', limits: 'numeric_limits'
   };
   const CN = { cmath: 'math.h', cctype: 'ctype.h', cstring: 'string.h', cstdlib: 'stdlib.h', cstdio: 'stdio.h', ctime: 'time.h', climits: 'limits.h', cfloat: 'float.h', cassert: 'assert.h' };

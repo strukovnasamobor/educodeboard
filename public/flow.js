@@ -18,9 +18,12 @@
     do: { name: 'Petlja činiti … dok je', def: 'a > 0' },
     brk: { name: 'Prekid petlje (break)', def: '' },
     cnt: { name: 'Nastavak petlje (continue)', def: '' },
+    try: { name: 'Pokušaj … uhvati (iznimke)', def: '' },
+    cat: { name: 'Uhvati iznimku (vrsta i ime)', def: 'greška e' },
+    fin: { name: 'Konačno (izvodi se uvijek)', def: '' },
     blk: { name: 'Blok { … }: varijable u njemu vrijede do kraja bloka', def: '' }
   };
-  const ORDER = ['decl', 'in', 'out', 'op', 'if', 'for', 'while', 'do', 'brk', 'cnt'];
+  const ORDER = ['decl', 'in', 'out', 'op', 'if', 'for', 'while', 'do', 'brk', 'cnt', 'try'];
   const ICON = {
     decl: '<rect x="2" y="5" width="20" height="14"/><path d="M5 5v14"/>',
     in: '<path d="M2 5h20l-4 14H6z"/>',
@@ -31,13 +34,14 @@
     while: '<path d="M12 3l10 9-10 9-10-9z"/>',
     do: '<path d="M12 3l10 9-10 9-10-9z"/>',
     brk: '<circle cx="12" cy="12" r="8" fill="#e5484d" stroke="#e5484d"/>',
-    cnt: '<circle cx="12" cy="12" r="8" fill="#2f9e5b" stroke="#2f9e5b"/>'
+    cnt: '<circle cx="12" cy="12" r="8" fill="#2f9e5b" stroke="#2f9e5b"/>',
+    try: '<rect x="2" y="4" width="12" height="16" stroke-dasharray="3 2"/><path d="M14 8h4v3M15 11h7v5h-7z"/>'
   };
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const ctx2d = document.createElement('canvas').getContext('2d');
   const FONT = '"JetBrains Mono", Consolas, monospace';
   // ugrađene funkcije pseudokoda i ključne riječi: za njih se ne stvara nova funkcija
-  const BUILTIN = new Set(['promijeni', 'decimale', 'ponovi', 'otvori', 'zatvori', 'otvori_datoteku', 'zatvori_datoteku', 'redak', 'ostatak', 'ima_redaka', 'ima_znakova', 'sljedeći_znak', 'postoji', 'sadržaj', 'obriši_datoteku', 'preimenuj', 'sqrt', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'rint', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'sqr', 'duljina', 'sortiraj', 'obrni', 'min', 'max', 'rand', 'korijen', 'apsolutno', 'zaokruži', 'cijeli', 'decimalni', 'realni', 'znak', 'znakovi', 'logički', 'par', 'ntorka', 'ako', 'dok', 'za', 'i', 'ili', 'ne', 'mod', 'div', 'PI', 'I', 'ILI', 'NE', 'MOD', 'DIV', 'istina', 'laž', 'ima_ulaza', 'veličinaod']);
+  const BUILTIN = new Set(['greška', 'greška_izvođenja', 'logička_greška', 'neispravan_argument', 'izvan_raspona', 'preljev', 'uhvati', 'baci', 'promijeni', 'decimale', 'ponovi', 'otvori', 'zatvori', 'otvori_datoteku', 'zatvori_datoteku', 'redak', 'ostatak', 'ima_redaka', 'ima_znakova', 'sljedeći_znak', 'postoji', 'sadržaj', 'obriši_datoteku', 'preimenuj', 'sqrt', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'rint', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'sqr', 'duljina', 'sortiraj', 'obrni', 'min', 'max', 'rand', 'korijen', 'apsolutno', 'zaokruži', 'cijeli', 'decimalni', 'realni', 'znak', 'znakovi', 'logički', 'par', 'ntorka', 'ako', 'dok', 'za', 'i', 'ili', 'ne', 'mod', 'div', 'PI', 'I', 'ILI', 'NE', 'MOD', 'DIV', 'istina', 'laž', 'ima_ulaza', 'veličinaod']);
 
   // tekst u liku obojen kao pseudokod (iste boje kao u bloku koda)
   function paint(t) {
@@ -57,7 +61,8 @@
       .replace(/\btrue\b/g, 'istina').replace(/\bfalse\b/g, 'laž')
       .replace(/  +/g, ' ')).join('').trim();
   }
-  function normAll(arr) { for (const n of arr) { if (n.x) n.x = norm(n.x); for (const k of ['yes', 'no', 'body']) if (n[k]) normAll(n[k]); } }
+  const KIDS = ['yes', 'no', 'body', 'cs', 'fin'];
+  function normAll(arr) { for (const n of arr) { if (n.x) n.x = norm(n.x); for (const k of KIDS) if (n[k]) normAll(n[k]); } }
   // za i = 1 do n [korakom k] → { init: 'i = 1', cond: 'i <= n', step: 'i = i + 1' }
   function forParts(x) {
     const m = String(x || '').match(/^([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(.+?)\s+do\s+(.+?)(?:\s+korakom\s+(.+))?$/u);
@@ -99,6 +104,7 @@
         if (kind === 'decl') s = '<rect class="fsh" x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + H + '"/><line class="fsh2" x1="' + (x0 + 5) + '" y1="' + y + '" x2="' + (x0 + 5) + '" y2="' + y1 + '"/>';
         else if (kind === 'in') s = '<path class="fsh fin" d="M' + x0 + ' ' + y + 'H' + x1 + 'L' + (x1 - d) + ' ' + y1 + 'H' + (x0 + d) + 'Z"/>';
         else if (kind === 'out') s = '<path class="fsh fout" d="M' + (x0 + d) + ' ' + y + 'H' + (x1 - d) + 'L' + x1 + ' ' + y1 + 'H' + x0 + 'Z"/>';
+        else if (kind === 'cat') s = '<path class="fsh" d="M' + (x0 + d / 2) + ' ' + y + 'H' + (x1 - d / 2) + 'L' + x1 + ' ' + (y + H / 2) + 'L' + (x1 - d / 2) + ' ' + y1 + 'H' + (x0 + d / 2) + 'L' + x0 + ' ' + (y + H / 2) + 'Z"/>';
         else if (kind === 'end') s = '<rect class="fsh fel" x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + H + '" rx="' + H / 2 + '"/>';
         else s = '<rect class="fsh" x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + H + '"/>';
         o.push('<g class="fnd' + (k && !tag ? ' zed' : '') + '"' + k + '>' + s);
@@ -132,6 +138,24 @@
           o.push('<rect class="fsh2" stroke-dasharray="6 5" x="' + (cx - L).toFixed(1) + '" y="' + y + '" width="' + (L + R).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + u * 0.3 + '"/>');
           o.push('<g class="fnd zed" data-s="' + h0 + '"><rect class="fsh" x="' + (cx - L).toFixed(1) + '" y="' + y + '" width="' + u * 2.2 + '" height="' + tp + '" rx="' + u * 0.3 + '"/>'); txt(cx - L + u * 1.1, y + tp / 2, '{ }', o); o.push('</g>');
           line([[cx, y], [cx, y + tp]], o); b.draw(cx, y + tp, o);
+        } };
+      }
+      if (n.t === 'try' || n.t === 'fin') {
+        // pokušaj: isprekidani okvir; desno od njega po jedan stupac za svaki uhvati, a ispod konačno
+        const frame = (b, name, h0, mw) => { const pd = u * 0.7, tp = u * 1.5, wl = tw(name, u) + u * 1.2, L = Math.max(b.L, mw || 0, wl + u * 0.6) + pd, R = b.R + pd, h = b.h + tp;
+          return { L, R, h, tp, draw(cx, y, o) {
+            o.push('<rect class="fsh2" stroke-dasharray="6 5" x="' + (cx - L).toFixed(1) + '" y="' + y + '" width="' + (L + R).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + u * 0.3 + '"/>');
+            o.push('<g class="fnd zed" data-s="' + h0 + '"><rect class="fsh" x="' + (cx - L).toFixed(1) + '" y="' + y + '" width="' + wl + '" height="' + tp + '" rx="' + u * 0.3 + '"/>'); txt(cx - L + wl / 2, y + tp / 2, name, o); o.push('</g>');
+            line([[cx, y], [cx, y + tp]], o); b.draw(cx, y + tp, o);
+          } }; };
+        if (n.t === 'fin') return frame(seq(n.body), 'konačno', h0);
+        const f = frame(seq(n.body), 'pokušaj', h0), C = n.cs.map((c, k) => { const hc = reg({ node: c, arr: n.cs, i: k }), hd = box('cat', 'uhvati (' + c.x + ')', hc), b = seq(c.body); return { hd, b, L: Math.max(hd.L, b.L), R: Math.max(hd.R, b.R) }; });
+        const Z = (n.fin || []).map((z, k) => node(z, n.fin, k)), g = u * 1.6, yh = f.tp + u * 0.4; let x = f.R; for (const c of C) { x += g; c.x = x + c.L; x = c.x + c.R; }
+        const hA = Math.max(f.h, ...C.map(c => yh + H + c.b.h)) + (C.length ? u * 0.8 : 0), hz = Z.reduce((s, z) => s + G + z.h, 0);
+        return { L: Math.max(f.L, ...Z.map(z => z.L)), R: Math.max(x, ...Z.map(z => z.R)), h: hA + hz, draw(cx, y, o) {
+          f.draw(cx, y, o); const yM = y + hA; line([[cx, y + f.h], [cx, yM]], o); let px = cx + f.R;
+          C.forEach((c, k) => { const X = cx + c.x, ym = y + yh + H / 2; line([[px, ym], [X - c.hd.L, ym]], o, true); if (k) label((px + X - c.hd.L) / 2, ym - u * 0.4, 'ne', o); c.hd.draw(X, y + yh, o); c.b.draw(X, y + yh + H, o); line([[X, y + yh + H + c.b.h], [X, yM], [cx, yM]], o); px = X + c.hd.R; });
+          let yz = yM; for (const z of Z) { line([[cx, yz], [cx, yz + G]], o, true); z.draw(cx, yz + G, o); yz += G + z.h; }
         } };
       }
       if (n.t === 'if') {
@@ -296,7 +320,7 @@
   function texts(arr, out) {
     for (const n of arr) {
       if (n.x) out.push(n.x);
-      for (const k of ['yes', 'no', 'body']) if (n[k]) texts(n[k], out);
+      for (const k of KIDS) if (n[k]) texts(n[k], out);
     }
     return out;
   }
@@ -342,9 +366,10 @@
       const k = b.dataset.k, n = { t: k, x: KIND[k].def };
       if (k === 'if') { n.yes = []; n.no = []; }
       if (k === 'for' || k === 'while' || k === 'do') n.body = [];
+      if (k === 'try') { n.body = []; n.cs = [{ t: 'cat', x: KIND.cat.def, body: [] }]; }
       h.ins.splice(h.i, 0, n);
       closePop(); change(el);
-      if (k !== 'brk' && k !== 'cnt') { const g = [...el.querySelectorAll('.fnd.zed')].find(g => el._fh[+g.dataset.s] && el._fh[+g.dataset.s].node === n); if (g) { const r = g.getBoundingClientRect(); editNode(el, el._fh[+g.dataset.s], r.left, r.bottom - 10, true); } }
+      if (k !== 'brk' && k !== 'cnt' && k !== 'try') { const g = [...el.querySelectorAll('.fnd.zed')].find(g => el._fh[+g.dataset.s] && el._fh[+g.dataset.s].node === n); if (g) { const r = g.getBoundingClientRect(); editNode(el, el._fh[+g.dataset.s], r.left, r.bottom - 10, true); } }
     });
   }
   function editGlob(el, h, x, y, fresh) {
@@ -406,8 +431,8 @@
     const kind = f ? (h.part === 'head' ? (/::/.test(f.head) ? 'Metoda (naziv i parametri)' : 'Funkcija (naziv i parametri)') : 'Povratna vrijednost') : KIND[n.t].name;
     const val = f ? (h.part === 'head' ? f.head : f.ret) : n.x;
     const canDel = !f || h.part === 'head';
-    const p = popAt(x, y, '<div class="zft">' + esc(kind) + '</div>' + (n && /^(?:brk|cnt|blk)$/.test(n.t) ? '' : '<textarea class="zfi one" rows="1" enterkeyhint="done" autocomplete="off" spellcheck="false">' + esc(val) + '</textarea>') +
-      '<div class="zfr">' + (canDel ? '<button class="del">' + (f ? (/::/.test(f.head) ? 'Obriši metodu' : 'Obriši funkciju') : 'Obriši lik') + '</button>' : '') + (n && /^(?:brk|cnt|blk)$/.test(n.t) ? '' : '<button class="ok">U redu</button>') + '</div>');
+    const p = popAt(x, y, '<div class="zft">' + esc(kind) + '</div>' + (n && /^(?:brk|cnt|blk|try|fin)$/.test(n.t) ? '' : '<textarea class="zfi one" rows="1" enterkeyhint="done" autocomplete="off" spellcheck="false">' + esc(val) + '</textarea>') +
+      '<div class="zfr">' + (canDel ? '<button class="del">' + (f ? (/::/.test(f.head) ? 'Obriši metodu' : 'Obriši funkciju') : 'Obriši lik') + '</button>' : '') + (n && n.t === 'try' ? '<button data-t="cat">+ uhvati</button>' + (n.fin && n.fin.length ? '' : '<button data-t="fin">+ konačno</button>') : '') + (n && /^(?:brk|cnt|blk|try|fin)$/.test(n.t) ? '' : '<button class="ok">U redu</button>') + '</div>');
     const inp = p.querySelector('.zfi');
     const ok = () => {
       if (!inp) return closePop();
@@ -420,6 +445,7 @@
       inp.focus(); if (fresh) inp.select(); else inp.setSelectionRange(inp.value.length, inp.value.length);
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
     }
+    for (const b of p.querySelectorAll('[data-t]')) b.addEventListener('click', () => { if (b.dataset.t === 'cat') n.cs.push({ t: 'cat', x: n.cs.length ? '...' : KIND.cat.def, body: [] }); else n.fin = [{ t: 'fin', x: '', body: [] }]; closePop(); change(el); });
     p.querySelector('.ok') && p.querySelector('.ok').addEventListener('click', ok);
     p.querySelector('.del') && p.querySelector('.del').addEventListener('click', () => {
       const snap = JSON.stringify(el._flow);
@@ -485,6 +511,11 @@
       else if (n.t === 'brk') o.push(p + 'break;');
       else if (n.t === 'cnt') o.push(p + 'continue;');
       else if (n.t === 'blk') blk(n.body);
+      else if (n.t === 'try') {
+        if (n.cs.length || n.fin && n.fin.length) o.push(p + 'pokušaj'); blk(n.body);
+        for (const c of n.cs) { mp.set(o.length + 1, c); o.push(p + 'uhvati (' + (c.x || '').trim() + ')'); blk(c.body); }
+        for (const z of n.fin || []) { mp.set(o.length + 1, z); o.push(p + 'konačno'); blk(z.body); }
+      }
       else if (n.t === 'if') {
         o.push(p + 'ako je ' + x + ' onda'); blk(n.yes);
         if (n.no && n.no.length) { o.push(p + 'inače'); blk(n.no); }
@@ -609,6 +640,12 @@
       const raw = tk[i++], t = strip(raw);
       let m;
       if (!t) return null;
+      if (/^poku[šs]aj$/iu.test(t)) {
+        const n = { t: 'try', x: '', body: block(), cs: [] }; let q;
+        while (tk[i] && (q = /^uhvati\s*\(([\s\S]*)\)$/iu.exec(strip(tk[i])))) { i++; n.cs.push({ t: 'cat', x: q[1].trim(), body: block() }); }
+        if (tk[i] && /^kona[čc]no$/iu.test(strip(tk[i]))) { i++; n.fin = [{ t: 'fin', x: '', body: block() }]; }
+        return n;
+      }
       if ((m = t.match(/^ako\s+(?:je\s+)?(.+?)\s+onda$/iu))) {
         const n = { t: 'if', x: m[1], yes: block(), no: [] };
         const nx = tk[i] && strip(tk[i]);

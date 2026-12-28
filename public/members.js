@@ -15,6 +15,7 @@
   const IT = 'begin():T*; end():T*; rbegin():T*; rend():T*';
   const TAB = {
     cpp: {
+      exc: list('what():char*'),
       string: list('length():int; size():int; empty():bool; substr(početak, duljina):string; find(tekst):int; rfind(tekst):int; push_back(char); pop_back(); append(string):string; insert(položaj, tekst):string; erase(položaj, koliko):string; clear(); front():char; back():char; at(i):char; compare(string):int; c_str():char*; begin():char*; end():char*'),
       vec: list('size():int; push_back(T); pop_back(); empty():bool; clear(); front():T; back():T; at(i):T; insert(gdje, T) => insert(@.begin() + ?, ?); erase(gdje) => erase(@.begin() + ?); erase(od, do) => erase(@.begin() + ?, @.begin() + ?); resize(n); emplace_back(T); assign(n, T); swap(vector); reserve(n); capacity():int; ' + IT),
       lis: list('push_back(T); push_front(T); pop_back(); pop_front(); size():int; empty():bool; front():T; back():T; clear(); insert(gdje, T):T*; erase(gdje):T*; erase(od, do):T*; sort(); sort(usporedba); reverse(); remove(T); remove_if(uvjet); unique(); merge(list); splice(gdje, list); swap(list); emplace_back(T); emplace_front(T); assign(n, T); resize(n); ' + IT),
@@ -28,6 +29,7 @@
       fio: list('is_open():bool; close(); open(naziv, način); eof():bool; fail():bool; good():bool; get():char; peek():int; ignore(); clear(); seekg(položaj); seekp(položaj); tellg():int; tellp():int; read(char*, n) => read((char *)&?, sizeof(?)); write(char*, n) => write((char *)&?, sizeof(?))')
     },
     ps: {
+      exc: list('poruka():znakovi'),
       dat: list('ulaz(x); ispis(x); izlaz(x); ulaz_binarno(x); ispis_binarno(x); pomakni(položaj); pomakni_na_kraj(); položaj():cijeli'),
       vec: list('dodaj(T); makniZadnji(); umetni(i, T); umetniSve(i, vektor); izbaci(i); izbaciOdDo(od, do); isprazni(); promijeniDuljinu(n)'),
       pair: list('prvi:K; drugi:V')
@@ -317,6 +319,7 @@
       if (/^(HashSet|Set|set)$/.test(h)) return [F0.set, { T: A[0] }];
       if (/^(pair|par|Pair|Map\.Entry|Entry|SimpleEntry)$/.test(h)) return [F0.pair, { K: A[0], V: A[1] }];
       if (h === 'datoteka') return [F0.dat, {}];
+      if (lang === 'cpp' && /^(?:exception|bad_alloc|(?:runtime|range|overflow|underflow|logic|length|domain)_error|invalid_argument|out_of_range)$/.test(h) || lang === 'ps' && /^(?:greška(?:_izvođenja)?|logička_greška|neispravan_argument|izvan_raspona|preljev)$/u.test(h)) return [F0.exc, {}];
       if (h === 'Scanner') return [F0.scanner, {}]; if (h === 'istream') return [F0.cin, {}]; if (h === 'ostream') return [F0.cout, {}];
       if (lang === 'cpp' && /^[io]?fstream$/.test(h)) return [h === 'ifstream' ? F0.fin : h === 'ofstream' ? F0.fout : F0.fio, {}];
       if (h === 'file' && lang === 'py') return [F0.file, {}];
@@ -429,6 +432,13 @@
     else if (t) L = E.membersOf(t);
     // nepoznat tip (Python, JavaScript): podaci i metode svih klasa u programu
     if (!t && /^(py|js)$/.test(lang)) { L = []; for (const [n, x] of E.S) if (n[0] !== '{') for (const y of x) if (!L.some(z => z.n === y.n)) L.push({ ...y, own: true }); }
+    // uhvaćena iznimka: poruka i kad je klasa napisana u programu
+    if (self.ZIzn && new RegExp('^' + ID + '$', 'u').test(rec.trim())) {
+      const R = [...E.M.slice(0, dot).matchAll(lang === 'py' ? /\bexcept\s+([^:\n]*?)\s+as\s+(\w+)\s*:/g : /(?:\bcatch|(?<![\p{L}])uhvati)\s*\(([^()]*?)([\p{L}_$][\p{L}\p{N}_$]*)\s*\)/gu)].filter(x => x[2] === rec.trim()).pop();
+      const ty = R && R[1].replace(/\bconst\b|\bstd\s*::|[&*\s]/g, ''), std = ty && /^(?:cpp|ps)$/.test(lang) && [...self.ZIzn.up(self.ZIzn.CLS(self.ZIzn.mask(src)), self.ZIzn.PS[ty] || ty)].some(n => n === 'exception' || self.ZIzn.PS[n]);
+      const add = !R ? null : lang === 'js' ? list('message:string; name:string') : lang === 'py' ? list('args:tuple') : std || /^(?:java|cs)$/.test(lang) ? TAB[lang].exc : null;
+      if (add) L = [...(L || []).filter(x => !add.some(y => y.n === x.n)), ...add];
+    }
     if (!L || !L.length) return null;
     const items = [], seen = new Set();
     L.forEach((x, k) => {

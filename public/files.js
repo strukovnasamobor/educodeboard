@@ -37,6 +37,7 @@ function __exc(x) {
   return x;
 }
 function __isx(x, ...n) {
+  { const o = self.__zbxOwn && self.__zbxOwn(x); if (o) { if (!n.length || o.some(c => n.includes(c))) return true; for (let c = o[o.length - 1], i = 0; c && i < 9; c = XUP[XL][c] || (/^(?:Throwable|Exception)$/.test(c) ? '' : 'Exception'), i++) if (n.includes(c)) return true; return false; } }
   if (!(x instanceof ZExc)) return x instanceof Error && !x.__zbSyn && (!n.length || n.some(c => /^(?:Exception|Throwable)$/.test(c)));
   if (!n.length) return true;
   for (let c = x.cls, i = 0; c && i < 9; c = XUP[XL][c] || (/^(?:Throwable|Exception)$/.test(c) ? '' : 'Exception'), i++) if (n.includes(c)) return true;
@@ -59,7 +60,7 @@ function jTry(s) {
   s = s.replace(/\)(\s*)throws\s+[\w.,\s]+?(?=\s*\{)/g, (m, a) => ')' + a + nl(m.slice(1 + a.length)));
   // tip koji može biti null (C#): string? red
   s = s.replace(/\b(string|String|int|double|bool|boolean|char|StreamReader|StreamWriter)\?(?=\s+\w+\s*[=;,)])/g, '$1');
-  s = s.replace(/\bnew\s+(\w*(?:Exception|Error))\s*\(\s*/g, (m, c) => '__newx("' + c + '", ' + nl(m)).replace(/(__newx\("\w+"), (\n*)\)/g, '$1$2)');
+  s = s.replace(/\bnew\s+(\w*(?:Exception|Error))\s*\(\s*/g, (m, c) => (new RegExp('\\bclass\\s+' + c + '\\b').test(s) ? m : '__newx("' + c + '", ' + nl(m))).replace(/(__newx\("\w+"), (\n*)\)/g, '$1$2)');
   // (char) s.Read() → znak
   for (let k = 0, m; k < 200 && (m = /\(\s*char\s*\)\s*(?=[A-Za-z_][\w.]*\()/.exec(s)); k++) { const a = m.index + m[0].length, e = end(s.indexOf('(', a), '(', ')'); if (e < 0) break; s = s.slice(0, m.index) + 'String.fromCharCode(' + s.slice(a, e + 1) + ')' + s.slice(e + 1); }
   // using X x = …; do kraja bloka
@@ -90,7 +91,7 @@ function jTry(s) {
     let r = s.slice(0, m.index) + MK + 'ry' + s.slice(m.index + 3, p), first = true; const X = '__e' + n;
     for (;;) {
       const h = /^(\s*)catch\s*(?:\(([^()]*)\))?(\s*)(when\s*\()?/.exec(s.slice(p)); if (!h) break;
-      let q = p + h[0].length, cond = ''; if (h[4]) { const z = end(q - 1, '(', ')'); if (z < 0) break; cond = s.slice(q, z); q = z + 1; }
+      let q = p + h[0].length, cond = ''; if (h[4]) { const z = end(q - 1, '(', ')'); if (z < 0) break; cond = s.slice(q, z).replace(/\b(\w+)\s+is\s+([\w.]+)/g, (m, v, c) => '__isx(' + v + ', "' + c.split('.').pop() + '")'); q = z + 1; }
       while (/\s/.test(s[q] || '')) q++; if (s[q] !== '{') break;
       const e = end(q, '{', '}'); if (e < 0) break;
       const d = /^\s*(?:final\s+)?([\w.|\s]*?[\w.])(?:\s+(\w+))?\s*$/.exec(h[2] || ''), ts = d ? d[1].split('|').map(x => '"' + x.trim().split('.').pop() + '"') : [], v = d && d[2];

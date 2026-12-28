@@ -17,9 +17,17 @@ importScripts('names.js');
 importScripts('files.js');
 importScripts('konst.js');
 importScripts('stat.js');
-importScripts('oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js', 'zad.js', 'lis.js');
+importScripts('izn.js', 'oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js', 'zad.js', 'lis.js');
 // preopterećene funkcije dobivaju zasebne nazive samo tijekom izvođenja; poruke i koraci nose prave
 let OVB = null; const post0 = self.postMessage; self.postMessage = (m, ...r) => post0.call(self, OVB && m && m.t !== 'out' ? OVB(m) : m, ...r);
+let IZJ = false; // Java i C# s iznimkama: provjera indeksa polja
+let IZ = false, IZM = null, IZH = null, IZS = ''; // program s iznimkama; redak pripremljenog koda → redak izvornog
+// koraci u ugrađenim klasama iznimaka se ne prikazuju, a uhvaćeni objekt nema oznaku mjesta
+const izHide = m => { const Z = IZS.split('\n'); let P = null, hid = false; const R = new RegExp('^(?:' + IZH.join('|') + ')::', 'u'); return { ...m, steps: m.steps.filter(s => { if ((s.v || []).some(x => R.test(x[2] || ''))) { hid = true; return false; } const t = (Z[s.l - 1] || '').trim(); if (t === '{') return false; const same = P && P.l === s.l && P.o === s.o && JSON.stringify(P.v) === JSON.stringify(s.v); if (same && (hid || /^\}?\s*(?:catch|uhvati|except)\b/.test(t))) return false; hid = false; P = s; return true; }).map(s => (s.v.some(x => / &\?$/.test(x[1])) ? { ...s, v: s.v.map(x => (/^\{.*\} &\?$/s.test(x[1]) ? [x[0], x[1].slice(0, -3), ...x.slice(2)] : x)) } : s)) }; };
+self.postMessage = (f => (m, ...r) => f(IZ && IZH && m && m.t === 'trace' ? izHide(m) : m, ...r))(self.postMessage);
+self.postMessage = (f => (m, ...r) => f(IZM && m && m.t !== 'out' ? izBack(m) : m, ...r))(self.postMessage);
+const izL = l => IZM[l] || l, izS = s => (typeof s === 'string' ? s.replace(/^(\d+)(?=:\d+)/, (w, l) => izL(+l)).replace(/([Rr]edak |line )(\d+)/g, (w, a, l) => a + izL(+l)) : s);
+function izBack(m) { if (m.t === 'trace') { const S = []; for (const s of m.steps) S.push({ ...s, l: s.l ? izL(s.l) : s.l, ...(s.r ? { r: s.r.map(x => [izL(x[0]), ...x.slice(1)]) } : {}) }); return { ...m, err: izS(m.err), steps: S }; } if (m.t === 'err') return { ...m, s: izS(m.s) }; return m; }
 let KLV = null; // klase u programu koji se izvodi
 let STV = null; // statičke varijable funkcija u programu koji se izvodi
 // cout << decimalni broj: kao u C++-u (%g, 6 značajnih znamenki): 1.33333, 2.5, 1e+06, 1e-05
@@ -123,9 +131,21 @@ const encHoles = (b, w) => { let r = '', d = 0, a = 0; for (let i = 0; i < b.len
 const decIds = s => s.replace(/_u([0-9a-f]{2,4})_/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
 let ENC = false;
 const hrRun = (s, lang, code) => (lang === 'c' || lang === 'cpp' ? self.ZHint.msg(s, code, lang) : lang === 'js' ? s.replace(/Assignment to constant variable\./, 'Konstanta se ne može mijenjati.') : s);
+// provjera sintakse programa s iznimkama: redak i stupac iz pripremljenog koda natrag u izvorni
+const izPos = (E, a, b) => { const A = a.split('\n'), B = b.split('\n'), out = [], had = new Set();
+  for (const e of E) { const L = A[e.l - 1] || '', l = IZM && IZM[e.l] || e.l, O = B[l - 1] || '', t = L.slice(e.c, e.c2), r = { ...e, l };
+    if (L !== O && t) { let k = 0, i = -1; for (let q = L.indexOf(t); q >= 0 && q < e.c; q = L.indexOf(t, q + 1)) k++; const P = []; for (let q = O.indexOf(t); q >= 0; q = O.indexOf(t, q + 1)) P.push(q); if (P.length) { i = P[Math.min(k, P.length - 1)]; r.c = i; r.c2 = i + t.length; } else { r.c = O.search(/\S|$/); r.c2 = Math.max(r.c + 1, O.trimEnd().length); } }
+    const key = r.l + ':' + r.msg; if (!had.has(key)) { had.add(key); out.push(r); } }
+  return out; };
 onmessage = async e => {
   let { code, input } = e.data;
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang;
+  const SRC0 = IZS = code;
+  { let z = null; try { z = self.ZIzn.run(code, lang); } catch (x) { if (!x || !x.izn) throw x;
+      const m = String(x.message).replace(/ \(redak (\d+)\)$/, ''), l = +(/ \(redak (\d+)\)$/.exec(x.message) || [0, 1])[1], M = m[0].toUpperCase() + m.slice(1) + '.';
+      if (e.data.check) { const L = code.split('\n')[l - 1] || '', c = L.search(/\S|$/); postMessage({ t: 'check', id: e.data.id, errs: [{ l, c, c2: Math.max(c + 1, tokEnd(L, c)), msg: M }], py: lang === 'py' }); return; }
+      const em = 'Redak ' + l + ': ' + M; if (e.data.trace) postMessage({ t: 'trace', steps: [], out: '', err: em, need: false, ee: null }); else { postMessage({ t: 'start' }); err(em); } postMessage({ t: 'done', ok: false, ms: 0 }); return; }
+    IZJ = /^(?:java|cs)$/.test(lang) && self.ZIzn.has(code, lang); IZ = !!z && /^(?:c|cpp|pseudo)$/.test(lang); IZM = z && z.map || null; { const N = [...Object.keys(self.ZIzn.STD), ...Object.values(self.ZIzn.PSB)].filter(n => !new RegExp('(?:class|struct|klasa)\\s+' + n + '(?![\\p{L}\\p{N}_])', 'u').test(code)); IZH = IZ ? N : null; } self.ZIzn.set(z && z.H, lang === 'pseudo'); if (z) code = z.code; }
   { const z = self.ZZad.run(code, lang, e.data.check); if (z) code = z; }
   const LE = lang === 'cpp' ? self.ZLis.check(code) : []; // list: l[i], it + 1 … ne prevode se ni u pravom C++-u
   // promjena konstante: program se ne pokreće (JavaScript to javlja tek kad dođe do te naredbe)
@@ -145,7 +165,7 @@ onmessage = async e => {
   if (lang === 'js') code = jsMod(code);
   if (/^(java|cs|js)$/.test(lang)) { XL = lang; OPENW = new Set(); Math.trunc = lang === 'js' ? TRUNC : truncZ; }
   // provjera sintakse (zaseban radnik, program se ne izvodi)
-  if (e.data.check) { let errs = []; try { errs = await checkSyntax(lang, lang === 'cpp' ? cTern(code) : code); if (LE.length) errs = [...errs.filter(x => !LE.some(y => y.l === x.l)), ...LE].sort((x, y) => x.l - y.l || x.c - y.c); } catch (x) { errs = []; } postMessage({ t: 'check', id: e.data.id, errs, py: lang === 'py' }); return; }
+  if (e.data.check) { let errs = []; try { errs = await checkSyntax(lang, lang === 'cpp' ? cTern(code) : code); if (LE.length) errs = [...errs.filter(x => !LE.some(y => y.l === x.l)), ...LE].sort((x, y) => x.l - y.l || x.c - y.c); if (code !== SRC0) errs = izPos(errs, code, SRC0); } catch (x) { errs = []; } postMessage({ t: 'check', id: e.data.id, errs, py: lang === 'py' }); return; }
   const t0 = performance.now();
   let ok = true;
   FS.init(e.data.files, e.data.bin);
@@ -1387,7 +1407,7 @@ function loadCpp() {
       if (k === 'iostream') { if (rt.__zbIo) return; rt.__zbIo = true; }
       // vector traži cin i string: <iostream> se učitava prvi
       else if (self.__zbVecNeed && self.__zbHasIo && !rt.__zbIo) self.JSCPP.includes.iostream.load(rt);
-      const r = ld.apply(this, arguments); self.__zbStructLoad(rt); return r;
+      const r = ld.apply(this, arguments); self.__zbStructLoad(rt); if (IZ && !rt.__zbIzn && (k === 'iostream' || k === 'cstdio')) { rt.__zbIzn = true; if (k !== 'cstdio') self.__zbStringLoad(rt); self.ZIzn.load(rt, { str: x => strOf(rt, x), mk: s => mkStr(rt, s), T: rt.__zbStrT, isT: x => isStrT(x.t) || rt.isArrayType(x) && rt.isCharType(x.t.eleType), show: x => (rt.isPrimitiveType(x) && rt.isCharType(x.t) ? String.fromCharCode(x.v) : x.v) }); } return r;
     };
   }
   // datoteke: <fstream>, <stdio.h>; exit iz <stdlib.h>
@@ -1655,7 +1675,7 @@ function cppPre(code) {
 // greška u retku dodanog primjerka predloška: broj retka predloška
 const tplErr = (x, map) => { if (map && x && typeof x.message === 'string') x.message = x.message.replace(/^(\d+)(?=:\d+)/, l => map[l] || l); return x; };
 // pseudokod s dinamičkom memorijom (novi, obriši, NULL) izvodi se kao C++; retci ostaju isti
-function pDyn(code) { if (self.ZKlase && self.ZKlase.oop) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (/(?:^|[;{\n])[ \t]*(?!(?:ispis|izlaz|ulaz|vrati|obri[šs]i|do|dok|ako|je)(?![\p{L}]))[\p{L}_][\p{L}\p{N}_]*[ \t]+\*[ \t]*[\p{L}_][\p{L}\p{N}_]*[ \t]*\[[^\]\n]+\][ \t]*(?:[;,=]|\/\/|\r?\n|$)/u.test(code) || /(?<![\p{L}\p{N}_])_zp_(?:ulb|isb)\(/u.test(code) || self.ZKlase && /[(,=][ \t]*&[ \t]*[\p{L}_][\p{L}\p{N}_]*\(/u.test(code)) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (!self.ZDyn) { if (!/novi|obri|NULL|promijeni|struktura|vektor|znakovi\s*\*/.test(code)) return false; importScripts('dyn.js'); } return self.ZDyn.uses(code, 'pseudo'); }
+function pDyn(code) { if (/\b__zb(?:try|thr|rtw|fin)/.test(code)) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (self.ZKlase && self.ZKlase.oop) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (/(?:^|[;{\n])[ \t]*(?!(?:ispis|izlaz|ulaz|vrati|obri[šs]i|do|dok|ako|je)(?![\p{L}]))[\p{L}_][\p{L}\p{N}_]*[ \t]+\*[ \t]*[\p{L}_][\p{L}\p{N}_]*[ \t]*\[[^\]\n]+\][ \t]*(?:[;,=]|\/\/|\r?\n|$)/u.test(code) || /(?<![\p{L}\p{N}_])_zp_(?:ulb|isb)\(/u.test(code) || self.ZKlase && /[(,=][ \t]*&[ \t]*[\p{L}_][\p{L}\p{N}_]*\(/u.test(code)) { if (!self.ZDyn) importScripts('dyn.js'); return true; } if (!self.ZDyn) { if (!/novi|obri|NULL|promijeni|struktura|vektor|znakovi\s*\*/.test(code)) return false; importScripts('dyn.js'); } return self.ZDyn.uses(code, 'pseudo'); }
 function pDynMap(TP) { const K = self.ZDyn.K, o = TP.map || {}, m = {}; TP.code.split('\n').forEach((l, i) => { const n = o[i + 1] || i + 1; m[i + 1] = Math.max(1, n - K); }); TP.map = m; return TP; }
 function pDynErr(x) { if (x && typeof x.message === 'string') x.message = self.ZDyn.dec(x.message).replace(/ReferenceError|variable (\S+) does not exist/g, (m, n) => (n ? 'nepoznato ime ' + n : m)); return x; }
 // for (tip x : polje), predlošci struktura i predlošci s pokazivačima postaju običan C++ (ZDyn.forRun)
@@ -1973,8 +1993,8 @@ const JRT = {
   __print: v => out(jstr(v)),
   __printf: (f, ...a) => out(fmt(f, ...a)),
   __fmt: fmt,
-  Integer: { parseInt: s => { const n = parseInt(String(s).trim(), 10); if (isNaN(n)) throw new Error('NumberFormatException: For input string: "' + s + '"'); return n; }, MAX_VALUE: 2147483647, MIN_VALUE: -2147483648, compare: cmp, toString: (n, r) => n.toString(r), valueOf: Number, toBinaryString: n => (n >>> 0).toString(2) },
-  Double: { parseDouble: s => parseFloat(s), MAX_VALUE: Number.MAX_VALUE, valueOf: Number, compare: cmp },
+  Integer: { parseInt: s => { const n = parseInt(s, 10); if (!/^[-+]?\d+$/.test(String(s))) throw new Error('NumberFormatException: For input string: "' + s + '"'); return n; }, MAX_VALUE: 2147483647, MIN_VALUE: -2147483648, compare: cmp, toString: (n, r) => n.toString(r), valueOf: Number, toBinaryString: n => (n >>> 0).toString(2) },
+  Double: { parseDouble: s => { const n = Number(String(s).trim() || 'x'); if (isNaN(n)) throw new Error('NumberFormatException: For input string: "' + s + '"'); return n; }, MAX_VALUE: Number.MAX_VALUE, valueOf: Number, compare: cmp },
   Boolean: Object.assign(x => Boolean(x), { compare: (a, b) => cmp(+a, +b), parseBoolean: x => String(x).toLowerCase() === 'true' }),
   Comparator: { reverseOrder: () => (x, y) => cmp(y, x), naturalOrder: () => cmp },
   sizeof: t => ({ byte: 1, char: 2, bool: 1, short: 2, 'unsigned short': 2, int: 4, 'unsigned int': 4, float: 4, decimal: 16 })[t] || 8,
@@ -2181,6 +2201,7 @@ function csRefs(cs, js) {
 
 function csErr(x) {
   if (x instanceof SyntaxError) return 'Greška u sintaksi (pojednostavljeni C# način): ' + x.message;
+  if (self.__zbxOwn(x)) return 'Unhandled exception. ' + self.__zbxs(x);
   if (x instanceof ZExc) return 'Unhandled exception. ' + x.toString() + x.h;
   const m = x && x.message ? x.message : String(x);
   return 'Unhandled exception. ' + (/^System\./.test(m) ? m : 'System.Exception: ' + m.replace(/^(\w+Exception): /, '$1: '));
@@ -2248,7 +2269,12 @@ class ZEnum { constructor(t, n, v) { Object.defineProperties(this, { __t: { valu
 Object.assign(JRT, OORT);
 // statički atribut bez početne vrijednosti: Java i C# upisuju 0, false ili null
 const statDef = (code, lang) => { const m = maskC(code), E = []; for (const x of m.matchAll(/(^|[;{}])(\s*(?:(?:public|private|protected|internal|volatile)\s+)*static\s+(?:(?:public|private|protected|internal|volatile)\s+)*(?!final\b|readonly\b|const\b|class\b|void\b)([\w.]+(?:\s*<[^;(){}=]*>)?)((?:\s*\[[\s,]*\])*)\s+)([\p{L}_][^;(){}=]*(?:=[^;{}]*)?);/gmu)) { const t = x[4] ? 'null' : /^(?:int|long|short|byte|float|double|decimal|uint|ulong)$/.test(x[3]) ? '0' : x[3] === 'char' ? "'\\0'" : /^bool(?:ean)?$/.test(x[3]) ? 'false' : 'null'; let p = x.index + x[1].length + x[2].length, d = 0, a = p; const e = p + x[5].length; for (let i = p; i <= e; i++) { const c = m[i]; if ('([{<'.includes(c)) d++; else if (')]}>'.includes(c)) d--; if (i === e || c === ',' && !d) { const q = m.slice(a, i); if (/^\s*[\p{L}_][\p{L}\p{N}_]*\s*$/u.test(q)) E.push([a + q.trimEnd().length, ' = ' + t]); a = i + 1; } } } for (const [i, t] of E.reverse()) code = code.slice(0, i) + t + code.slice(i); return code; };
-const jsOf = (code, lang) => { code = statDef(code, lang); self.__zbOO = lang; try { return lang === 'cs' ? jOps(ZTip.narrow(csVals(csRefs(code, jChars(cs2js(ZTip.narrowCast(code, 'cs')), code)).js, code), code, 'cs')) : ZTip.narrow(javaDoubles(jChars(java2js(ZTip.narrowCast(code, 'java')), code), code), code, 'java'); } finally { self.__zbOO = null; } };
+const ixChk = js => { if (!IZJ) return js; if (!self.acorn) importScripts('acorn.js'); let ast; try { ast = acorn.parse(js, { ecmaVersion: 'latest', allowReturnOutsideFunction: true }); } catch { return js; } const E = [], pure = n => n.type === 'Identifier' || n.type === 'ThisExpression' || n.type === 'MemberExpression' && !n.optional && pure(n.object) && (!n.computed || pure(n.property) || n.property.type === 'Literal');
+  (function go(n) { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) return n.forEach(go); if (n.type === 'MemberExpression' && n.computed && !n.optional && pure(n.object) && !(n.object.type === 'Identifier' && /^__/.test(n.object.name)) && !(n.property.type === 'Literal' && typeof n.property.value === 'string')) { E.push([n.property.start, n.property.start, '__ix(' + js.slice(n.object.start, n.object.end) + ', '], [n.property.end, n.property.end, ')']); } for (const k in n) if (k !== 'type' && k !== 'start' && k !== 'end') go(n[k]); })(ast);
+  return E.length ? edit(js, E.map((e, i) => [...e, i]).sort((a, b) => a[0] - b[0] || a[3] - b[3])) : js; };
+self.__ix = (a, i) => { if (Array.isArray(a) && typeof i === 'number' && (i < 0 || i >= a.length)) throw XL === 'cs' ? (a.constructor === Array ? new ZExc('IndexOutOfRangeException') : new ZExc('ArgumentOutOfRangeException', 'Index was out of range. Must be non-negative and less than the size of the collection.')) : new ZExc('ArrayIndexOutOfBoundsException', 'Index ' + i + ' out of bounds for length ' + a.length); return i; };
+const jsOf = (code, lang) => ixChk(jsOf0(code, lang));
+const jsOf0 = (code, lang) => { code = statDef(code, lang); self.__zbOO = lang; try { return lang === 'cs' ? jOps(ZTip.narrow(csVals(csRefs(code, jChars(cs2js(ZTip.narrowCast(code, 'cs')), code)).js, code), code, 'cs')) : ZTip.narrow(javaDoubles(jChars(java2js(ZTip.narrowCast(code, 'java')), code), code), code, 'java'); } finally { self.__zbOO = null; } };
 function runCs(code, input) {
   const js = jsOf(code, 'cs'), R = csEnv(input), names = envNames(Object.keys(R), js);
   const hasMain = /function\s+main\s*\(/.test(js);
@@ -2335,7 +2361,7 @@ function runJava(code, input) {
     if (x && x.__exit !== undefined) return;
     if (x && x.__need) throw x;
     if (x instanceof SyntaxError) throw new Error('Greška u sintaksi (pojednostavljeni Java način): ' + x.message);
-    throw new Error('Exception in thread "main" ' + (x instanceof ZExc ? x.toString() + x.h : x && x.message ? x.message : x));
+    throw new Error('Exception in thread "main" ' + (self.__zbxOwn(x) ? self.__zbxs(x) : x instanceof ZExc ? x.toString() + x.h : x && x.message ? x.message : x));
   }
 }
 
@@ -2515,6 +2541,7 @@ function needInput(lang, code, input) {
 }
 function trace(lang, code, input, edits, seed) {
   const steps = [];
+  if (IZJ) steps.push = (...a) => { for (const s of a) if (!(s.v || []).some(x => /^zbx/.test(x[2] || ''))) Array.prototype.push.call(steps, s); return steps.length; };
   if (STV || KLV) steps.push = (...a) => { for (const s of a) { let r = STV ? STV.step(s) : s; if (r && KLV) r = KLV.step(r); if (r) Array.prototype.push.call(steps, r); } return steps.length; };
   let err = null, need = false;
   // nema više ulaza: program stane na naredbi koja čita i čeka da korisnik nešto upiše
@@ -2617,6 +2644,7 @@ function instrument(src, java) {
       if (!n || typeof n.type !== 'string') return;
       if (n !== root && isFn(n)) return;
       if (n.type === 'VariableDeclarator') patNames(n.id, set);
+      if (n.type === 'CatchClause' && !java) patNames(n.param, set);
       for (const k in n) {
         const c = n[k];
         if (Array.isArray(c)) c.forEach(walk); else if (c && typeof c.type === 'string') walk(c);
@@ -2885,7 +2913,7 @@ function traceJs(lang, code, input, steps) {
     if (x && (x.__stop || x.__exit !== undefined)) throw x;
     if (pseudo) throw new Error(pseudoErr(x, src));
     if (cs) throw new Error(csErr(x));
-    if (java && !(x instanceof SyntaxError)) throw new Error('Exception in thread "main" ' + (x instanceof ZExc ? x.toString() + x.h : x && x.message ? x.message : x));
+    if (java && !(x instanceof SyntaxError)) throw new Error('Exception in thread "main" ' + (self.__zbxOwn(x) ? self.__zbxs(x) : x instanceof ZExc ? x.toString() + x.h : x && x.message ? x.message : x));
     if (x && x.h) throw new Error('Error: ' + x.message + x.h);
     throw x;
   }
@@ -3522,6 +3550,8 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
                 INST.pop()
         if d < 20 and type(v) is dict:
             return '{' + ', '.join(rq(k, d + 1) + ': ' + rq(x, d + 1) for k, x in v.items()) + '}'
+        if isinstance(v, BaseException):
+            return type(v).__name__ + (': ' + str(v) if str(v) else '')
         return repr(v)
     def ok(k, v):
         return not k.startswith('__') and not isinstance(v, skip)
@@ -4053,7 +4083,7 @@ async function checkSyntax(lang, code, oop) {
   let N = [];
   try {
     if (lang === 'py') { if (!E.length) { py.globals.set('_zb_src', code); const r = py.runPython(Z.PY + '\nimport json as _zb_js\n_zb_js.dumps(_zb_names(_zb_src))'); N = Z.py(code, JSON.parse(r)); } }
-    else N = Z.check(lang, code);
+    else N = Z.check(lang, code).filter(x => !/„__?zb|„zbx/.test(x.msg));
   } catch (x) { N = []; }
   if (!E.length) return KB.length ? [...N.filter(x => !KB.some(k => k.l === x.l && k.c === x.c)), ...KB].sort((a, b) => a.l - b.l || a.c - b.c) : N;
   // sintaksna greška zbog krivo napisane riječi: korisnija je poruka o riječi

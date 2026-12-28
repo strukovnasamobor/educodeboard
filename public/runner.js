@@ -2364,8 +2364,16 @@ function headerParts(text) {
 // pretvoreni konstruktor „… K__konstruktor(…) { _this->a = a; _this->b = b;”: [redni broj, tekst] naredbe u stupcu
 function ilStmt(t, col) {
   const m = /^(.*?__konstruktor(?:_\d+)?\([^{}]*\)\s*\{)\s*\S/.exec(t); if (!m || col < m[1].length || /;.*__konstruktor/.test(m[1])) return null;
-  let d = 0, q = null, k = 0, a = m[1].length;
-  for (let i = a; i < t.length; i++) { const c = t[i]; if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; } if (c === '"' || c === "'") q = c; else if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--; else if (c === ';' && !d) { if (col <= i) return [k, t.slice(a, i).trim()]; k++; a = i + 1; } }
+  // dodjele elementima istog polja (ocjene{5, 4, 3}) jedna su naredba
+  let d = 0, q = null, k = -1, a = m[1].length, g = null, t0 = '';
+  for (let i = a; i < t.length; i++) {
+    const c = t[i]; if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; }
+    if (c === '"' || c === "'") q = c; else if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--;
+    if (d || c !== ';' && c !== '}') continue;
+    const s = t.slice(a, i + (c === '}')).trim(), n = (/^(?:for\b.*?[&\s(])?&?\(?\*?_this(?:->|\)\.)([\p{L}_][\p{L}\p{N}_]*)\[/u.exec(s) || /__konstruktor(?:_\d+)?\(&\(?\*?_this(?:->|\)\.)([\p{L}_][\p{L}\p{N}_]*)\[/u.exec(s) || [])[1] || null;
+    if (!n || n !== g) { k++; t0 = s; } g = n;
+    if (col <= i) return [k, t0, !!n]; a = i + 1;
+  }
   return null;
 }
 const MAXSTEPS = 5000;
@@ -3152,7 +3160,7 @@ function traceCpp0(code, input, steps, TP) {
       const key = nn.sLine + '|' + p + (il ? 'i' + il[0] : '') + JSON.stringify(v);
       // dijelovi iste naredbe u istom retku (npr. cin >> a >> b;) ne dobivaju svoj korak
       const isSt = /Statement|^Declaration$/.test(nn.type || ''), pv = steps[steps.length - 1];
-      const same = !isSt && (!il || ilSame) && pv && !pv.r && pv.l === nn.sLine && pv.p === p && pv.dp === dp;
+      const same = il && il[2] && ilSame && pv && !pv.r || !isSt && (!il || ilSame) && pv && !pv.r && pv.l === nn.sLine && pv.p === p && pv.dp === dp;
       if (key !== last && !same) { const v2 = applyEdits() ? ordered(frameVars()) : v; steps.push({ l: nn.sLine, v: v2, o: sinkLen, p, i: cpos(), dp, ...(il ? { il: il[1] } : {}) }); last = nn.sLine + '|' + p + (il ? 'i' + il[0] : '') + JSON.stringify(v2); lastV = v2; }
     }
     let r; try { r = d.next(); } catch (x) { if (!x || x.__exit === undefined) throw x; r = { v: x.__exit }; }

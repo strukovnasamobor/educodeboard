@@ -4443,7 +4443,7 @@ function stParseC(code) {
       const f = st.trim().match(/^(?:const\s+)?(?:struct\s+)?((?:(?:unsigned|signed|long|short)\s+)*(?:std\s*::\s*)?\w+)\s+([\s\S]+)$/); if (!f) continue;
       for (const dcl of f[2].split(',')) {
         const v = dcl.trim().match(/^(\*?)\s*(\w+)\s*((?:\[\s*\w*\s*\])*)$/); if (!v) continue;
-        const bw = f[1].replace(/std\s*::\s*/, '').trim().split(/\s+/).pop(), dims = [...v[3].matchAll(/\[\s*(\w*)\s*\]/g)].map(z => +z[1] || 0);
+        const bw = f[1].replace(/std\s*::\s*/, '').trim().split(/\s+/).pop(), dims = [...v[3].matchAll(/\[\s*(\w*)\s*\]/g)].map(z => +z[1] || /^[a-z_]\w*$/i.test(z[1]) && +((code.match(new RegExp('\\bconst(?:expr)?\\s+(?:int|auto|short|long|unsigned|size_t)\\s+' + z[1] + '\\s*=\\s*(\\d+)\\s*;|#define\\s+' + z[1] + '\\s+(\\d+)')) || []).slice(1).find(Boolean)) || 0);
         fields.push({ n: v[2], bw, dims, ptr: !!v[1] });
       }
     }
@@ -5049,5 +5049,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31i' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31j' };
 })();

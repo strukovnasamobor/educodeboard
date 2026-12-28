@@ -623,12 +623,10 @@ html.light .zfp .zfr button{border-color:#d0d7de}
 /* ugrađeni prikaz (iframe) */
 html.emb body:not(.ep) header,html.emb body:not(.ep) :is(#split,#notes),html.emb :is(#clear,#help,#share,.bnc),body.en0 :is(#split,#notes,#notesB),body.nofs #full,body.e1.nofs :is(.fx,.ifx),body.e1 :is(#board>.tb,.cbh .x,.ilt .ibl,.ilt .idel),body.ebad #board,body.ep #board a.eo{display:none!important}
 html.emb #bname{padding-right:10px;opacity:1;-webkit-text-fill-color:currentColor;color:var(--ink);cursor:default}
-a.eo{color:var(--mut);text-decoration:none;flex:none}a.eo:hover{color:var(--ink);background:#8883}#eoB{color:var(--ink);font-size:14px;white-space:nowrap}
-.cbh a.eo{height:32px;padding:0 9px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px}.cbh a.eo svg{width:18px;height:18px}
+a.eo{color:var(--mut);text-decoration:none;flex:none}a.eo:hover{color:var(--ink);background:#8883}#eoB{color:var(--ink)}
+.cbh a.eo{width:36px;height:32px;padding:0;border-radius:6px;display:inline-flex;align-items:center;justify-content:center}.cbh a.eo svg{width:18px;height:18px}
 .ilt a.eo{pointer-events:auto;width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center}.ilt a.eo svg{width:15px;height:15px}
 @media(max-width:700px){html.emb .io textarea:not(.fnm,.hxi,.ili),html.emb .io pre,html.emb .hx{height:var(--ioh,48px)}}
-@media(max-width:1000px){.cbh a.eo .tx{display:none}.cbh a.eo{width:36px;padding:0}}
-@media(min-width:761px) and (max-width:900px){#eoB .tx{display:none}}
 body.e1 .cb.full{border:0}body.e1 #board{padding:0;gap:0;scrollbar-gutter:auto}
 body.e1 #board>.il{flex:1 0 auto;padding:8px}body.e1 #board>.il .ilc{flex:1 0 auto}body.e1 #board>.il .ilt{top:14px;right:16px;opacity:1}body.e1 #board>.il .irun{top:14px;left:15px}
 body.e1 #board>.il.full{padding:0}
@@ -658,7 +656,7 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
     <button class="ib" id="notesB" title="Bilješke" aria-label="Bilješke" aria-pressed="false" aria-controls="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h14v11l-6 6H5zM13 20.5v-6h6M8.5 8h7M8.5 11.5h4"/></svg></button>
     <button class="ib" id="share" title="Podijeli ploču: link, QR kod, ugradnja, kopiranje i preuzimanje" aria-label="Podijeli ploču" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.800"/><circle cx="6" cy="12" r="2.800"/><circle cx="18" cy="19" r="2.800"/><path d="M8.500 10.600l7-4.100M8.500 13.400l7 4.100"/></svg></button>
     <button class="ib" id="full" title="Cijeli zaslon (Alt + F11)" aria-label="Cijeli zaslon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    <a class="ib eo" id="eoB" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu"><span class="tx">Otvori u EduCodeBoardu</span></a>
+    <a class="ib eo" id="eoB" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu"></a>
     <button class="ib" id="clear" title="Očisti ploču (Alt + Delete)" aria-label="Očisti ploču"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 3.5h4M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></svg></button>
   </div>
 </header>
@@ -1246,7 +1244,7 @@ function makeCode(lang, code, input = '') {
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>' + (k === 'ps' ? '<option value="dijag">Dijagram toka</option>' : '')).join('') +
     '</select><span class="kb"></span>' +
     '<button class="fx" title="Kod preko cijele stranice" aria-label="Kod preko cijele stranice" aria-pressed="false">' + FOCUS + '</button>' +
-    '<button class="cp" title="Podijeli: kopiraj, preuzmi, link, QR kod i ugradnja" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' + (EMB ? '<a class="eo" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu">' + OPENI + '<span class="tx">Otvori u EduCodeBoardu</span></a>' : '') +
+    '<button class="cp" title="Podijeli: kopiraj, preuzmi, link, QR kod i ugradnja" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' + (EMB ? '<a class="eo" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu">' + OPENI + '</a>' : '') +
     '<button class="x" title="Obriši blok" aria-label="Obriši blok">' + TRASH + '</button></div>' +
     '<div class="ed">' + PZB + '</div>' +
     '<div class="hs" title="Povuci gore ili dolje" aria-hidden="true"></div>' +

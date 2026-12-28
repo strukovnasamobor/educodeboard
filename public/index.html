@@ -4722,7 +4722,7 @@ if ('serviceWorker' in navigator && !/claude|anthropic/.test(location.hostname))
   const S = navigator.serviceWorker, had = !!S.controller; let go = false, used = false;
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { used = true; }, { capture: true, once: true });
   const bar = fn => {
-    if (EMB || document.getElementById('upd')) return;
+    if (window.__emb) return; const o = document.getElementById('upd'); if (o) o.remove();
     const d = document.createElement('div'), b = document.createElement('button'); d.id = 'upd'; d.setAttribute('role', 'status');
     d.append('Dostupna je nova verzija.', b); b.textContent = 'Osvježi'; b.addEventListener('click', fn);
     const c = document.getElementById('toastX').cloneNode(true); c.removeAttribute('id'); c.addEventListener('click', () => d.remove()); d.append(c); document.body.append(d);
@@ -4732,9 +4732,12 @@ if ('serviceWorker' in navigator && !/claude|anthropic/.test(location.hostname))
   S.addEventListener('controllerchange', () => { if (go) location.reload(); else if (had) bar(() => location.reload()); });
   try {
     const r = await S.register('sw.js', { updateViaCache: 'none' });
-    if (r.waiting && had) ready(r.waiting);
-    r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && S.controller) ready(w); }); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+    const watch = w => { if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && S.controller) ready(w); }); };
+    if (r.waiting && had) ready(r.waiting); else watch(r.installing);
+    r.addEventListener('updatefound', () => watch(r.installing));
+    // provjera pri povratku u aplikaciju i svakih 15 minuta; zatvorena obavijest vraća se pri idućem povratku
+    const check = back => { if (document.hidden) return; if (back && r.waiting && S.controller && !document.getElementById('upd')) ready(r.waiting); r.update().catch(() => {}); };
+    document.addEventListener('visibilitychange', () => check(true)); setInterval(check, 9e5);
   } catch {}
 })();
 </script>

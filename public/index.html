@@ -3639,7 +3639,9 @@ function layoutAll() { for (const el of document.querySelectorAll('.cb')) layout
 addEventListener('resize', layoutSoon);
 // tablica varijabli ostaje pri vrhu dok se ploča pomiče, ali nikad ne prelazi ispod koda (ondje počinju ulaz, izlaz i datoteke)
 function fitTable(el) {
-  const zt = el.querySelector('.zt'); if (!zt || zt.hidden || !el._zh || el.dataset.z) return;
+  const zt = el.querySelector('.zt'); if (!zt || zt.hidden) return;
+  // mali zaslon (tablica je kartica ispod koda, ne uz kod) i prikaz samo jednog okvira: uvijek vidljiva
+  if (!el._zh || el.dataset.z || matchMedia('(max-width:700px)').matches) { zt.style.visibility = ''; return; }
   const d = Math.max(0, Math.round(zt.getBoundingClientRect().top - el.querySelector('.ed').getBoundingClientRect().top - 10)), h = Math.max(0, el._zh - d) + 'px';
   if (zt.style.maxHeight !== h) zt.style.maxHeight = h; zt.style.visibility = el._zh - d < 24 ? 'hidden' : '';
 }

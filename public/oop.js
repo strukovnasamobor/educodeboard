@@ -502,14 +502,24 @@ function up(code, lang, MT, K) {
 const unpro = (code, M) => { for (const c of M) code = code.replace(new RegExp('(?:^|\\n)[\\p{L}_][^\\n;{}=()]*' + NI + '_' + c.n + '_[' + UW + ']+\\([^;{}\\n]*\\);(?=\\n)', 'gu'), w => (/^\n(?:return|vrati)/.test(w) ? w : '')); return code; };
 // C: ono čega u jeziku nema piše se u komentar uz funkciju
 const REFOP = /^(index|assign|\w+_assign|inc|dec)$/;
+// C: metoda koja vraća referencu na tekst (string &) vraća adresu znakova: char *f(…) /* referenca */ { return s; }
+const SRH = n => new RegExp('^((?:const )?)char \\*' + (n ? '' : '\\*') + '\\s*([\\p{L}_][\\p{L}\\p{N}_]*)\\(([^\\n;{}]*)\\)([^\\n;{}]*)(?=\\s*\\{|;)', 'gmu');
+const srefD = code => { const F = [...code.matchAll(SRH(0))].filter(x => { const e = code.indexOf('\n}', x.index), b = code.slice(x.index, e); return code[x.index + x[0].length] === ';' || /\breturn &/.test(b) && !/\breturn (?!&)/.test(b); }), D = F.filter(x => code[x.index + x[0].length] !== ';').map(x => x[2]); if (!D.length) return code;
+  for (const x of F.reverse()) { if (!D.includes(x[2])) continue; const a = x.index, z = a + x[0].length; let e = z, b = ''; if (code[z] !== ';') { e = code.indexOf('\n}', z); b = code.slice(z, e).replace(/\breturn &/g, 'return '); } code = code.slice(0, a) + x[1] + 'char *' + x[2] + '(' + x[3] + ')' + (/referenca/.test(x[4]) || code[z] === ';' ? x[4] : ' /* referenca */' + x[4]) + b + code.slice(e); }
+  return code.replace(new RegExp('\\*(?=(?:' + D.map(esc).join('|') + ')\\()', 'gu'), (w, i) => (/^(?:const )?char $/.test(code.slice(code.lastIndexOf('\n', i) + 1, i)) ? w : '')); };
+const srefU = code => { const F = [...code.matchAll(SRH(1))].filter(x => /\/\*[^*]*referenca/.test(x[4])), D = F.map(x => x[2]); if (!D.length) return code; const A = '(?:' + D.map(esc).join('|') + ')\\(';
+  code = code.replace(new RegExp(NI + A, 'gu'), (w, i) => (/^(?:const )?char \*$/.test(code.slice(code.lastIndexOf('\n', i) + 1, i)) ? w : '*' + w));
+  code = code.replace(new RegExp('^((?:const )?)char \\*(?=' + A + ')', 'gmu'), '$1string *');
+  for (const n of D) { const x = new RegExp('^(?:const )?string \\*' + esc(n) + '\\([^\\n;{}]*\\)[^\\n;{}]*\\s*\\{', 'mu').exec(code); if (!x) continue; const a = x.index + x[0].length, e = code.indexOf('\n}', a); code = code.slice(0, a) + code.slice(a, e).replace(/\breturn (?=[^;])/g, 'return &') + code.slice(e); }
+  return code; };
 function noteC(code, o, toks) {
   const T = toks(code, 'c'), E = [], N = new Map(), add = (f, t) => N.set(f, (N.get(f) || '') + ' /* ' + t + ' */'), cl = [...o.D.C0.values()]; for (const n of o.info.impAs || []) add('_' + n + '_operator_assign', 'zadani operator='); for (const c of cl) if (c.isV && !c.cts.length) add('_' + c.n + '_constructor', 'zadani konstruktor');
   for (const c of cl) for (const m of c.M) if (o.info.refs.has(c.n + '.' + m.nn) && !(m.op && REFOP.test(m.nn.replace(/^operator_/, '')))) add('_' + c.n + '_' + (m.acc !== 'public' ? m.acc + '_' : '') + m.nn, 'referenca'); for (const n of o.info.refs) if (!n.includes('.') && !(opOf(n) && REFOP.test(opOf(n).k))) add(n, 'referenca');
   const MT = meta(o); for (const [n, q] of MT.cls) { for (const f of q.fr) add(f.f, 'friend ' + n); if (q.frc.length) { const m = new RegExp('\\}\\s*' + n + ';', 'u').exec(code); if (m) E.push([m.index + m[0].length, m.index + m[0].length, ' /* ' + q.frc.map(f => 'friend class ' + f).join(', ') + ' */']); } }
-  for (const h of heads(T, code, false)) { const t = N.get(h.n) || N.get(h.n.replace(/^_string_/, '')) || N.get(h.n.replace(/(_(?:private_|protected_)?)string_/, '$1')); if (t) E.push([T[h.z].e, T[h.z].e, t]); } return cut(code, E);
+  for (const h of heads(T, code, false)) { const t = N.get(h.n) || N.get(h.n.replace(/^_string_/, '')) || N.get(h.n.replace(/(_(?:private_|protected_)?)string_/, '$1')); if (t) E.push([T[h.z].e, T[h.z].e, t]); } return srefD(cut(code, E));
 }
 // C → zapis sa strukturama bez tablica virtualnih metoda; podaci o operatorima, nasljeđivanju i prijateljima
-function cUp(code, toks) {
+function cUp(code, toks) { code = srefU(code);
   const m0 = [...code.replace(/\/\*[^\n]*?\*\//g, w => w.replace(/[{}]/g, ' ')).matchAll(/\btypedef\s+struct\s+_([\p{L}\p{N}_]+)\s*\{[^{}]*\}\s*\1\s*;/gu)].map(m => m[1]).filter(n => !/_vtable$/.test(n)), CL = new Map(m0.map(n => [n, { M: new Map(), dvt: false, dov: false, fr: [], frc: [] }])), MT = { cls: CL, ren: new Map(), refs: new Set(), imp: new Set(), os: new Map() }; if (!CL.size) return null;
   const mk = (n, k) => { const q = CL.get(n); if (!q.M.has(k)) q.M.set(k, {}); return q.M.get(k); }, clsOf = f => [...CL.keys()].filter(n => f.startsWith('_' + n + '_')).sort((a, b) => b.length - a.length)[0], bare = (f, c) => f.slice(c.length + 2).replace(/^(?:private_|protected_)?(?:string_)?/, '');
   let on = /_public_[\p{L}]|_operator_|\/\* (?:referenca|friend )/u.test(code) || self.ZKlase.rkl(code.replace(/^.*\b_[\p{L}\p{N}_]+_[\p{L}\p{N}_]+\(.*$/gmu, ''), [...CL.keys()]);

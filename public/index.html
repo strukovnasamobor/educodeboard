@@ -39,7 +39,7 @@ header select{font-weight:500;padding-right:6px}
 /* strelica s podlogom: dugačak naziv nestaje ispod nje */
 .bnc{position:absolute;right:1px;top:1px;bottom:1px;width:44px;border-radius:0 7px 7px 0;pointer-events:none;background:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%238a939c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M6 9l6 6 6-6"/%3E%3C/svg%3E') no-repeat right 8px center/16px,linear-gradient(90deg,transparent,var(--bg) 14px)}#bname.ren+.bnc{display:none}
 #bname:focus{outline:2px solid var(--acc);outline-offset:0}#bname.ren{padding-right:10px;outline-color:var(--brand)}
-#blist{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:65;min-width:min(320px,calc(100vw - 16px));overflow-y:auto;overscroll-behavior:contain;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px #0009}#blist[hidden]{display:none}
+#blist{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:65;min-width:min(320px,calc(100vw - 16px));overflow-y:auto;overscroll-behavior:contain;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:0 0 10px 10px;box-shadow:0 12px 32px #0009}#blist[hidden]{display:none}
 #blist .bi{display:flex;align-items:center;min-height:42px;border-radius:7px;padding-left:11px;font-size:16px;cursor:pointer}
 #blist .bi.on{background:#8883}#blist .bi.cur .bt{color:var(--brandt);font-weight:700}
 #blist .bt{flex:1;min-width:0;padding:7px 6px 7px 0;overflow-wrap:anywhere;line-height:1.3}#blist mark{background:none;color:var(--acc);font-weight:700}
@@ -457,7 +457,7 @@ header>*{flex:none}header .subj{flex:1 1 auto;min-width:0}
 @media(max-width:760px){
 header{gap:8px;padding:8px 10px}
 #more{display:inline-flex;min-width:36px;padding:0}
-.tools{display:none;position:absolute;right:8px;top:calc(100% + 4px);z-index:60;flex-direction:column;gap:2px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-height:calc(100vh - 80px);overflow-y:auto}
+.tools{display:none;position:absolute;right:8px;top:100%;z-index:60;flex-direction:column;gap:2px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:0 0 10px 10px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-height:calc(100vh - 80px);overflow-y:auto}
 .tools.open{display:flex}
 .tools .ib{border:0;justify-content:flex-start;gap:12px;padding:0 14px 0 10px;height:44px;flex:none;font-size:16px}
 .tools .ib::after{content:attr(aria-label)}
@@ -467,7 +467,7 @@ body #notesB.ib{display:inline-flex}#notesB[aria-pressed=true]{color:var(--brand
 body:not(.nb) #notes,body:not(.nb) #split{display:none}
 }
 @media(max-width:460px){header{gap:6px;padding:8px}}
-@media(max-width:760px){header{position:relative}.subj{position:static}#blist{left:8px;right:8px;top:calc(100% + 4px)}}
+@media(max-width:760px){header{position:relative}.subj{position:static}#blist{left:8px;right:8px;top:100%}}
 @media(max-width:350px){header{gap:4px;padding:8px 6px}}
 
 /* dialog + toast */

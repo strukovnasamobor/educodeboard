@@ -120,7 +120,7 @@ function intDivs(js, ints, FT) {
     switch (n.type) {
       case 'Literal': return typeof n.value === 'number' && !/[.eE]/.test(n.raw.replace(/^0[xX].*/, '0'));
       case 'Identifier': return has(n.name);
-      case 'MemberExpression': return n.computed ? isI(n.object) : /^(length|Count)$/.test(n.property.name) || isT(SW.mb(n), n.property.name);
+      case 'MemberExpression': return n.computed ? isI(n.object) : /^(length|Count)$/.test(n.property.name) || n.property.name === 'Value' && isI(n.object) || isT(SW.mb(n), n.property.name);
       case 'CallExpression': {
         const c = n.callee;
         if (c.type === 'Identifier') return /^(__int|__pi)$/.test(c.name) || ints.has(c.name);
@@ -128,7 +128,7 @@ function intDivs(js, ints, FT) {
         const m = c.property.name, o = c.object.type === 'Identifier' ? c.object.name : '';
         if (o === 'Math') return m === 'trunc' || /^(max|min|abs)$/.test(m) && n.arguments.every(a => a.type === 'SpreadElement' ? isI(a.argument) : isI(a));
         if (/^(size|nextInt|nextLong|parseInt|parseLong|compareTo|indexOf|lastIndexOf|__count|frequency)$/.test(m)) return true;
-        return /^(get|getFirst|getLast|First|Last|Sum)$/.test(m) ? isI(c.object) : ints.has(m);
+        return /^(get|getFirst|getLast|First|Last|Sum|getOrDefault|GetValueOrDefault|getValue)$/.test(m) ? isI(c.object) : ints.has(m);
       }
       case 'BinaryExpression': return /^[-+*%\/]$/.test(n.operator) && isI(n.left) && isI(n.right);
       case 'UnaryExpression': return /^[-+]$/.test(n.operator) && isI(n.argument);
@@ -200,7 +200,7 @@ function jClasses(s) {
       const blk = body.slice(j + 1, e);
       const hm = head.match(/^(?:([\w.<>\[\], ]+?)\s+)?(\w+)\s*\(([^()]*)\)$/);
       if (hm) {
-        const ps = hm[3].split(',').map(p => p.trim()).filter(Boolean).map(p => ({ n: (p.match(/(\w+)\s*$/) || ['', ''])[1], t: p.replace(/(\w+)\s*$/, '').trim() }));
+        const ps = splG(hm[3]).map(p => p.trim()).filter(Boolean).map(p => ({ n: (p.match(/(\w+)\s*$/) || ['', ''])[1], t: p.replace(/(\w+)\s*$/, '').trim() }));
         if (!hm[1] && hm[2] === X) ctors.push({ ps, blk }); else meths.push({ name: hm[2], ps, blk });
       }
       i = e + 1;
@@ -236,6 +236,8 @@ function jClasses(s) {
 /* ---------- klase u Javi i C#-u za izvođenje: svaki redak ostaje na svom mjestu, pa se metode mogu pratiti korak po korak.
    Atribut → polje JS klase, konstruktor X(…) → metoda __new_X, više metoda istog imena → __ovl bira po argumentima,
    super/base → super, C# operatori → __ops, indekser → __get/__set, svojstvo → get/set. Umetnuti dijelovi imaju parametar __z (ne prate se). ---------- */
+// parametri: zarez unutar <…> ne dijeli (Map<String, Integer> m)
+function splG(t) { const A = []; let d = 0, a = ''; for (const c of t) { if (c === '<') d++; else if (c === '>') d--; if (c === ',' && !d) { A.push(a); a = ''; } else a += c; } A.push(a); return A; }
 function jOop(s) {
   if (!/\b(?:class|struct|interface|enum)\s+\w+/.test(s)) return null;
   const no = k => { self.__zbNo = k; return null; };
@@ -400,6 +402,8 @@ function java2jsMasked(s) {
     for (const part of m[1].split(',')) { const q = part.match(/^\s*(?:final\s+|ref\s+|out\s+)?(\w+(?:\s*<[^=]*>)?)(?:\s*\[\s*\])*\s+(\w+)\s*$/), n = q || part.match(/^\s*(\w+)/); if (q ? /^(?:int|long|short|byte)$/.test(q[1]) : n) ints.add(q ? q[2] : n[1]); }
   // liste cijelih brojeva: List<int> v, ArrayList<ArrayList<Integer>> m
   for (const m of s.matchAll(/<\s*(?:int|long|short|byte|Integer|Long|Short|Byte)\s*(?:>\s*)+(\w+)/g)) ints.add(m[1]);
+  // mape: Map<String, Integer> m → m.get(k) i p.getValue() su cijeli brojevi
+  { const MI = new Set(); for (const m of s.matchAll(/\b(\w*(?:Map|Dictionary|Entry|KeyValuePair|SortedList))\s*<([^;(){}=]*)>\s+(\w+)/g)) if (/,\s*(?:int|long|short|byte|Integer|Long|Short|Byte)\s*$/.test(m[2])) { MI.add(m[3]); ints.add(m[3]); } for (const m of s.matchAll(/\bvar\s+(\w+)\s*=\s*(?:new\s+\w+\s*<[^;(){}=]*,\s*(?:int|long|Integer|Long)\s*>\s*\(|__csc\("\w+", "[^"]*", "(?:int|long)")/g)) { MI.add(m[1]); ints.add(m[1]); } for (const m of s.matchAll(/\bvar\s+(\w+)\s*(?::|in)\s*(?:this\s*\.\s*)?(\w+)/g)) if (MI.has(m[2])) ints.add(m[1]); }
   // class wrapper
   const nl = m => m.replace(/[^\n]/g, '');
   if (!JC.mainDone) {
@@ -408,7 +412,7 @@ function java2jsMasked(s) {
   }
   // methods
   s = s.replace(/(?:(?:public|private|protected)\s+)?\bstatic\s+(?:final\s+)?[\w<>\[\], ]+?\s+([\wčćžšđČĆŽŠĐ]+)\s*\(([^()]*)\)\s*(?:throws\s+[\w.,\s]+?)?\s*\{/g,
-    (m, name, ps) => 'function ' + name + '(' + ps.split(',').map(p => (p.match(/(\w+)\s*(?:\[\s*\])*\s*$/) || ['', ''])[1]).filter(Boolean).join(', ') + ') {' + nl(m));
+    (m, name, ps) => 'function ' + name + '(' + splG(ps).map(p => (p.match(/(\w+)\s*(?:\[\s*\])*\s*$/) || ['', ''])[1]).filter(Boolean).join(', ') + ') {' + nl(m));
   s = s.replace(/catch\s*\(\s*[\w.|\s]+\s+(\w+)\s*\)/g, 'catch ($1)');
   // ref/out argumenti: u zajedničkom zapisu se piše samo ime (kao C++ referenca)
   s = s.replace(/([(,]\s*)(?:ref|out)\s+(?=[\w(])/g, '$1');
@@ -441,6 +445,7 @@ function java2jsMasked(s) {
   s = s.replace(/\b(\w+)\s*->/g, '$1 =>');
   // reference na metode
   s = s.replace(/\b(?:Integer|Double|Long)\s*::\s*(?:intValue|doubleValue|longValue|valueOf)\b/g, '(x => x)')
+       .replace(/\b(?:Integer|Double|Long|Math)\s*::\s*(sum|max|min)\b/g, (m, f) => (f === 'sum' ? '((x, y) => x + y)' : '((x, y) => Math.' + f + '(x, y))')).replace(/\b(ArrayList|LinkedList|TreeMap|HashMap|TreeSet|HashSet)(?:\s*<[^<>()]*>)?\s*::\s*new\b/g, '(() => new $1())')
        .replace(/\b(Integer|Double|Long|Character|Boolean)\s*::\s*compare\b/g, '$1.compare')
        .replace(/\bString\s*::\s*compareTo\b/g, '((x, y) => x.compareTo(y))');
   // funkcijske varijable: f.apply(x) / f.test(x) / f.accept(x) / f.compare(a, b) / f.get() / f.Invoke(x) → f(x)
@@ -449,7 +454,7 @@ function java2jsMasked(s) {
   for (const f of fvars) s = s.replace(new RegExp('\\b' + f + '\\s*\\.\\s*(?:apply|applyAsInt|applyAsDouble|test|accept|compare|get|run|Invoke)\\s*\\(', 'g'), f + '(');
   s = s.replace(new RegExp('\\b' + FT + '(?:\\s*<(?:[^<>;=()]|<(?:[^<>;=()]|<[^<>;=()]*>)*>)*>)?\\s+(\\w+)\\s*=', 'g'), 'let $1 =');
   // for-each and declarations
-  const T = '(?:int|long|short|byte|double|float|boolean|char|String|var|Integer|Double|Long|Boolean|Character|Object|Random|' + [...(JC.names || []), ...(self.__zbExtraTypes || [])].map(x => x + '|').join('') + '(?:ArrayList|List|LinkedList|HashMap|TreeMap|Map|HashSet|Set|Pair|ZTuple' + (typeof jTry === 'function' ? '|Scanner|File|FileReader|FileWriter|BufferedReader|BufferedWriter|PrintWriter|InputStreamReader|OutputStreamWriter|FileInputStream|FileOutputStream|Reader|Writer|Path|StringBuilder|StringBuffer|StreamReader|StreamWriter|TextReader|TextWriter|FileInfo|Exception|\\w+Exception' : '') + ')(?:\\s*<[^;=()]*>)?)(?:\\s*\\[\\s*\\])*';
+  const T = '(?:int|long|short|byte|double|float|boolean|char|String|var|Integer|Double|Long|Boolean|Character|Object|Random|' + [...(JC.names || []), ...(self.__zbExtraTypes || [])].map(x => x + '|').join('') + '(?:ArrayList|List|LinkedList|LinkedHashMap|HashMap|TreeMap|Map\\.Entry|Map|LinkedHashSet|HashSet|TreeSet|Set|SortedDictionary|SortedList|SortedSet|KeyValuePair|Pair|ZTuple' + (typeof jTry === 'function' ? '|Scanner|File|FileReader|FileWriter|BufferedReader|BufferedWriter|PrintWriter|InputStreamReader|OutputStreamWriter|FileInputStream|FileOutputStream|Reader|Writer|Path|StringBuilder|StringBuffer|StreamReader|StreamWriter|TextReader|TextWriter|FileInfo|Exception|\\w+Exception' : '') + ')(?:\\s*<[^;=()]*>)?)(?:\\s*\\[\\s*\\])*';
   s = s.replace(new RegExp('for\\s*\\(\\s*' + T + '\\s+(\\w+)\\s*:', 'g'), 'for (let $1 of ');
   s = s.replace(new RegExp('\\b' + T + '\\s+(\\w+)\\s*(?=[=;,)])', 'g'), 'let $1 ');
   s = s.replace(/\bnew\s+(\w+)\s*<(?:[^<>;=()]|<(?:[^<>;=()]|<[^<>;=()]*>)*>)*>\s*\(/g, 'new $1(');
@@ -1436,6 +1441,7 @@ function cs2js(src) {
   self.__zbST = new Set(VN ? VN.split('|') : []);
   // struktura je klasa; inicijalizator objekta new X { a = 1, b = 2 } → Object.assign(new X(), { a: 1, b: 2 })
   s = s.replace(/\bstruct(\s+\w+)/g, 'class$1');
+  s = csColl(s);
   for (let k = 0; k < 100; k++) {
     const m = /\bnew\s+([A-Z_a-z]\w*(?:<\w+>)?)\s*(\((?:[^()]|\([^()]*\))*\))?\s*\{/.exec(s); if (!m) break;
     const ob = m.index + m[0].length - 1; let d = 0, cb = ob;
@@ -1487,10 +1493,28 @@ function cs2js(src) {
   const MT = maskStrings(s); s = MT.s;
   s = s.replace(/\bforeach\s*\(\s*([\w<>\[\],\s]+?)\s+(\w+)\s+in\s+/g, 'for ($1 $2 : ')
        .replace(/\bstring\b/g, 'String').replace(/\bbool\b/g, 'boolean').replace(/\bdecimal\b/g, 'double')
-       .replace(/\b(uint|ulong|ushort|sbyte)\b/g, 'long').replace(/\bDictionary\b/g, 'HashMap').replace(/\bList\b(?=\s*<)/g, 'ArrayList').replace(/\u0001(\d+)\u0001/g, (m, n) => MT.strs[+n]);
+       .replace(/\b(uint|ulong|ushort|sbyte)\b/g, 'long').replace(/\bDictionary\b(?!")/g, 'HashMap').replace(/\bList\b(?=\s*<)/g, 'ArrayList').replace(/\u0001(\d+)\u0001/g, (m, n) => MT.strs[+n]);
   return java2js(s);
 }
 
+// C# rječnici i skupovi: new SortedDictionary<int, T>(…) { { a, b } } → __csc("SortedDictionary", "int", "T", [ … ], [[a, b]]); m.TryGetValue(k, out v)
+function csColl(s) {
+  if (!/\b(?:Dictionary|SortedDictionary|SortedList|HashSet|SortedSet|TryGetValue)\b/.test(s)) return s;
+  const cl = (m, i) => { let d = 0; for (let k = i; k < m.length; k++) { if ('([{'.includes(m[k])) d++; else if (')]}'.includes(m[k]) && !--d) return k; } return m.length - 1; };
+  for (let x; (x = /\bnew\s+(Dictionary|SortedDictionary|SortedList|HashSet|SortedSet)\s*</.exec(tplMask(s))); ) {
+    const m = tplMask(s); let d = 0, e = x.index + x[0].length - 1; for (; e < m.length; e++) { if (m[e] === '<') d++; else if (m[e] === '>' && !--d) break; }
+    const A = []; { let a = '', q = 0; for (const c of s.slice(x.index + x[0].length, e)) { if (c === '<') q++; else if (c === '>') q--; if (c === ',' && !q) { A.push(a.trim()); a = ''; } else a += c; } A.push(a.trim()); }
+    let k = e + 1, ar = '', it = ''; while (/\s/.test(m[k])) k++; if (m[k] === '(') { const z = cl(m, k); ar = s.slice(k + 1, z); k = z + 1; } let z = k; while (/\s/.test(m[z] || '')) z++;
+    if (m[z] === '{') { const c = cl(m, z), y = m.slice(z + 1, c); let t = '', p = z + 1; for (const q of y.matchAll(/\{|\}|\]\s*=/g)) { const a = z + 1 + q.index; t += s.slice(p, a) + (q[0] === '{' ? '[' : q[0] === '}' ? ']' : ','); p = a + q[0].length; } t += s.slice(p, c); it = /^\s*\[/.test(y) && /\]\s*=/.test(y) ? t.replace(/(^|,)(\s*)\[([^\]]*?),([^,]*)(?=,\s*\[|\s*$)/g, '$1$2[$3,$4]') : t; k = c + 1; }
+    s = s.slice(0, x.index) + '__csc("' + x[1] + '", ' + JSON.stringify(A[0]) + ', ' + JSON.stringify(A[1] || '') + ', [' + ar + '], [' + it + '])' + s.slice(k);
+  }
+  s = s.replace(/^([ \t]*)([^\n]*?)([\w.]+)\.TryGetValue\s*\(((?:[^()]|\([^()]*\))*?),\s*out\s+(?:(\w+)\s+)?(\w+)\s*\)/gm, (w, i, b, r, k, t, v) => i + (t ? (t === 'var' ? 'var' : t) + ' ' + v + ' = 0; ' : '') + b + '((' + v + ' = ' + r + '.__tg(' + k + ')), ' + r + '.ContainsKey(' + k + '))');
+  for (let g = 0; g < 200; g++) { // foreach (var (k, v) in m) { → foreach (var __p1 in m) { var k = __p1.Key; var v = __p1.Value;
+    const m = /\bforeach\s*\(\s*(?:var\s*)?\(\s*(?:[\w<>]+\s+)?(\w+)\s*,\s*(?:[\w<>]+\s+)?(\w+)\s*\)\s+in\b/.exec(s); if (!m) break; let i = m.index + m[0].length, d = 1; for (; i < s.length && d; i++) { if (s[i] === '(') d++; else if (s[i] === ')') d--; }
+    const q = '__p' + (g + 1), b = /^\s*\{/.exec(s.slice(i)), D = ' var ' + m[1] + ' = ' + q + '.Key; var ' + m[2] + ' = ' + q + '.Value;'; let t = s.slice(i); if (b) t = b[0] + D + t.slice(b[0].length); else { const e = t.indexOf(';') + 1; t = ' {' + D + t.slice(0, e) + ' }' + t.slice(e); }
+    s = s.slice(0, m.index) + 'foreach (var ' + q + ' in' + s.slice(m.index + m[0].length, i) + t; }
+  return s.replace(/\bStringComparer\s*\.\s*\w+/g, '__cord');
+}
 function tplMask(src) {
   let r = '', i = 0;
   while (i < src.length) {

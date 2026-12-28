@@ -560,7 +560,7 @@
     return { text: o.join('\n'), lines: mp };
   }
   const toPseudo = fl => toPseudoMap(fl).text;
-  const TYPES = /^(?:stati[čc]k[iao]\s+)?(?:konstanta\s+)?(?:(?:(?:pozitivni|mali|veliki)\s+)*cijeli|decimalni|realni|znak|znakovi|logički|logicki|par|ntorka|vektor|datoteka)(?:\s|<|\[)/iu;
+  const TYPES = /^(?:stati[čc]k[iao]\s+)?(?:konstanta\s+)?(?:(?:(?:pozitivni|mali|veliki)\s+)*cijeli|decimalni|realni|znak|znakovi|logički|logicki|par|ntorka|vektor|datoteka|(?:mapa|skup)(?=\s*<))(?:\s|<|\[)/iu;
   function fromPseudo(text) {
     const TM = window.ZPred && ZPred.has(String(text), 'ps') ? ZPred.mask(String(text), 'ps') : null; if (!TM) return fromPs0(text);
     const fl = fromPs0(TM.code), dp = x => { if (typeof x === 'string') return TM.dec(x); if (Array.isArray(x)) return x.map(dp); if (x && typeof x === 'object') { for (const k in x) x[k] = dp(x[k]); } return x; };

@@ -69,12 +69,14 @@ const CALL = { cpp: { push_back: 'push_back', pop_back: 'pop_back', size: 'size'
 // imena koja su vektori: varijable s dosegom, funkcije koje vraćaju vektor, parametri po vrijednosti [ime, od, do, tip]
 function names(m, VN, l) {
   const V = [], F = new Map(), PV = [], alt = [...VN].map(esc).join('|'), R = new RegExp(ID + '(' + alt + ')' + IE + '\\s*([&*]*)\\s*(' + NM + ')', 'gu'), CR = [];
-  for (const x of m.matchAll(new RegExp(ID + '(?:class|struct|klasa|struktura)\\s+(' + NM + ')[^;(){}]*\\{', 'giu'))) { const o = x.index + x[0].length - 1; CR.push([o, endOf(m, o), x[1]]); }
+  for (const x of m.matchAll(new RegExp(ID + '(?:class|struct|klasa|struktura)\\s+(' + NM + ')[^;(){}]*\\{', 'giu'))) { const o = x.index + x[0].length - 1; CR.push([o, endOf(m, o), x[1], [...x[0].slice(x[0].indexOf(x[1]) + x[1].length).matchAll(new RegExp(NM, 'gu'))].map(y => y[0])]); }
+  // razred i svi koji ga (posredno) nasljeđuju
+  const potomci = cl => { const R = [cl]; for (let k = 0; k < R.length; k++) for (const c of CR) if (!R.includes(c) && c[3].includes(R[k][2])) R.push(c); return R; };
   const encl = i => { let d = 0; for (let k = i; k >= 0; k--) { if (m[k] === '}' || m[k] === ')') d++; else if (m[k] === '{' || m[k] === '(') { if (!d) return k; d--; } } return -1; };
   for (const x of m.matchAll(R)) { const e = x.index + x[0].length, t = x[1]; if (/^\s*::/.test(m.slice(e))) { const y = m.slice(e).match(new RegExp('^\\s*::\\s*(' + NM + ')', 'u')); if (y) F.set(y[1], t); continue; }
     const p = m.slice(e).match(/^\s*\(/); if (p) { const z = endOf(m, e + p[0].length - 1), b = m.slice(z + 1).match(/^\s*(?:const\s*)?\{/), A = m.slice(e + p[0].length, z); if (b || l === 'pseudo' && /funkcija\s*(?:konstanta\s*)?$/iu.test(m.slice(0, x.index)) || /^\s*(?:const\s*)?;/.test(m.slice(z + 1)) && !/[^\s\p{L}\p{N}_&*<>,]/u.test(A) && new RegExp(ID + '(?:' + alt + '|int|double|bool|string)' + IE, 'u').test(A)) { F.set(x[3], t); continue; } }
     const L = [x[3]]; for (let k = e; k < m.length; k++) { if (OP[m[k]]) { k = endOf(m, k); continue; } if (/[;){}]/.test(m[k])) break; if (m[k] === ',') { const y = m.slice(k + 1).match(new RegExp('^\\s*[&*]?\\s*(' + NM + ')\\s*(?=[,;=({]|$)', 'u')); if (!y) break; L.push(y[1]); } }
-    const o = encl(x.index - 1), cl = CR.find(c => c[0] === o); if (cl) { for (const n of L) { V.push({ n, a: cl[0], z: cl[1], t, at: 1 }); for (const q of m.matchAll(new RegExp(ID + esc(cl[2]) + '\\s*::\\s*[^;{}]*?\\{', 'gu'))) { const w = q.index + q[0].length - 1; V.push({ n, a: q.index, z: endOf(m, w), t, at: 1 }); } } continue; }
+    const o = encl(x.index - 1), cl = CR.find(c => c[0] === o); if (cl) { for (const n of L) for (const c of potomci(cl)) { V.push({ n, a: c[0], z: c[1], t, at: 1 }); for (const q of m.matchAll(new RegExp(ID + esc(c[2]) + '\\s*::\\s*[^;{}]*?\\{', 'gu'))) { const w = q.index + q[0].length - 1; V.push({ n, a: q.index, z: endOf(m, w), t, at: 1 }); } } continue; }
     if (o >= 0 && m[o] === '(') { const z = endOf(m, o), b = m.slice(z + 1).match(/^\s*(?:const\s*)?(?::[^;{}]*)?\{/); if (!b) continue; const w = z + b[0].length; V.push({ n: x[3], a: o, z: endOf(m, w), t }); if (!x[2]) PV.push([x[3], w, endOf(m, w), t]); continue; }
     for (const n of L) V.push({ n, a: x.index, z: o < 0 ? m.length : endOf(m, o), t });
   }

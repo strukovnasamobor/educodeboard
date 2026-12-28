@@ -22,6 +22,8 @@
       fli: list('push_front(T); pop_front(); empty():bool; front():T; clear(); insert_after(gdje, T):T*; erase_after(gdje):T*; before_begin():T*; begin():T*; end():T*; sort(); sort(usporedba); reverse(); remove(T); remove_if(uvjet); unique(); merge(forward_list); splice_after(gdje, forward_list); swap(forward_list); emplace_front(T); emplace_after(gdje, T):T*; assign(n, T); resize(n)'),
       arr: list('size():int; empty():bool; fill(T); front():T; back():T; at(i):T; swap(array); ' + IT),
       pair: list('first:K; second:V'),
+      map: list('insert({K, V}) => insert({?, ?}); erase(K):int; count(K):int; find(K); at(K):V; size():int; empty():bool; clear(); begin():pair<K, V>*; end():pair<K, V>*; rbegin():pair<K, V>*; rend():pair<K, V>*'),
+      set: list('insert(T); erase(T):int; count(T):int; find(T); size():int; empty():bool; clear(); ' + IT),
       cin: list('ignore(); ignore(n, znak); getline(char*, n); get():char; peek():int; eof():bool; fail():bool; good():bool; clear()'),
       cout: list('precision(n); width(n); fill(znak); flush()'),
       fin: list('is_open():bool; close(); open(naziv); eof():bool; fail():bool; good():bool; get():char; get(znak):bool; getline(char*, n); peek():int; ignore(); ignore(n, znak); clear(); seekg(položaj); tellg():int; read(char*, n) => read((char *)&?, sizeof(?)); gcount():int'),
@@ -32,7 +34,10 @@
       exc: list('poruka():znakovi'),
       dat: list('ulaz(x); ispis(x); izlaz(x); ulaz_binarno(x); ispis_binarno(x); pomakni(položaj); pomakni_na_kraj(); položaj():cijeli'),
       vec: list('dodaj(T); makniZadnji(); umetni(i, T); umetniSve(i, vektor); izbaci(i); izbaciOdDo(od, do); isprazni(); promijeniDuljinu(n)'),
-      pair: list('prvi:K; drugi:V')
+      pair: list('prvi:K; drugi:V'),
+      map: list('sadrži(K):logički; dodaj(K, V):logički; izbaci(K):logički; isprazni(); prvi():K; zadnji():K'),
+      set: list('dodaj(T):logički; sadrži(T):logički; izbaci(T):logički; isprazni(); prvi():T; zadnji():T'),
+      el: list('ključ:K; vrijednost:V')
     },
     java: {
       freader: list('readLine():String; read():int; ready():boolean; lines(); close()'),
@@ -45,7 +50,9 @@
       arr: list('length:int; clone():T[]'),
       vec: list('size():int; add(T); add(i, T); get(i):T; set(i, T); remove(i):T; contains(T):boolean; indexOf(T):int; isEmpty():boolean; clear(); addAll(lista); sort(usporedba); removeIf(uvjet); forEach(funkcija); subList(od, do):List<T>; stream()'),
       map: list('put(K, V); get(K):V; getOrDefault(K, V):V; containsKey(K):boolean; containsValue(V):boolean; remove(K):V; size():int; isEmpty():boolean; clear(); keySet():Set<K>; values():List<V>; entrySet():Set<Map.Entry<K, V>>'),
-      set: list('add(T); contains(T):boolean; remove(T); size():int; isEmpty():boolean; clear()'),
+      set: list('add(T):boolean; contains(T):boolean; remove(T):boolean; size():int; isEmpty():boolean; clear(); addAll(skup)'),
+      tmap: list('put(K, V); get(K):V; getOrDefault(K, V):V; containsKey(K):boolean; containsValue(V):boolean; remove(K):V; putIfAbsent(K, V):V; size():int; isEmpty():boolean; clear(); keySet():Set<K>; values():List<V>; entrySet():Set<Map.Entry<K, V>>; firstKey():K; lastKey():K; descendingMap():TreeMap<K, V>'),
+      tset: list('add(T):boolean; contains(T):boolean; remove(T):boolean; size():int; isEmpty():boolean; clear(); first():T; last():T; descendingSet():TreeSet<T>'),
       pair: list('getKey():K; getValue():V'),
       scanner: list('nextInt():int; nextDouble():double; next():String; nextLine():String; nextLong():long; nextShort():short; nextBoolean():boolean; hasNext():boolean; hasNextInt():boolean; hasNextLine():boolean; close()')
     },
@@ -57,6 +64,9 @@
       exc: list('Message:string; ToString():string'),
       string: list('Length:int; Substring(početak, duljina):string; Substring(početak):string; IndexOf(tekst):int; Contains(string):bool; StartsWith(string):bool; EndsWith(string):bool; Replace(staro, novo):string; Split(znak):string[]; ToUpper():string; ToLower():string; Trim():string; CompareTo(string):int; Equals(string):bool; ToCharArray():char[]'),
       arr: list('Length:int; Sum():T; Max():T; Min():T; Average():double; Count(uvjet):int; ToList():List<T>'),
+      map: list('Add(K, V); ContainsKey(K):bool; TryAdd(K, V):bool; Remove(K):bool; Count:int; Clear(); Keys:List<K>; Values:List<V>; GetValueOrDefault(K):V; GetValueOrDefault(K, V):V; TryGetValue(K, out V x):bool => TryGetValue(?, out var ?)'),
+      set: list('Add(T):bool; Contains(T):bool; Remove(T):bool; Count:int; Clear(); Min:T; Max:T; UnionWith(skup); IntersectWith(skup); ExceptWith(skup)'),
+      kv: list('Key:K; Value:V'),
       mat: list('GetLength(0):int => GetLength(0); GetLength(1):int => GetLength(1)'),
       vec: list('Count:int; Add(T); Insert(i, T); RemoveAt(i); Remove(T); Contains(T):bool; IndexOf(T):int; Clear(); Sort(); Sort(usporedba); Reverse(); AddRange(kolekcija); InsertRange(i, kolekcija); RemoveRange(i, koliko); RemoveAll(uvjet); GetRange(i, koliko):List<T>; Sum():T; Max():T; Min():T; Average():double; ToArray():T[]')
     },
@@ -241,7 +251,7 @@
             if (/^(auto|var)\b/.test(t)) {
               const rest = M.slice(a + n.length); let k;
               if ((k = /^\s*=\s*/.exec(rest))) { const b = a + n.length + k[0].length; return typeAt(b, stop(b)); }
-              if ((k = /^\s*(?::|in\b)\s*/.exec(rest))) { const b = a + n.length + k[0].length; return elem(typeAt(b, stop(b))); }
+              if ((k = /^\s*(?::|in\b)\s*/.exec(rest))) { const b = a + n.length + k[0].length; return elemL(typeAt(b, stop(b))); }
               return '';
             }
             return t + '[]'.repeat(dims);
@@ -257,7 +267,7 @@
             if (M[j] === '}' && (m = new RegExp('\\b(?:struct|class)\\s+(' + ID + ')[^;{}()]*$', 'u').exec(M.slice(0, startOf(M, j))))) return fin(m[1], pre);
           }
           // za svaki x u v činiti
-          if (lang === 'ps' && /(?<![\p{L}])za\s+svaki\s+$/u.test(pre.slice(-14)) && (m = /^\s*u\s+(.+?)\s+(?:činiti|ciniti|čini)/u.exec(M.slice(a + n.length)))) { const b = a + n.length + m[0].indexOf(m[1]); return elem(typeAt(b, b + m[1].length)); }
+          if (lang === 'ps' && /(?<![\p{L}])za\s+svaki\s+$/u.test(pre.slice(-14)) && (m = /^\s*u\s+(.+?)\s+(?:činiti|ciniti|čini)/u.exec(M.slice(a + n.length)))) { const b = a + n.length + m[0].indexOf(m[1]); m[1] = m[1].replace(/\s+silazno$/i, ''); return elemL(typeAt(b, b + m[1].length)); }
         }
         return '';
       }
@@ -301,8 +311,10 @@
     const elem = t => {
       if (!t) return ''; if (/\[[\s,]*\]$/.test(t)) return t.replace(/\[[\s,]*\]$/, ''); if (/\*$/.test(t)) return t.slice(0, -1);
       if (/^(string|str|String)$/.test(t)) return lang === 'js' ? 'string' : lang === 'py' ? 'str' : 'char';
-      const A = targs(t); return /^(dict|HashMap|Map|TreeMap)\b/.test(t) && lang !== 'py' ? (lang === 'js' ? '' : A[1] || '') : A[0] || '';
+      const A = targs(t); return /^(dict|HashMap|Map|TreeMap|LinkedHashMap|map|unordered_map|mapa|Dictionary|SortedDictionary)\b/.test(t) && lang !== 'py' ? (lang === 'js' ? '' : A[1] || '') : A[0] || '';
     };
+    // element petlje: za mapu je to par ključa i vrijednosti
+    const elemL = t => { const q = /^(?:map|unordered_map|mapa|Dictionary|SortedDictionary)\s*</.test(t || '') && targs(t); return q ? (lang === 'cpp' ? 'pair' : lang === 'ps' ? 'element_mape' : 'KeyValuePair') + '<' + q[0] + ', ' + q[1] + '>' : elem(t); };
     // vrsta tipa → tablica članova i zamjene T, K, V
     function fam(t) {
       const A = targs(t), h = t.replace(/[<\[(].*$/s, '').trim(), F0 = TAB[lang] || {};
@@ -315,8 +327,9 @@
       if (h === 'list' && lang === 'cpp') return [F0.lis, { T: A[0] }];
       if (/^(vector|vektor|ArrayList|List|LinkedList|list|Array)$/.test(h)) return [F0.vec, { T: A[0] }];
       if (h === 'array' && lang === 'cpp') return [F0.arr, { T: A[0] }];
-      if (/^(HashMap|Map|TreeMap|dict)$/.test(h)) return [F0.map, { K: A[0], V: A[1] }];
-      if (/^(HashSet|Set|set)$/.test(h)) return [F0.set, { T: A[0] }];
+      if (h === 'TreeMap') return [F0.tmap, { K: A[0], V: A[1] }]; if (h === 'TreeSet') return [F0.tset, { T: A[0] }]; if (h === 'element_mape') return [F0.el, { K: A[0], V: A[1] }]; if (h === 'KeyValuePair') return [F0.kv, { K: A[0], V: A[1] }];
+      if (/^(HashMap|LinkedHashMap|Map|dict|map|unordered_map|mapa|Dictionary|SortedDictionary)$/.test(h)) return [F0.map, { K: A[0], V: A[1] }];
+      if (/^(HashSet|LinkedHashSet|Set|set|unordered_set|skup|SortedSet)$/.test(h)) return [F0.set, { T: A[0] }];
       if (/^(pair|par|Pair|Map\.Entry|Entry|SimpleEntry)$/.test(h)) return [F0.pair, { K: A[0], V: A[1] }];
       if (h === 'datoteka') return [F0.dat, {}];
       if (lang === 'cpp' && /^(?:exception|bad_alloc|(?:runtime|range|overflow|underflow|logic|length|domain)_error|invalid_argument|out_of_range)$/.test(h) || lang === 'ps' && /^(?:greška(?:_izvođenja)?|logička_greška|neispravan_argument|izvan_raspona|preljev)$/u.test(h)) return [F0.exc, {}];

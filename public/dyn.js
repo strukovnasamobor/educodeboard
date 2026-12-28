@@ -2639,7 +2639,7 @@ function ps2cpp(src) {
     const own = n => new RegExp('(?:funkcija|potprogram)[^\\n(]*(?<![\\p{L}\\p{N}_])' + n + '\\s*\\(', 'u').test(s);
     for (const [a, b] of [['sortiraj', 'sort'], ['obrni', 'reverse']]) if (!own(a)) call(new RegExp('(?<![\\p{L}\\p{N}_.])' + a + '\\s*\\(', 'u'), (m, x) => { const v = isVec((x[0].match(/^[\p{L}_][\p{L}\p{N}_]*/u) || [''])[0]) || /\[|\./.test(x[0]), n = x[1] && !/^strlen\(|\.(?:length|size)\(\)$/.test(x[1]) ? x[1] : null; return b + '(' + (v || !x[1] ? (v ? x[0] + '.begin(), ' + (n ? B(x[0], n) : x[0] + '.end()') : 'begin(' + x[0] + '), end(' + x[0] + ')') : x[0] + ', ' + x[0] + ' + ' + x[1]) + (x[2] ? ', ' + x[2] : '') + ')'; });
   }
-  const T = '(?:(?:(?:unsigned |short |long long )*int)|unsigned char|double|float|string|char|bool|vector\\s*<[^;=()\\n]*>' + struct.map(x => '|' + x).join('') + ')(?![\\p{L}\\p{N}_])';
+  const T = '(?:(?:(?:unsigned |short |long long )*int)|unsigned char|double|float|string|char|bool|(?:vector|(?:unordered_)?(?:map|set))\\s*<[^;=()\\n]*>' + struct.map(x => '|' + x).join('') + ')(?![\\p{L}\\p{N}_])';
   const fnRet = new Map(), L = s.split('\n'), out = []; let inMain = false, seenMain = false, fn = null, stD = false;
   // tip funkcije bez zapisanog tipa: iz naredbe vrati (varijabla, novi) unutar funkcije
   const src0 = s, bodyOf = i => { let d = 0, a = -1; for (let k = i; k < s.length; k++) { if (s[k] === '{') { if (a < 0) a = k; d++; } else if (s[k] === '}' && --d === 0) return s.slice(a, k); } return ''; };
@@ -2669,7 +2669,7 @@ function ps2cpp(src) {
     else if ((m = re('^ispis(?:\\s+(.*))?$'))) r = 'cout << ' + splitC(m[1] || '').map(x => '(' + x + ')').join(' << ') + ';';
     else if ((m = re('^ulaz\\s+(.*)$'))) r = 'cin >> ' + splitC(m[1]).join(' >> ') + ';';
     else if ((m = re('^za\\s+(' + ID + ')\\s*(?:=|:=)\\s*(.+?)\\s+do\\s+(.+?)(?:\\s+korakom\\s+(.+?))?\\s+' + CIN + '$'))) { const neg = m[4] && /^-/.test(m[4]); r = 'for (int ' + m[1] + ' = ' + m[2] + '; ' + m[1] + (neg ? ' >= ' : ' <= ') + m[3] + '; ' + (m[4] ? m[1] + (neg ? ' -= ' + m[4].slice(1) : ' += ' + m[4]) : m[1] + '++') + ')'; }
-    else if ((m = re('^za\\s+svaki\\s+(' + ID + ')\\s+u\\s+(.+?)\\s+' + CIN + '$'))) r = 'for (auto ' + m[1] + ' : ' + m[2] + ')';
+    else if ((m = re('^za\\s+svaki\\s+(&?\\s*' + ID + ')\\s+u\\s+(.+?)\\s+' + CIN + '$'))) r = 'for (auto ' + m[1] + ' : ' + m[2] + ')';
     else if ((m = re('^dok\\s+(?:je\\s+)?(.+?)\\s+' + CIN + '$'))) r = 'while (' + eqs(m[1]) + ')';
     else if (re('^' + CIN + '$')) r = 'do';
     else if ((m = re('^dok\\s+(?:je\\s+)?(.+)$'))) r = 'while (' + eqs(m[1]) + ');';
@@ -2704,6 +2704,7 @@ function ps2cpp(src) {
     c = c.replace(/(?<![\p{L}\p{N}_]|new )string\(((?:[^()"\n]|"(?:[^"\\\n]|\\.)*"|\((?:[^()\n]|\([^()\n]*\))*\))*)\)/gu, (m, a, at) => { const t = tyE(a, at); return /^\s*\d+\s*,/.test(a) || splitC(a).length > 1 ? m : t === 'string' ? '(' + a + ')' : t === 'char' ? 'string(1, ' + a + ')' : 'to_string(' + a + ')'; });
   }
   c = c.replace(/(?:(?<![\p{L}\p{N}_])\(("(?:[^"\\\n]|\\.)*")\)|("(?:[^"\\\n]|\\.)*"))\s*\.\s*(?=(?:length|size)\(\))/gu, (m, a, b) => 'string(' + (a || b) + ').');
+  c = c.replace(/(\bfor \(auto &?\s*[\p{L}\p{N}_]+ : )\(?("(?:[^"\\\n]|\\.)*")\)?(?=\))/gu, '$1string($2)');
   c = c.replace(/(?<!string\()"(?:[^"\\\n]|\\.)*"(?=\s*(?:<=?|>=?|==|!=)\s*")/g, (m, at) => (/<<\s*$/.test(c.slice(0, at)) ? m : 'string(' + m + ')'));
   // s = redak() → getline(cin >> ws, s)
   if (/(?<![\p{L}\p{N}_.])redak\s*\(\s*\)/u.test(c) && !fnRet.has('redak')) c = c.replace(/(?<![\p{L}\p{N}_])(string\s+)?([\p{L}_][\p{L}\p{N}_.\[\]]*)\s*=\s*redak\s*\(\s*\)/gu, (m, t, n) => (t ? 'string ' + n + '; ' : '') + 'getline(cin >> ws, ' + n + ')');
@@ -2763,7 +2764,7 @@ const liftC = code => {
   { const H = []; code = code.replace(/^char \*(_string_(?:cijeli|zbroj)\d*)\([^()]*\)\s*\{\n\s*static char s\[4\]\[\d+\];\n[^{}]*\}[ \t]*\n*/gm, (w, n) => { H.push(n); return ''; });
     if (H.length) for (const R = new RegExp('\\b(?:' + H.join('|') + ')\\(', 'g'); ;) { const m = mask(code), x = [...m.matchAll(R)].pop(); if (!x) break; const o = x.index + x[0].length - 1, z = end(m, o), A = split(code.slice(o + 1, z), m.slice(o + 1, z)); code = code.slice(0, x.index) + (A.length === 1 ? 'to_string(' + A[0] + ')' : (/^(?:to_string|string)\(/.test(A[0]) ? A[0] : 'string(' + A[0] + ')') + ' + ' + A[1]) + code.slice(z + 1); } }
   // tipovi varijabli, parametara i članova
-  let m = mask(code); const FN = [], FLD = new Map(), GLB = new Map(), RET = new Map(), REFP = new Map(), SV = new Set(); for (const x of m.matchAll(FH)) { const o = x.index + x[0].length - 1; FN.push({ n: x[2], a: x.index, p: x.index + x[0].indexOf('('), z: x[4] === ';' ? o : end(m, o), V: new Map() }); const k = kOf(x[1]); if (k) RET.set(x[2], k); }
+  let m = mask(code); const FN = [], FLD = new Map(), GLB = new Map(), RET = new Map(), RETP = new Map(), REFP = new Map(), SV = new Set(); for (const x of m.matchAll(FH)) { const o = x.index + x[0].length - 1; FN.push({ n: x[2], a: x.index, p: x.index + x[0].indexOf('('), z: x[4] === ';' ? o : end(m, o), V: new Map() }); const k = kOf(x[1]), kp = k ? null : /\*\s*$/.test(x[1]) ? kOf(x[1].replace(/\*\s*$/, '')) : null; if (k) RET.set(x[2], k); if (kp) RETP.set(x[2], kp); }
   const fnAt = i => FN.find(f => i >= f.a && i <= f.z), inPar = (f, i) => f && i > f.p && i < end(m, f.p), stAt = i => { let d = 0; for (let j = i; j >= 0; j--) { if (m[j] === '}') d++; else if (m[j] === '{' && --d < 0) return /\bstruct\b[^;{}()]*$/.test(m.slice(0, j)); } return false; };
   const DC = new RegExp('(\\bconst\\s+)?\\b_vector_(' + KS + ')\\b(\\s*)', 'g'), E = [];
   for (const x of m.matchAll(DC)) {
@@ -2777,7 +2778,7 @@ const liftC = code => {
   for (const n of SV) for (const x of m.matchAll(new RegExp('\\b' + n + '\\s+\\w+(\\s*=\\s*\\{\\s*0?\\s*\\})(?=\\s*;)', 'g'))) E.push([x.index + x[0].length - x[1].length, x.index + x[0].length, '']);
   // tip izraza v, t.v, _this->v, m.a[1], (*v), f(x)
   const start = i => { let j = i; for (;;) { while (j > 0 && /[)\]]/.test(m[j - 1])) j = beg(m, j - 1); while (j > 0 && /\w/.test(m[j - 1])) j--; if (m[j - 1] === '.') j--; else if (m.slice(j - 2, j) === '->') j -= 2; else return j; } };
-  const type = (a, b) => { let i = a, t; const f = fnAt(a); if (m[i] === '(') { const z = end(m, i); let q = i + 1; const st = m[q] === '*'; if (st || m[q] === '&') q++; t = type(q, z); if (t && st) t = { ...t, p: false }; i = z + 1; } else { const n = /^\w+/.exec(m.slice(i, b)); if (!n) return null; i += n[0].length; if (m[i] === '(') { t = RET.has(n[0]) ? { k: RET.get(n[0]) } : null; i = end(m, i) + 1; } else t = f && f.V.get(n[0]) || GLB.get(n[0]) || null; }
+  const type = (a, b) => { let i = a, t; const f = fnAt(a); if (m[i] === '(') { const z = end(m, i); let q = i + 1; const st = m[q] === '*'; if (st || m[q] === '&') q++; t = type(q, z); if (t && st) t = { ...t, p: false }; i = z + 1; } else { const n = /^\w+/.exec(m.slice(i, b)); if (!n) return null; i += n[0].length; if (m[i] === '(') { t = RET.has(n[0]) ? { k: RET.get(n[0]) } : RETP.has(n[0]) ? { k: RETP.get(n[0]), p: true } : null; i = end(m, i) + 1; } else t = f && f.V.get(n[0]) || GLB.get(n[0]) || null; }
     while (i < b) { if (m[i] === '[') { if (t && t.arr) { const q = kOf(EL.get(t.k)); t = q ? { k: q } : null; } i = end(m, i) + 1; continue; } const x = /^(?:\.|->)(\w+)/.exec(m.slice(i, b)); if (!x) return null; if (t && !t.arr) { if (x[1] !== 'a') return null; t = { k: t.k, arr: true }; } else t = FLD.get(x[1]) || null; i += x[0].length; } return t; };
   for (const x of m.matchAll(/(\.|->)(a|n)\b(?!\s*\()/g)) {
     const i = x.index, a = start(i), t = type(a, i); if (!t || t.arr) continue; const e = i + x[0].length, r = m.slice(e), S = /[;{}\n)]\s*$/.test(m.slice(0, a)), D = t.p && x[1] === '->' ? '->' : '.'; let y;
@@ -2805,7 +2806,7 @@ const liftC = code => {
     else if (n === 'oslobodi') { let b = x.index, e = z + 1; if (code[e] !== ';') no(); e++; while (/[ \t]/.test(code[b - 1])) b--; if (code[e] === '\n') e++; code = code.slice(0, b) + code.slice(e); continue; }
     else if (n === 'novi' || n === 'od') { const y = /^\((?:[^()]|\([^()]*\))*\)\s*(\{[\s\S]*\})$/.exec(v), D = new RegExp('(\\bvector<[^;=()]*> \\w+) = $').exec(code.slice(0, x.index)); if (n === 'od' && y) t = (/[^=!<>]= $/.test(code.slice(0, x.index)) && code[z + 1] === ';' && D ? '' : vt(k)) + y[1]; else { const h = /^([\s\S]*)\u0002(?: \+ ([\s\S]*))?$/.exec(v), a = h ? [h[1] + 'begin()' + (h[2] ? ' + ' + h[2] : ''), h[1] + 'begin() + ' + (h[2] ? (/^\d+$/.test(h[2]) && /^\d+$/.test(A[1]) ? +h[2] + +A[1] : h[2] + ' + ' + (/^[^-+?:<>=&|]*$/.test(A[1]) ? A[1] : '(' + A[1] + ')')) : A[1])] : n === 'od' ? [v, v + ' + ' + A[1]] : zero(A[1]) ? [v] : A, s = '(' + a.join(', ') + ')'; if (D && code[z + 1] === ';') { code = code.slice(0, x.index - 3) + s + code.slice(z + 1); continue; } t = vt(k) + s; } }
     else if (n === 'umetni_sve' && !/^[\w.>\[\]\-]+$/.test(A[2])) { let b = x.index; while (/[ \t]/.test(code[b - 1])) b--; if (code[b - 1] !== '\n' || code[z + 1] !== ';') no(); const I = code.slice(b, x.index); let q = 'novi', c = 2; while (new RegExp('\\b' + q + '\\b').test(code)) q = 'novi' + c++; code = code.slice(0, b) + I + vt(k) + ' ' + q + ' = ' + A[2] + ';\n' + I + code.slice(x.index, o + 1) + A[0] + ', ' + A[1] + ', ' + q + code.slice(z); continue; }
-    else { const J = n === 'dodaj' ? 1 : 2; if (/^(?:dodaj|umetni)$/.test(n) && A[J]) A[J] = A[J].replace(/^\((?:struct )?\w+\)\s*(?=\{)/, ''); const amp = v[0] === '&', f = !amp && new RegExp('\\bvector<[^;=()]*> \\*' + v + '\\b').test(code); if (amp) v = v.slice(1).trim(); const d = v + (f ? '->' : '.'), at = i => (i === '0' ? d + 'begin()' : i === d + 'size()' ? d + 'end()' : d + 'begin() + ' + (/^[\w.\[\]]+$|^[^?:<>=&|]*$/.test(i) ? i : '(' + i + ')'));
+    else { const J = n === 'dodaj' ? 1 : 2; if (/^(?:dodaj|umetni)$/.test(n) && A[J]) A[J] = A[J].replace(/^\((?:struct )?\w+\)\s*(?=\{)/, ''); const amp = v[0] === '&', f = !amp && new RegExp('\\bvector<[^;=()]*> \\*' + v + '\\b').test(code); if (amp) v = v.slice(1).trim(); const cp = !amp && /^(\w+)\([^]*\)$/.exec(v), d = v + (f || cp && RETP.has(cp[1]) ? '->' : '.'), at = i => (i === '0' ? d + 'begin()' : i === d + 'size()' ? d + 'end()' : d + 'begin() + ' + (/^[\w.\[\]]+$|^[^?:<>=&|]*$/.test(i) ? i : '(' + i + ')'));
       t = d + (n === 'dodaj' ? 'push_back(' + A[1] : n === 'umetni' ? 'insert(' + at(A[1]) + ', ' + A[2] : n === 'umetni_sve' ? 'insert(' + at(A[1]) + ', ' + A[2] + '.begin(), ' + A[2] + '.end()' : n === 'izbaci' ? 'erase(' + at(A[1]) : n === 'izbaci_raspon' ? 'erase(' + at(A[1]) + ', ' + at(A[2]) : 'resize(' + A[1] + (zero(A[2]) ? '' : ', ' + A[2])) + ')'; }
     code = code.slice(0, x.index) + t + code.slice(z + 1);
   }
@@ -2875,4 +2876,5 @@ self.ZDyn = {
   },
   ps2cpp,
 };
+if (self.ZMapRHook) self.ZMapRHook();
 })();

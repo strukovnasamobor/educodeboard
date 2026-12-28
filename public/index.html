@@ -712,6 +712,9 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 <script src="zad.js"></script>
 <script src="izk.js"></script>
 <script src="lis.js"></script>
+<script src="mapr.js"></script>
+<script src="mapa.js"></script>
+<script src="mapn.js"></script>
 <script src="izp.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
@@ -769,7 +772,8 @@ const tok = (st, s0) => {
       if (/^(?:pozitivni|mali|veliki)$/.test(w) && st.match(/^\s+(?:(?:mali|veliki)\s+)?(?:cijeli|znak)(?![\p{L}\p{N}_])/u, false)) return 'type';
       if (/^[.>]$/.test(s0 && s0.last || '') && FF.has(w)) return 'variable';
       if (/^(?:poku[sš]aj|kona[cč]no|uhvati|baci)$/iu.test(w) ? /^(?:p|k)/i.test(w) ? st.match(/^\s*(?:\{|$)/, false) && !/[^\s}]/.test(st.string.slice(0, st.start)) : /^u/i.test(w) ? st.match(/^\s*\(/, false) && !/[^\s}]/.test(st.string.slice(0, st.start)) : st.match(/^\s*(?:;|[\p{L}_\d"'])/u, false) : KW.has(w.toLowerCase()) && !(/^(?:javn|privatn|za[šs]ti|naslje|virtualn|apstraktn|nadja|prijatelj)/i.test(w) && !st.match(/^\s+[\p{L}_]/u, false)) && !(/^operator$/i.test(w) && !st.match(/^\s*[-+*\/%=<>![(]/, false)) && !(/^(?:konstruktor|destruktor|ovaj)$/i.test(w) && !st.match(/^\s*[(;,)\-.]/, false))) return 'keyword';
-      if (TY.has(w.toLowerCase())) return 'type';
+      if (TY.has(w.toLowerCase()) || /^(?:mapa|skup)$/.test(w) && st.match(/^\s*</, false)) return 'type';
+      if (w === 'silazno' && (/^,$/.test(s0 && s0.last || '') && st.match(/^\s*>/, false) || st.match(/^\s+(?:činiti|ciniti|čini|cini)/, false))) return 'keyword';
       if (OP.has(w.toLowerCase()) || w === 'I') return 'operator-word';
       if (FN.has(w) || FF.has(w) && st.match(/^\s*\(/, false) || /^(?:dodavanje|(?:čitanje_pisanje|čitanje|pisanje)(?:_nakraj|_kraj|_odbaci|_binarna)*)$/.test(w) && st.match(/^\s*\)/, false)) return 'builtin';
       return 'variable';
@@ -2967,7 +2971,7 @@ function varTypes(lang, code) {
   for (const m of c.matchAll(/(?<![\p{L}\p{N}_])(struct|class|struktura|klasa)(?![\p{L}\p{N}_])[^;{}()]*\{/gu)) { const a = m.index + m[0].length - 1; let d = 0, k = a; for (; k < c.length; k++) { if (c[k] === '{') d++; else if (c[k] === '}' && !--d) break; } if (!/\b[Mm]ain\s*\(/.test(c.slice(a, k))) mem.push([a, k]); }
   const fnAt = i => { let best = null; for (const x of fns) if (i > x.open && i < x.close && (!best || x.open > best.open)) best = x; return best; };
   const TY = '(?:unsigned\\s+|signed\\s+)?(?:long\\s+long|long\\s+double|[A-Za-zčćđšžČĆĐŠŽ_][\\wčćđšžČĆĐŠŽ]*(?:(?:::|\\.)\\w+)*)(?:\\s*<[^;{}=]*?>)?(?:\\s*\\[[\\s,]*\\])*';
-  const LOW = /^(int|long|short|double|float|char|bool|boolean|string|byte|sbyte|uint|ulong|ushort|decimal|object|var|auto|size_t|vector|vektor|array|std|map|set|pair|tuple|list|forward_list|deque|queue|stack|(?:(?:pozitivni|mali|veliki)_)*cijeli|pozitivni_znak|realni|decimalni|znakovi|znak|logički|par|ntorka|unsigned|signed)\b/;
+  const LOW = /^(int|long|short|double|float|char|bool|boolean|string|byte|sbyte|uint|ulong|ushort|decimal|object|var|auto|size_t|vector|vektor|mapa|skup|array|std|map|set|unordered_map|unordered_set|pair|tuple|list|forward_list|deque|queue|stack|(?:(?:pozitivni|mali|veliki)_)*cijeli|pozitivni_znak|realni|decimalni|znakovi|znak|logički|par|ntorka|unsigned|signed)\b/;
   const re = new RegExp('(^|[;{}(\\n,]|\\bfor\\s*\\()\\s*((?:(?:static|const|final|readonly|public|private|protected|internal|constexpr|register|volatile)\\s+)*)(' + TY + ')\\s+(?=[*&]*\\s*[A-Za-z_])((?:[^;()]|\\((?:[^()]|\\([^()]*\\))*\\))*?)(?=;|\\)\\s*\\{|\\s*:[^:])', 'g');
   for (let m; (m = re.exec(c));) {
     re.lastIndex = m.index + m[1].length + m[2].length + m[3].length;

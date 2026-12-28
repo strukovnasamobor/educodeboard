@@ -74,7 +74,7 @@ function scan(code, lang, all) {
     let w = 0; while (id(j) && PRE.has(S(j)) && (!PS || id(j + 1))) { j++; w++; }
     if (id(j) && !NOT.has(S(j)) && !KW.has(S(j)) && !(w && !/^(int|char|double|long|short|cijeli|znak)$/.test(S(j)) && !/^(struct|enum)$/.test(S(j - 1)))) { j++; w++; while (S(j) === '::' && id(j + 1) || lang === 'cs' && S(j) === '.' && id(j + 1)) j += 2; }
     if (!w) return -1;
-    if (S(j) === '<') { let d = 0, k = j; for (; k < T.length; k++) { const s = S(k); if (s === '<') d++; else if (s === '>') d--; else if (s === '>>') d -= 2; else if (!(id(k) || T[k].k === 'num' || /^(,|\*|&|\[|\]|::|\?|\.)$/.test(s))) return -1; if (d <= 0) break; } j = k + 1; }
+    if (S(j) === '<') { let d = 0, k = j; for (; k < T.length; k++) { const s = S(k); if (s === '<') d++; else if (s === '>') d--; else if (s === '>>') d -= 2; else if (!(id(k) || T[k].k === 'num' || /^(,|\*|&|\[|\]|::|\?|\.)$/.test(s))) return -1; if (d <= 0) break; } j = k + 1; if (CC && S(j) === '::' && /iterator$/.test(S(j + 1))) j += 2; }
     while (S(j) === '[' && S(j + 1) === ']' || lang === 'cs' && S(j) === '[' && S(j + 1) === ',') { while (S(j) !== ']') j++; j++; }
     if (S(j) === '?' && lang === 'cs') j++;
     return j;

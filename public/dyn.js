@@ -300,6 +300,9 @@ function parse(src, lang, run, to) {
   const TW = /^(int|double|float|char|bool|string|void|long|short|unsigned|signed|size_t|auto|const|static|struct)$/;
   const isType = (o = 0) => isVT(o) || tk(o).k === 'id' && !(TP.has(tk(o).s) && TP.get(tk(o).s).val !== undefined) && (TP.has(tk(o).s) || tplS.has(tk(o).s) && is('<', o + 1) || TW.test(tk(o).s) || P.structs.has(tk(o).s) || alias.has(tk(o).s)) && !(P.structs.has(tk(o).s) && lookup(tk(o).s));
   const scopes = [new Map()]; let cur = null, fix = null, wd = null;
+  // struktura (klasa) koja se spominje prije svoje definicije
+  { const sn = new Set(); const td = new Set(); T.forEach((t, k) => { if (t.s === 'typedef' && T[k + 1] && T[k + 1].s === 'struct') { let d = 0, j = k + 2; for (; j < T.length; j++) { if (T[j].s === ';' && !d) break; if (T[j].s === '{') d++; else if (T[j].s === '}' && !--d) { if (T[j + 1] && T[j + 1].k === 'id' && T[j + 2] && T[j + 2].s === ';') td.add(j + 1); break; } } } });
+    T.forEach((t, k) => { if (t.k !== 'id' || !T[k + 1]) return; if (T[k - 1] && T[k - 1].s === 'struct' && T[k + 1].s === '{' || td.has(k)) { if (sn.has(t.s) && !P.structs.has(t.s)) P.structs.set(t.s, { name: t.s, fields: null }); } else sn.add(t.s); }); }
   const lookup = n => { for (let k = scopes.length - 1; k >= 0; k--) if (scopes[k].has(n)) return scopes[k].get(n); return null; };
   const declare = (name, type, x = {}) => { const s = { name, type, ...x }; scopes[scopes.length - 1].set(name, s); return s; };
   const base = () => {

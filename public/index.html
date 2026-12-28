@@ -3608,11 +3608,12 @@ function layoutCode(el) {
   for (let i = 0; i < 3; i++) { // dva-tri mjerenja (tablica u načinu korak po korak ovisi o visini koda)
     const rest = el.offsetHeight - ed.offsetHeight, extra = ed.offsetHeight - w.offsetHeight;
     const eh = Math.max(low ? 56 : 120, H - rest);
-    if (zt) zt.style.maxHeight = Math.max(100, eh - 20) + 'px';
+    if (zt) { el._zh = Math.max(100, eh - 20); zt.style.maxHeight = el._zh + 'px'; }
     const want = eh - extra;
     if (Math.abs(w.offsetHeight - want) < 1 && Math.abs(el.offsetHeight - H) < 1) break;
     if (el._fv) w.style.height = want + 'px'; else cm.setSize(null, want);
   }
+  fitTable(el);
   if (kb && !low) {
     const over = Math.round(w.getBoundingClientRect().bottom - (innerHeight - kb)), h = w.offsetHeight - over;
     if (over > 0 && h > 60) { ed.style.paddingBottom = over + 'px'; if (el._fv) w.style.height = h + 'px'; else cm.setSize(null, h); }
@@ -3622,6 +3623,13 @@ var layoutReq = 0; // var: setNotes ga zove prije ovog retka
 function layoutSoon() { if (!layoutReq) layoutReq = requestAnimationFrame(() => { layoutReq = 0; layoutAll(); }); }
 function layoutAll() { for (const el of document.querySelectorAll('.cb')) layoutCode(el); paintSoon(); }
 addEventListener('resize', layoutSoon);
+// tablica varijabli ostaje pri vrhu dok se ploča pomiče, ali nikad ne prelazi ispod koda (ondje počinju ulaz, izlaz i datoteke)
+function fitTable(el) {
+  const zt = el.querySelector('.zt'); if (!zt || zt.hidden || !el._zh || el.dataset.z) return;
+  const d = Math.max(0, Math.round(zt.getBoundingClientRect().top - el.querySelector('.ed').getBoundingClientRect().top - 10)), h = Math.max(0, el._zh - d) + 'px';
+  if (zt.style.maxHeight !== h) zt.style.maxHeight = h; zt.style.visibility = el._zh - d < 24 ? 'hidden' : '';
+}
+board.addEventListener('scroll', () => { for (const el of board.querySelectorAll('.cb.stepping')) fitTable(el); }, { passive: true });
 /* puni zaslon jednog okvira: ostaju samo zaglavlje bloka (gumbi za izvođenje), traka stanja i taj okvir.
    z: 'ed' | 'zt' | okvir .pn | null (povratak na prijašnji prikaz) */
 function zoomPane(el, z) {

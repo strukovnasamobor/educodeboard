@@ -1520,5 +1520,7 @@ self.ZRj = {
   "Neispravna oznaka iza znaka „¤”.": "Invalid mark after the character “¤”.",
   "Funkcija ¤ nije poznata.": "The function ¤ is unknown.",
   "Funkcija ¤ nije definirana.": "The function ¤ is not defined.",
-  "Ime ¤ nije definirano.": "The name ¤ is not defined."
+  "Ime ¤ nije definirano.": "The name ¤ is not defined.",
+  "get nad vrijednosti koja nije pair ili tuple": "get on a value that is not a pair or tuple",
+  "vrijednost u vitičastim zagradama najprije spremi u varijablu": "store the value in braces in a variable first"
 };

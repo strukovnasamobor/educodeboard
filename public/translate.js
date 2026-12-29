@@ -118,17 +118,20 @@ function casts(s) {
 const CT0 = '(?:(?:unsigned|signed|long|short|const|static)\\s+)*(?:int|long|short|float|double|char|bool|string|void|unsigned|__TUP\\d+|auto';
 let CT = CT0 + ')';
 // strukture programa koji se prevodi: ime → { fields: [{ n, t, size }] }; stAlt: |Ime1|Ime2 za regularne izraze tipova
-let STRUCTS = new Map(), fe0Structs = null;
+let SRCL = '', STRUCTS = new Map(), fe0Structs = null;
 const stAlt = () => [...STRUCTS.keys()].map(k => '|' + k).join('');
 // C++ parovi i n-torke u zajednički zapis: make_pair(a, b) → __tup(a, b), p.first → p[0], tie(a, b) = t → [a, b] = t
 function cppTupCode(s) {
   if (!/__TUP\d|make_pair|make_tuple|\btie\s*\(|\bget\s*</.test(s)) return s;
   const def = t => isTup(t) ? '__tup(' + tupEls(t).map(def).join(', ') + ')' : t === 'double' ? '0.0' : t === 'string' ? '""' : t === 'bool' ? 'false' : t === 'char' ? "' '" : '0';
   const br = e => e.replace(/\{/g, '__tup(').replace(/\}/g, ')');
+  // više varijabli u jednoj naredbi: __TUP0 p(3, 2), q = {1, 4}; → svaka zasebno
+  s = s.replace(/(^|[;{}]\s*)(__TUP\d+)\s+(\w+\s*(?:\[\s*\w*\s*\]\s*)?(?:=?\s*\{(?:[^;{}]|\{(?:[^;{}]|\{[^;{}]*\})*\})*\}|\((?:[^;(){}]|\([^;(){}]*\))*\)|=[^;{}]*)?\s*,[^;]*);/g, (m, p, ty, l) => { const L = splitTop(l, ','); return L.length > 1 && L.every(x => /^\s*\w+\s*(?:[\[={(]|$)/.test(x)) ? p + L.map(x => ty + ' ' + x.trim() + ';').join(' ') : m; });
   // polje parova: __TUP0 a[3] = {{1, 2}, …};  i  __TUP0 a[3];
   s = s.replace(/\b(__TUP\d+)\s+(\w+)\s*\[\s*(\w*)\s*\]\s*(?:=\s*\{((?:[^;{}]|\{(?:[^;{}]|\{[^;{}]*\})*\})*)\})?\s*;/g, (m, ty, v, n, init) => {
     if (init === undefined) return n ? ty + ' ' + v + '[' + n + '] = __arr(' + def(TUPMAP[ty]) + ', ' + n + ');' : m;
-    const els = splitTop(init, ',').map(e => (/^\{/.test(e.trim()) ? '__tup(' + br(e.trim().slice(1, -1)) + ')' : e));
+    const els = splitTop(init, ',').filter(e => e.trim()).map(e => (/^\{/.test(e.trim()) ? (/^\{\s*0?\s*\}$/.test(e.trim()) ? def(TUPMAP[ty]) : '__tup(' + br(e.trim().slice(1, -1)) + ')') : e));
+    if (/^\d+$/.test(n)) while (els.length < +n) els.push(def(TUPMAP[ty]));
     return ty + ' ' + v + '[' + n + '] = [' + els.join(', ') + '];';
   });
   s = s.replace(/\b(__TUP\d+)\s+(\w+)\s*(?:=\s*\{((?:[^;{}]|\{[^;{}]*\})*)\}|\{((?:[^;{}]|\{[^;{}]*\})*)\}|\(((?:[^;(){}]|\([^;(){}]*\))*)\))?\s*;/g, (m, ty, v, a, b, c) => {
@@ -741,6 +744,8 @@ function isDiv(n) {
 // eksponent koji je sigurno >= 0 (cijeli ** takav eksponent je cijeli broj, inače realan kao u Pythonu)
 const nonNeg = e => { const b = bare(e); return b.type === 'Literal' && typeof b.value === 'number' && b.value >= 0; };
 const intPow = (n, env) => /^(int|char)$/.test(typeOf(n.left, env) || 'int') && /^(int|char)$/.test(typeOf(n.right, env) || 'int') && nonNeg(n.right);
+// znak u jednostrukim navodnicima kao član n-torke ostaje znak
+const chArg = q => q.type === 'Literal' && typeof q.value === 'string' && q.value.length === 1 && (q.zbCh || /^'/.test(q.raw || '')) && /^(?:cpp|c|java|cs|pseudo)$/.test(SRCL);
 function typeOf(n, env) {
   if (!n) return undefined;
   switch (n.type) {
@@ -788,7 +793,7 @@ function typeOf(n, env) {
       if (DEFT && DEFT.f.has(name)) return DEFT.f.get(name) || n.arguments.reduce((t, a) => join(t, typeOf(a, env)), undefined);
       if (name === '__rep' || name === '.repeat') return 'string';
       if (SIZEOF.test(name)) return 'int';
-      if (name === '__tup') return mkTup(n.arguments.map(a => typeOf(a, env) || 'int'));
+      if (name === '__tup') return mkTup(n.arguments.map(a => (chArg(bare(a)) ? 'char' : typeOf(a, env) || 'int')));
       if (name === '__new' && n.arguments[0] && n.arguments[0].type === 'Literal') return 'st:' + n.arguments[0].value;
       if (name === '__copy') return typeOf(n.arguments[0], env);
       if (name === '__cmp3' || name === '.compare' || name === '.compareTo' || name === '.CompareTo') return 'int';
@@ -2465,7 +2470,7 @@ function emitProgram(src, ast, fe, to) {
           return { s: n.callee.name + '.' + m + '(' + n.arguments.map(a => ex(a, env).s).join(', ') + ')', p: 20 };
         }
         if (name === '__tup') {
-          const a = n.arguments.map(x => ex(x, env).s);
+          const a = n.arguments.map(x => { const q = bare(x); return (PS || CLIKE) && chArg(q) ? q.raw : ex(x, env).s; });
           if (C) T.typeName(typeOf(n, env));
           if (PY || PS) return { s: '(' + a.join(', ') + (a.length === 1 ? ',' : '') + ')', p: 20 };
           if (JS) return { s: '[' + a.join(', ') + ']', p: 20 };
@@ -2955,6 +2960,7 @@ function emitProgram(src, ast, fe, to) {
   // x = x + y → x += y; x = y + x i x = y * x (brojevi) → x += y, x *= y
   function selfOp(e, env) {
     if (!e || e.type !== 'AssignmentExpression' || e.operator !== '=' || bare(e.right).type !== 'BinaryExpression') return e;
+    if ((PY || JAVA) && e.left.type === 'MemberExpression' && e.left.computed && bare(e.left.property).type === 'Literal' && isTup(typeOf(e.left.object, env))) return e; // član para: nova vrijednost cijelog para
     const r = bare(e.right), num = typeOf(e.left, env) !== 'string';
     // dijeljenje i ostatak imaju svoja pravila (cjelobrojno dijeljenje se razlikuje po jezicima)
     if (/^[-+*]$/.test(r.operator) && nkey(r.left) === nkey(e.left)) return { ...e, operator: r.operator + '=', right: r.right };
@@ -3082,6 +3088,8 @@ function emitProgram(src, ast, fe, to) {
       st = asDoWhile(st);
       switch (st.type) {
         case 'ExpressionStatement': {
+          // p[0]++ i p[0] += e nad članom para: Python i Java grade novi par
+          if (PY || JAVA) { const q = bare(st.expression), l = q.type === 'UpdateExpression' ? bare(q.argument) : q.type === 'AssignmentExpression' && /^[-+*\/%]=$/.test(q.operator) ? q.left : null; if (l && l.type === 'MemberExpression' && l.computed && bare(l.property).type === 'Literal' && isTup(typeOf(l.object, env))) st.expression = { ...q, type: 'AssignmentExpression', operator: '=', left: l, right: { type: 'BinaryExpression', operator: q.operator[0], left: l, right: q.right || { type: 'Literal', value: 1, raw: '1' } } }; }
           // exit(), System.exit(0)…: u glavnom programu povratak iz maina
           { const q = isExit(st.expression); if (q) { const a = q.arguments[0] ? ex(q.arguments[0], env).s : '0';
             if (curFnN === null && !PY) { out.push(ind + (PS ? 'vrati;' : C || CPP ? 'return ' + a + ';' : 'return;')); break; }
@@ -4890,7 +4898,7 @@ function translate0(code, from, to, old) {
   if (usesFiles(from, code)) throw new Error('programi s datotekama zasad se ne prevode.');
   if (from === 'ps') from = 'pseudo';
   if (to === 'ps') to = 'pseudo';
-  if (from === to) return code;
+  if (from === to) return code; SRCL = from;
   // dinamička memorija i pokazivači u strukturama: poseban prevoditelj (dyn.js)
   if (self.ZDyn && !old) {
     const o = self.ZDyn.origin(code, from);
@@ -4910,7 +4918,7 @@ function translate0(code, from, to, old) {
     if (self.ZDyn.extra(code, from)) try { return self.ZDyn.translate(code, from, to, raw); } catch (x) { if (!x.dyn || /ne zna duljinu/.test(x.message)) throw x; if (!/(?<!\w)switch\s*\(/.test(code)) try { return translate0(code, from, to, true); } catch (y) { /* javlja se prva greška */ } if (x.dyn) x.message = x.message.replace(' uz dinamičku memoriju', ''); throw x; }
     if (self.ZDyn.selfRef(code, from)) throw new Error('povezane liste i stabla prevode se iz C-a, C++-a i pseudokoda');
   }
-  STRUCTS = new Map();
+  STRUCTS = new Map(); SRCL = from;
   const csSt = from === 'cs' && /\bstruct\s+\w+/.test(stMask(code));
   FLT = floatNames(code, from === 'ps' ? 'pseudo' : from);
   // Python, JavaScript, Java nemaju strukture: klasa _struct_Ime je struktura Ime
@@ -5071,5 +5079,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31v' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31x' };
 })();

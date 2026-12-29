@@ -720,6 +720,8 @@ function cppPairTmp(code) {
 function cppPairs0(code) {
   code = cppLambdas(cppCtad(cppPairTmp(code)));
   let m = maskC(code);
+  // pokazivač na par: q->first → (*q).first
+  if (/->\s*(?:first|second)\b/.test(m) && /\bpair\s*</.test(m)) { const Q = new Set([...m.matchAll(/\bpair\s*<[^;(){}]*>\s*\*\s*(?:const\s+)?(\w+)/g)].map(x => x[1])); for (let x, f = 0; ;) { const re = /(?<![\w.>])(\w+)\s*->\s*(?=(?:first|second)\b)/g; re.lastIndex = f; if (!(x = re.exec(m))) break; f = x.index + 1; if (!Q.has(x[1])) continue; code = code.slice(0, x.index) + '(*' + x[1] + ').' + code.slice(x.index + x[0].length); m = maskC(code); } }
   if (!/\b(pair|tuple|make_pair|make_tuple|tie)\b|\bget\s*</.test(m)) return code;
   let eds = [];
   const bal = (i, o, c) => { let d = 0; for (let k = i; k < m.length; k++) { if (m[k] === o) d++; else if (m[k] === c && --d === 0) return k; } return -1; };
@@ -741,12 +743,12 @@ function cppPairs0(code) {
     const nm = /^\s*&?\s*(\w+)\s*(\()?/.exec(m.slice(e + 1)); if (!nm) continue;
     (nm[2] ? fT : vT)[nm[1]] = code.slice(x.index, e + 1).replace(/\s+/g, ' ');
   }
-  const tyOf = ex => { ex = ex.trim(); let k; if ((k = /^(\w+)$/.exec(ex)) && vT[k[1]]) return vT[k[1]]; if ((k = /^(\w+)\s*\(/.exec(ex)) && fT[k[1]]) return fT[k[1]]; return null; };
+  const tyOf = ex => { ex = ex.trim(); let k; if ((k = /^(\w+)(?:\s*\[[^\]]*\])*$/.exec(ex)) && vT[k[1]]) return vT[k[1]]; if ((k = /^(\w+)\s*\(/.exec(ex)) && fT[k[1]]) return fT[k[1]]; return null; };
   // auto [x, y] = izraz;  →  T1 x = __get(izraz, 0); T2 y = __get(izraz, 1);
-  for (const sb of m.matchAll(/\bauto\s*&?\s*\[([^\]]*)\]\s*=/g)) {
+  for (const sb of m.matchAll(/\b(?:const\s+)?auto\s*(&?)\s*\[([^\]]*)\]\s*=/g)) {
     const st = sb.index + sb[0].length, semi = m.indexOf(';', st); if (semi < 0) continue;
-    const ex = code.slice(st, semi).trim(), ns = sb[1].split(',').map(x => x.trim()), ta = typeArgs(tyOf(ex) || '');
-    eds.push([sb.index, semi, ns.map((n, i) => (ta[i] || 'int') + ' ' + n + ' = __get(' + ex + ', ' + i + ')').join('; ')]);
+    const ex = code.slice(st, semi).trim(), ns = sb[2].split(',').map(x => x.trim()), ta = typeArgs(tyOf(ex) || ''), rf = sb[1] && !/^const/.test(sb[0]) ? '&' : '';
+    eds.push([sb.index, semi, ns.map((n, i) => (ta[i] || 'auto') + ' ' + rf + n + ' = __get(' + ex + ', ' + i + ')').join('; ')]);
   }
   // auto p = make_pair(…) / make_tuple(…) / funkcija koja vraća pair/tuple
   for (const au of m.matchAll(/\bauto(\s+)(\w+)\s*=\s*([^;]*)/g)) {
@@ -1019,7 +1021,7 @@ function cppVec(code) {
   for (let from = 0; ; ) {
     const re = /\bfor\s*\(/g; re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1; from = o; const c = close(o); if (c < 0) continue;
     let d = 0, q = -1; for (let k = o + 1; k < c; k++) { const ch = m[k]; if ('([{'.includes(ch)) d++; else if (')]}'.includes(ch)) d--; else if (!d && (ch === ';' || ch === '?')) { q = -2; break; } else if (!d && ch === ':' && m[k + 1] !== ':' && m[k - 1] !== ':') { q = k; break; } } if (q < 0) continue;
-    const D = /^\s*(const\s+)?([\s\S]*?)(&{0,2})\s*(\w+)\s*$/.exec(code.slice(o + 1, q)) || /^\s*(const\s+)?(auto)\s*(&{0,2})\s*(\[\s*\w+\s*,\s*\w+\s*\])\s*$/.exec(code.slice(o + 1, q)); if (!D) continue;
+    const D = /^\s*(const\s+)?([\s\S]*?)(&{0,2})\s*(\w+)\s*$/.exec(code.slice(o + 1, q)) || /^\s*(const\s+)?(auto)\s*(&{0,2})\s*(\[\s*\w+(?:\s*,\s*\w+)*\s*\])\s*$/.exec(code.slice(o + 1, q)); if (!D) continue;
     let ex = code.slice(q + 1, c).trim(), pre = ''; const id = '__zbr' + (++g), au = /^\s*auto\s*$/.test(D[2]);
     const root = (/^(\w+)$/.exec(ex) || [])[1], near = root && [...m.slice(0, x.index).matchAll(new RegExp('\\b(__zbv\\d+)c?\\s*&?\\s*(?:\\w+\\s*,\\s*)*' + root + '(?!\\w)', 'g'))].filter(z => vis(z.index, x.index)).pop(), vt = root && (near && vars.get(root) !== near[1] && /^__zbv\d+c?$/.test(vars.get(root) || '') ? near[1] : vars.get(root));
     if (/^\{/.test(ex)) { const z = maskC(ex), els = z.slice(1, -1); const T = au ? (/"/.test(els) ? 'string' : /'/.test(els) ? 'char' : /\./.test(els) ? 'double' : 'int') : D[2].trim(); if (!V.some(w => w.el === T && w.n === null && !w.l)) V.push({ name: '__zbv' + V.length, el: T, n: null, text: 'vector<' + T + '>' }); self.__zbVecs = V; pre = V.find(w => w.el === T && w.n === null && !w.l).name + ' __zbl' + g + ' = ' + V.find(w => w.el === T && w.n === null && !w.l).name + '_il(' + ex.slice(1, -1) + '); '; ex = '__zbl' + g; }
@@ -1028,7 +1030,7 @@ function cppVec(code) {
     let b = ws(c + 1), e; const one = m[b] !== '{';
     if (!one) e = close(b); else { let dd = 0; e = b; const stm = k => { k = ws(k); if (m[k] === '{') return close(k); const h = /^(for|while|if)\s*(?=\()/.exec(m.slice(k)); if (h) { let z = stm(close(k + h[0].length) + 1); const el = /^\s*else\b/.exec(m.slice(z + 1)); if (h[1] === 'if' && el) z = stm(z + 1 + el[0].length); return z; } for (let i = k; i < m.length; i++) { if ('([{'.includes(m[i])) dd++; else if (')]}'.includes(m[i])) dd--; else if (m[i] === ';' && !dd) return i; } return m.length; }; e = stm(b); }
     const et = vt ? elOf(vt) : null, ty = au && et ? et : D[2].trim(), ref = D[3] && !D[1];
-    const kd = vt ? V.find(q => q.name === vt.replace(/c$/, '')) : null, mpAny = V.some(q => q.mp !== undefined), SB = D[4][0] === '[' && D[4].slice(1, -1).split(',').map(z => z.trim()), PA = SB && et && /^pair\b/.test(et) ? typeArgs(et) : ['auto', 'auto'], dc = SB ? SB.map((n, i) => PA[i] + (ref || D[3] ? ' &' : ' ') + n + ' = __zbel(' + ex + ', ' + id + ').' + ['first', 'second'][i] + ';').join(' ') : (kd ? kd.mp !== undefined : mpAny) ? ty + (ref ? ' &' : ' ') + D[4] + ' = __zbel(' + ex + ', ' + id + ');' : ty + (ref ? ' &' : ' ') + D[4] + ' = ' + ex + '[' + id + '];';
+    const kd = vt ? V.find(q => q.name === vt.replace(/c$/, '')) : null, mpAny = V.some(q => q.mp !== undefined), SB = D[4][0] === '[' && D[4].slice(1, -1).split(',').map(z => z.trim()), TU = et && /^tuple\b/.test(et), PA = SB && et && /^(?:pair|tuple)\b/.test(et) ? typeArgs(et) : ['auto', 'auto'], dc = SB ? SB.map((n, i) => PA[i] + (ref || D[3] ? ' &' : ' ') + n + ' = ' + (TU ? 'get<' + i + '>(' : '') + '__zbel(' + ex + ', ' + id + ')' + (TU ? ')' : '.' + ['first', 'second'][i]) + ';').join(' ') : (kd ? kd.mp !== undefined : mpAny) ? ty + (ref ? ' &' : ' ') + D[4] + ' = __zbel(' + ex + ', ' + id + ');' : ty + (ref ? ' &' : ' ') + D[4] + ' = ' + ex + '[' + id + '];';
     const body = (one ? ' ' + code.slice(c + 1, e + 1) : code.slice(b + 1, e)), hd = pre ? '{ ' + pre : '', tl = pre ? ' }' : '';
     cut(x.index, e + 1, hd + 'for (int ' + id + ' = 0; ' + id + ' < __zbn(' + ex + '); ' + id + '++) ' + nl(code.slice(x.index, b)) + '{ ' + dc + body + ' }' + tl);
     from = x.index + hd.length + 4;
@@ -1140,7 +1142,10 @@ self.__zbVecLoad = rt => {
     reserve: (s, n) => { fixed(s, 'reserve'); s.v.cap = Math.max(s.v.cap || 0, n.v); }, shrink_to_fit: s => { s.v.cap = 0; },
     assign: (s, ...A) => { fixed(s, 'assign'); s.v.a.splice(0, s.v.a.length, ...mk(by[s.t.name], A).v.a); },
     fill: (s, x) => { s.v.a.forEach(e => { e.v = conv(x, by[s.t.name].el).v; }); },
-    insert: (s, p, ...A) => { fixed(s, 'insert'); const k = pos(s, p, 'insert', true); const L = A.length === 1 ? (isB(A[0].t) && !(by[s.t.name].el.match(/^(pair|tuple|__zbv)/) || (rt.__zbSt && rt.__zbSt[by[s.t.name].el])) ? A[0].v.items : [A[0]]) : isIt(A[0]) ? rng(A[0], A[1], 'insert') : Array.from({ length: lim(A[0].v) }, () => A[1]); s.v.a.splice(k, 0, ...L.map(x => elc(s, x))); return it(s, k); },
+    insert: (s, p, ...A) => { fixed(s, 'insert'); const k = pos(s, p, 'insert', true);
+      // {{…}, {…}}: popis objekata ako se sam {…} ne može pretvoriti u jedan element
+      if (A.length === 1 && isB(A[0].t) && A[0].v.items.length && A[0].v.items.every(x => isB(x.t) || x.t && x.t.name === by[s.t.name].el)) { let ok = true; try { elc(s, A[0]); } catch { ok = false; } if (!ok) { s.v.a.splice(k, 0, ...A[0].v.items.map(x => elc(s, x))); return it(s, k); } }
+      const L = A.length === 1 ? (isB(A[0].t) && !(by[s.t.name].el.match(/^(pair|tuple|__zbv)/) || (rt.__zbSt && rt.__zbSt[by[s.t.name].el])) ? A[0].v.items : [A[0]]) : isIt(A[0]) ? rng(A[0], A[1], 'insert') : Array.from({ length: lim(A[0].v) }, () => A[1]); s.v.a.splice(k, 0, ...L.map(x => elc(s, x))); return it(s, k); },
     emplace: (s, p, ...x) => M.insert(s, p, x.length === 1 ? x[0] : { t: BR, v: { members: {}, items: x } }),
     erase: (s, p, q) => { fixed(s, 'erase'); const k = pos(s, p, 'erase', !!q); s.v.a.splice(k, q ? Math.max(0, pos(s, q, 'erase', true) - k) : 1); return it(s, k); },
     swap: (s, o) => { const a = s.v.a.splice(0), b = o.v.a.splice(0); s.v.a.push(...b); o.v.a.push(...a); },
@@ -2174,7 +2179,7 @@ const jstream = a => {
 Number.prototype.compareTo = function (o) { return cmp(+this, +o); };
 const JRT = {
   ArrayList, List: ArrayList, Collectors: { toList: () => null }, HashMap, HashSet, LinkedList: ArrayList, TreeMap, TreeSet, LinkedHashMap: HashMap, LinkedHashSet: HashSet, SortedDictionary: TreeMap, SortedSet: TreeSet, __csc, __cord, Pair, ZTuple,
-  __tup: (...a) => new ZTuple(a), __tcp: v => tcp(v), __tupn: (n, ...a) => new ZTuple(a, n), __tn: (t, n) => new ZTuple(t instanceof ZTuple ? t.__it : [t], n),
+  __tup: (...a) => new ZTuple(a), __tcp: v => tcp(v), __tcmp: (a, b) => tcmp(a, b), __tupn: (n, ...a) => new ZTuple(a, n), __tn: (t, n) => new ZTuple(t instanceof ZTuple ? t.__it : [t], n),
   __int: v => Math.trunc(typeof v === 'string' && v.length === 1 ? v.charCodeAt(0) : v), __ord: v => (typeof v === 'string' ? v.charCodeAt(0) : v),
   __arr: (def, ...d) => { const mk = k => Array.from({ length: d[k] }, () => (k + 1 < d.length ? mk(k + 1) : def)); return mk(0); },
   __println: (v = '') => out(jstr(v) + '\n'),
@@ -3007,7 +3012,7 @@ function traceJs(lang, code, input, steps) {
     const ty = pseudoTypes(code);
     vty = ty;
     ptrs = new Set(Object.keys(ty).filter(k => ty[k].startsWith('ptr:')));
-    src = ZTip.narrow(ptrRuntime(pseudo2js(ZTip.narrowCast(code, 'pseudo')), ty), code, 'pseudo'); const R = pseudoRT(input); names = Object.keys(R); vals = names.map(n => R[n]);
+    src = ZTip.narrow(ptrRuntime(psTup(pseudo2js(ZTip.narrowCast(code, 'pseudo')), ty), ty), code, 'pseudo'); const R = pseudoRT(input); names = Object.keys(R); vals = names.map(n => R[n]);
   }
   const nLines = code.split('\n').length;
   // pomoćna funkcija rijec() iz prijevoda (čitanje do razmaka): bez koraka i bez varijabli u tablici
@@ -3996,6 +4001,13 @@ function pjoin(a) {
   for (const x of a.map(pfmt)) s += !s || /\s$/.test(s) || /^\s/.test(x) ? x : ' ' + x;
   return s;
 }
+// pseudokod: p == q i p < q nad parovima i n-torkama uspoređuju član po član
+const tcmp = (a, b) => { if (!(a instanceof ZTuple) || !(b instanceof ZTuple)) return a === b ? 0 : a < b ? -1 : 1; for (let i = 0; i < a.__it.length; i++) { const c = tcmp(a.__it[i], b.__it[i]); if (c) return c; } return a.__it.length - b.__it.length; };
+function psTup(js, ty) {
+  if (!Object.values(ty).some(t => /^(?:arr:)*tup</.test(t))) return js;
+  const W = '[\\p{L}_][\\p{L}\\p{N}_]*', O = '(?:__tup\\((?:[^()"\'`]|"(?:[^"\\\\]|\\\\.)*")*\\)|' + W + '(?:\\[[^\\[\\]"\']*\\])*)', is = e => { if (/^__tup\(/.test(e)) return true; const x = new RegExp('^(' + W + ')(.*)$', 'u').exec(e), t = ty[x[1]] || '', n = (x[2].match(/\[/g) || []).length; return new RegExp('^(?:arr:){' + n + '}tup<').test(t); };
+  return js.replace(new RegExp('"(?:[^"\\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\\n]|\\\\.)*\'|`(?:[^`\\\\]|\\\\.)*`|\\/\\/.*|(?<![\\p{L}\\p{N}_.])(' + O + ')\\s*(===?|!==?|<=|>=|<|>)(?![<>=])\\s*(' + O + ')(?!\\s*[\\p{L}\\p{N}_.(\\[])', 'gu'), (m, a, op, b) => (a && is(a) && is(b) && !(/^__tup/.test(a) && /^__tup/.test(b)) ? '__tcmp(' + a + ', ' + b + ') ' + op + ' 0' : m));
+}
 const tcp = v => (v instanceof ZTuple ? new ZTuple(v.__it.map(tcp), v.__nm) : v);
 // datoteke u pseudokodu: otvorena datoteka ima položaj čitanja ili piše na kraj
 class ZPsF { constructor(f, k) { this.f = f; this.k = k; this.cl = false; } get __zbf() { return true; } }
@@ -4086,7 +4098,7 @@ function pseudoRT(input) {
     __defstruct: (name, fields) => { const C = ({ [name]: class {} })[name]; C.__zbS = fields; SD[name] = C; },
     __new: snew, __copy: scp, __pcopy: scp,
     // par: (a, b); pridruživanje kopira par
-    __tup: (...a) => new ZTuple(a), __tcp: tcp,
+    __tup: (...a) => new ZTuple(a), __tcp: tcp, __tcmp: tcmp,
     // početne vrijednosti polja: {1, 2, 3}; ostatak je 0 (kao u C-u); bez veličine polje dobiva duljinu popisa
     __init: (a, v, int) => {
       const put = (t, s) => { if (!Array.isArray(s)) s = []; if (t.length === 0) t.length = s.length; if (s.length > t.length) throw new Error('Previše početnih vrijednosti polja (' + s.length + ' > ' + t.length + ').');
@@ -4116,7 +4128,7 @@ function pseudoErr(x, js) {
 }
 function runPseudo(code, input) {
   if (pDyn(code)) { try { runCpp(self.ZDyn.runSrc(code), input, true); } catch (x) { throw pDynErr(x); } return; }
-  const js = ZTip.narrow(ptrRuntime(pseudo2js(ZTip.narrowCast(code, 'pseudo')), pseudoTypes(code)), code, 'pseudo'), R = pseudoRT(input), names = Object.keys(R);
+  const js = ZTip.narrow(ptrRuntime(psTup(pseudo2js(ZTip.narrowCast(code, 'pseudo')), pseudoTypes(code)), pseudoTypes(code)), code, 'pseudo'), R = pseudoRT(input), names = Object.keys(R);
   try { new Function(...names, '"use strict";\n' + js)(...names.map(n => R[n])); }
   catch (x) { if (x && x.__need) throw x; throw new Error(pseudoErr(x, js)); }
 }

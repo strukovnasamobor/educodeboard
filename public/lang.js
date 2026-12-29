@@ -1082,6 +1082,8 @@ function pseudo2js(src) {
           const dims = [...d[2].matchAll(/\[([^\]]*)\]/g)].map(x => x[1].trim());
           const mk = ty.startsWith('tup<') ? '__arr(' + ptupDef(ty) + ', ' + dims.map(x => (x ? pExpr(x) : '0')).join(', ') + ')' : (ty === 'int' || ty === 'double' ? "__arrd('" + (ty === 'int' ? 'i' : 'f') + "', " : '__arr(' + (ty === 'bool' ? 'false' : '""') + ', ') + dims.map(x => (x ? pExpr(x) : '0')).join(', ') + ')';
           if (d[3] === undefined) return name + ' = ' + mk + ';';
+          // polje parova: članovi koji nisu zadani dobivaju nulu i prazan tekst
+          if (ty.startsWith('tup<') && dims.length === 1 && /^\d+$/.test(dims[0]) && /^\{[\s\S]*\}$/.test(d[3].trim())) { const it = pSplit(d[3].trim().slice(1, -1)).map(x => x.trim()).filter(Boolean); if (it.length <= +dims[0]) return name + ' = [' + [...it.map(x => pExpr(x)), ...Array(+dims[0] - it.length).fill(ptupDef(ty))].join(', ') + '];'; }
           // poznata veličina: početne vrijednosti nadopunjene nulama (prevoditelj vidi običan popis)
           const lit = d[3].trim();
           if (/^\{\s*0(?:[.,]0*)?\s*\}$/.test(lit) && dims.every(Boolean) && dims.some(x => !/^\d+$/.test(x))) return name + ' = __arr(' + (ty === 'double' ? '0.0' : ty === 'bool' ? 'false' : '0') + ', ' + dims.map(x => pExpr(x)).join(', ') + ');';
@@ -1321,6 +1323,8 @@ function csTuples(s) {
   // n-torka u C#-u je vrijednost: p = q i a[i] = p kopiraju n-torku
   const tv = new Set([...mask(s).matchAll(/\bZTuple(?:\s*\[[,\s]*\])*\s+(\w+)\s*[=;,)]/g)].map(x => x[1]));
   if (tv.size) s = s.replace(new RegExp('((?<![\\w.])(?:' + [...tv].join('|') + ')(?:\\s*\\[[^\\]=;"]*\\])*\\s*=(?![=>])\\s*)([A-Za-z_][\\w.]*(?:\\s*\\[[^\\];"]*\\])*)\\s*;', 'g'), (m, l, r) => (/^(new|null|true|false)$/.test(r) ? m : l + '__tcp(' + r + ');'));
+  // p == q uspoređuje članove
+  if (tv.size && mask(s).length === s.length) { const O = '((?<![\\w.])(?:' + [...tv].join('|') + ')(?:\\s*\\[[^\\[\\]"]*\\])*)(?![\\w.(\\[])'; const M = mask(s), H = [...M.matchAll(new RegExp(O + '\\s*(==|!=)\\s*' + O, 'g'))]; for (const h of H.reverse()) s = s.slice(0, h.index) + '__tcmp(' + h[1] + ', ' + h[3] + ') ' + h[2] + ' 0' + s.slice(h.index + h[0].length); }
   return s;
 }
 // $"…{izraz}…": u izrazu smiju biti i tekstovi u navodnicima

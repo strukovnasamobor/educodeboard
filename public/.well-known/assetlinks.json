@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "hr.strukovnasamobor.educodeboard",
+      "sha256_cert_fingerprints": [
+        "20:B3:9D:9C:46:6C:1B:4D:4E:5B:58:DC:F3:4D:FF:08:AB:39:73:03:05:91:B3:D9:C6:91:3C:34:1F:EC:E7:0A"
+      ]
+    }
+  }
+]

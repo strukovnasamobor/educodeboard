@@ -5,6 +5,7 @@
   const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const ALLMAN = { c: 1, cpp: 1, cs: 1, ps: 1 };
+  const TR = t => (window.ZJezik ? ZJezik.t(t) : t);
   const CLIKE = { c: 1, cpp: 1, cs: 1, java: 1, js: 1 };
 
   /* ---------- predlošci ---------- */
@@ -386,12 +387,29 @@
       const lab = it.label, k = norm(lab).indexOf(np);
       const hl = k >= 0 && np ? esc(lab.slice(0, k)) + '<b>' + esc(lab.slice(k, k + prefix.length)) + '</b>' + esc(lab.slice(k + prefix.length)) : esc(lab);
       const st = it.cls || styleOf(it.snip ? it.text.split('\n')[0].replace(/\?/g, 'x') : lab, mode);
-      return '<div class="zi' + (i === sel ? ' on' : '') + (it.ctor ? ' zc' : '') + '" role="option"' + (i === sel ? ' aria-selected="true"' : '') + '><span class="zn ' + st + '">' + hl + '</span><span class="zk">' + esc(it.kind) + '</span></div>';
+      return '<div class="zi' + (i === sel ? ' on' : '') + (it.ctor ? ' zc' : '') + '" role="option"' + (i === sel ? ' aria-selected="true"' : '') + '><span class="zn ' + st + '">' + hl + '</span><span class="zk">' + esc(TR(kindT(it.kind, state.lang))) + '</span></div>';
     }).join('');
     const on = box.querySelector('.zi.on');
     place();
     if (on) on.scrollIntoView({ block: 'nearest' });
   }
+
+  /* ---------- pseudokod na engleskom ----------
+     pravila rade nad hrvatskim zapisom (hv), a prijedlozi se prevode (enIt) */
+  const EN = lang => lang === 'ps' && !!window.ZDvoj && ZDvoj.on, hv = (cm, lang, full) => (EN(lang) && !cm.real ? ZDvoj.view(cm, full) : cm);
+  const ELAB = { 'dok je': 'while', 'činiti-dok je': 'do-while', 'za': 'for', 'za i': 'for i', 'za svaki': 'for each', 'ako': 'if', 'ako-inače': 'if-else', 'ako-inače ako-inače': 'if-else if-else', 'inače': 'else', 'predložak klasa': 'template class', 'klasa nasljeđuje': 'class inherits', 'apstraktna metoda': 'abstract method', 'čitanje datoteke': 'read file', 'pisanje u datoteku': 'write file', 'ulaz cijelog retka': 'input line', 'pokušaj-uhvati': 'try-catch', 'funkcija bez povratne vrijednosti': 'function without return', 'main (početak … kraj)': 'main (begin … end)', 'početak … kraj': 'begin … end', 'dinamički kao': 'dynamic_as', 'I': 'AND', 'do': 'to', 'u': 'in', 'korakom': 'step', 'silazno': 'descending' };
+  const eword = w => { const D = ZDvoj.D.hr; return ELAB[w] || ZDvoj.modE(w) || ['HARD', 'STMT', 'TYPE', 'ERR', 'FN', 'HDR', 'FM'].map(k => D[k].get(w)).find(Boolean) || ZDvoj.type(w); };
+  function enIt(it, own) {
+    const r = { ...it, hl: it.label }, D = ZDvoj.D.hr;
+    if (it.ctor) { r.label = ZDvoj.frag(it.label); r.text = r.label; r.ctor = it.ctor.map(x => (/^["']/.test(x) ? x : ZDvoj.frag(x))); return r; }
+    if (it.mem) { const t = x => String(x).replace(/^[\p{L}_][\p{L}\p{N}_]*/u, w => (own.has(w) ? ZDvoj.nm(w) : D.MEM.get(w) || ZDvoj.nm(w))); r.label = t(it.label); r.text = t(it.text); return r; }
+    if (it.snip) { r.text = ZDvoj.frag(it.text); r.label = ELAB[it.label] || (/^\p{L}+ \p{L}/u.test(it.label) || /^konstruktor/.test(it.label) ? ZDvoj.frag(it.label) : eword(it.label)); return r; }
+    if (it.kw || it.opw) { r.label = r.text = eword(it.label); return r; }
+    if (it.bi) { r.label = r.text = eword(it.label); return r; }
+    r.label = r.text = ZDvoj.nm(it.label); return r;
+  }
+  // tipovi u opisu prijedloga: varijabla: cijeli → integer
+  const kindT = (k, lang) => (EN(lang) ? String(k || '').replace(/^((?:varijabla|funkcija|parametar|konstanta|atribut|metoda)[^:]*: )([\s\S]*)$/, (m, a, b) => a + ZDvoj.type(b)) : k);
 
   // riječ ispred kursora i njezino značenje (obično, #direktiva, biblioteka, komentar)
   function context(cm, lang) {
@@ -606,7 +624,7 @@
   }
   function showCtors(cm, lang) {
     if (cm.somethingSelected() || cm.listSelections().length > 1) return false;
-    let L = null; try { L = ctorCall(cm, lang); } catch (e) { L = null; } if (!L) return false;
+    let L = null; try { L = ctorCall(hv(cm, lang), lang); if (L && EN(lang)) L = L.map(x => enIt(x)); } catch (e) { L = null; } if (!L) return false;
     ensureBox(); const c = cm.getCursor(); state = { nav: false, cm, lang, items: L, sel: 0, prefix: '', from: { line: c.line, ch: c.ch }, kind: 'mem', mode: cm.getOption('mode') }; render(); return true;
   }
 
@@ -651,7 +669,7 @@
       for (const h of I) for (const n of (ZLib.H[h] || '').split(' ')) if (n && !byName.has(n)) push({ label: n, kind: (LK[n] || (bi.get(n)) || (/^[A-Z][A-Z_\d]+$/.test(n) ? 'konstanta' : h === 'iostream' ? v('manipulator') : f('…'))) + ' · <' + hn(h) + '>', text: n, li: true }, 1.5);
       const done = new Set(list.filter(x => x.li).map(x => x.label)); BIS = done;
     } else BIS = null;
-    for (const [n, k] of BI[lang] || []) if (!BIS || !BIS.has(n)) if (!byName.has(n)) push({ label: n, kind: k, text: n }, k === cl ? 0.5 : 2);
+    for (const [n, k] of BI[lang] || []) if (!BIS || !BIS.has(n)) if (!byName.has(n)) push({ label: n, kind: k, text: n, bi: true }, k === cl ? 0.5 : 2);
     for (const o of OPW[lang] || []) push({ label: o, kind: OP, text: o, opw: true, cls: lang === 'ps' ? 'cm-operator-word' : '' }, 3);
     if (lang === 'ps' && !inFn) push({ label: 'početak … kraj', kind: 'predložak: main', text: 'početak\n    ?\nkraj', snip: true }, 1);
     return list;
@@ -659,12 +677,17 @@
 
   function update(cm, lang, force) {
     ensureBox();
-    const ctx = context(cm, lang);
+    const real = cm; cm = hv(cm, lang); const eng = cm !== real, ctx = context(cm, lang);
     if (!ctx || (!ctx.word && !ctx.ext && ctx.kind !== 'lib' && ctx.kind !== 'mem')) return hide();
     let all = candidates(cm, lang, ctx);
+    if (eng) {
+      const own = ctx.kind === 'mem' ? new Set([...cm.getValue().matchAll(/(?<![\p{L}\p{N}_])(?:funkcija|potprogram)\s[^\n(]*?([\p{L}_][\p{L}\p{N}_]*)\s*\(/giu)].map(m => m[1])) : null, seen = new Set();
+      all = all.map(it => { const r = enIt(ctx.kind === 'mem' ? { ...it, mem: true } : it, own); r.grp = it.grp; if (it.arrow !== undefined) { const t = cm.getValue().slice(0, it.arrow), l = t.split('\n').length - 1; r.arrow = real.indexFromPos({ line: l, ch: cm.m.at(l, it.arrow - t.lastIndexOf('\n') - 1) }); } return r; }).filter(r => { const k = r.label + '\u0000' + r.kind; return !seen.has(k) && seen.add(k); });
+      if (ctx.kind === 'word') { const b = real.getLine(real.getCursor().line).slice(0, real.getCursor().ch), x = b.match(/[\p{L}_]+(?:[ -][\p{L}_]*)+$/u); ctx.ext = x ? x[0] : null; }
+    }
     // više riječi: "for i", "cout endl", "if-else", "dok je"
     let multi = false;
-    if (ctx.ext) { const ne = norm(ctx.ext); if (all.some(it => it.label.includes(' ') || it.label.includes('-') ? norm(it.label).startsWith(ne) : false)) { ctx.ch = cm.getCursor().ch - ctx.ext.length; ctx.word = ctx.ext; multi = true; } }
+    if (ctx.ext) { const ne = norm(ctx.ext); if (all.some(it => it.label.includes(' ') || it.label.includes('-') ? norm(it.label).startsWith(ne) : false)) { if (!eng) ctx.ch = cm.getCursor().ch - ctx.ext.length; ctx.word = ctx.ext; multi = true; } }
     if (!ctx.word && ctx.kind === 'word') return hide();
     // ovdje se piše novo ime (varijabla, funkcija, parametar): bez prijedloga
     if (ctx.kind === 'word' && !multi && newName(cm.getLine(cm.getCursor().line).slice(0, ctx.ch), lang)) return hide();
@@ -684,6 +707,7 @@
     scored.sort((a, b) => a[0] - b[0] || (a[1].grp || 0) - (b[1].grp || 0) || a[1].label.length - b[1].label.length || a[1].label.localeCompare(b[1].label));
     const items = scored.map(x => x[1]).slice(0, 40);
     if (!items.length || (items.length === 1 && items[0].label === ctx.word && !items[0].snip)) return hide();
+    if (eng) { cm = real; ctx.ch = cm.getCursor().ch - ctx.word.length; }
     const keep = state && state.cm === cm && state.items[state.sel] ? state.items[state.sel].label : null;
     let sel = keep ? items.findIndex(x => x.label === keep) : 0;
     if (sel < 0 || force) sel = 0;
@@ -838,8 +862,8 @@
     if (it.snip || it.text.includes('?')) return insertSnippet(cm, from, to, it.text);
     const lang = state0lang, t = after(it, lang), next = cm.getLine(to.line).slice(to.ch);
     // new Tocka → new Tocka( ) i popis konstruktora
-    if (!next.startsWith('(') && !next.startsWith('<') && (lang === 'py' ? /[=(,\[]\s*$|\breturn\s+$/ : lang === 'ps' ? /(?<![\p{L}\p{N}_])(?:nov\p{L}*|dinamički)\s+$/iu : /\bnew\s+$/).test(cm.getLine(from.line).slice(0, from.ch))) {
-      const k = classList(maskSrc(cm.getValue(), lang === 'py'), lang).find(x => x.name === it.text), bi = !k && lang !== 'py' && lang !== 'ps' && BCT[lang] && BCT[lang][it.text] !== undefined && !/^(?:List|Dictionary|SortedDictionary|HashSet|SortedSet|Tuple|vector|list|forward_list|pair|tuple)$/.test(it.text);
+    if (!next.startsWith('(') && !next.startsWith('<') && (lang === 'py' ? /[=(,\[]\s*$|\breturn\s+$/ : lang === 'ps' ? /(?<![\p{L}\p{N}_])(?:nov\p{L}*|dinamički|new|dynamic)\s+$/iu : /\bnew\s+$/).test(cm.getLine(from.line).slice(0, from.ch))) {
+      const k = classList(maskSrc(hv(cm, lang).getValue(), lang === 'py'), lang).find(x => x.name === it.text), bi = !k && lang !== 'py' && lang !== 'ps' && BCT[lang] && BCT[lang][it.text] !== undefined && !/^(?:List|Dictionary|SortedDictionary|HashSet|SortedSet|Tuple|vector|list|forward_list|pair|tuple)$/.test(it.text);
       if (bi && lang === 'java' && /^(?:ArrayList|LinkedList|HashMap|TreeMap|HashSet|TreeSet)$/.test(it.text)) it.text += '<>';
       if (k && !k.tp.length || bi) { cm.replaceRange(it.text + '()', from, to, '+zbsnip'); cm.setCursor({ line: from.line, ch: from.ch + it.text.length + 1 }); showCtors(cm, lang); return; }
     }
@@ -847,7 +871,7 @@
     if (t === '()' || t === '(?)') {
       if (next.startsWith('(')) { cm.replaceRange(it.text, from, to, '+zbsnip'); cm.setCursor({ line: from.line, ch: from.ch + it.text.length + 1 }); return; }
       if (t === '()') { cm.replaceRange(it.text + '()', from, to, '+zbsnip'); return; }
-      const m = (it.kind || '').match(/^funkcija: \((.*)\)$/), args = m ? splitTop(m[1]).map(x => x.trim()).filter(Boolean) : [];
+      const m = (it.kind || '').match(/^funkcija: \((.*)\)$/), args = m ? splitTop(EN(lang) ? ZDvoj.type(m[1]) : TR(m[1])).map(x => x.trim()).filter(Boolean) : [];
       if (!args.length) return insertSnippet(cm, from, to, it.text + '(?)');
       return insertSnippet(cm, from, to, it.text + '(' + args.map(a => '\u0001' + a + '\u0002').join(', ') + ')');
     }
@@ -862,7 +886,7 @@
     if (it.kw) {
       if (lang === 'cpp' && /^(public|private|protected)$/.test(it.label)) return ':';
       if (lang === 'cs' && it.label === 'typeof') return '(?)';
-      return NOSPACE.has(it.label) ? '' : ' ';
+      return NOSPACE.has(it.hl || it.label) ? '' : ' ';
     }
     if (it.opw) return it.label === 'sizeof' || (lang === 'cs' && it.label === 'typeof') ? '(?)' : ' ';
     const k = it.kind || '';
@@ -881,6 +905,7 @@
   const NOTOPND = new Set(W('return case throw yield else do in of typeof new delete and or not is ako je izlaz ispis vrati ulaz div mod ili ne print operator await'));
   const TPL = new Set(W('unique_ptr make_unique vector pair map set tuple list forward_list queue stack deque array priority_queue unordered_map unordered_set multiset multimap greater less function static_cast dynamic_cast reinterpret_cast const_cast numeric_limits unique_ptr shared_ptr initializer_list optional variant bitset template'));
 
+  const NOTE = new Set(W('if while input output write then to step from div mod return throw catch try begin'));
   function tokenize(s, lang) {
     const T = [], py = lang === 'py';
     let i = 0, ws = '';
@@ -929,7 +954,7 @@
       if (ok) { for (let k = i; k <= j; k++) keep.add(k); i = j; }
     }
     let depth = 0;
-    const operand = t => t && ((t.k === 'id' && !NOTOPND.has(t.t)) || t.k === 'num' || t.k === 'str' || t.t === ')' || t.t === ']');
+    const operand = t => t && ((t.k === 'id' && !NOTOPND.has(t.t) && !(lang === 'ps' && ZDvoj.on && NOTE.has(t.t))) || t.k === 'num' || t.k === 'str' || t.t === ')' || t.t === ']');
     const bin = new Set();
     for (let i = 0; i < T.length; i++) {
       const t = T[i], p = T[i - 1], n = T[i + 1];
@@ -971,6 +996,7 @@
   // treba li redak završiti s ;
   function needsSemi(cm, lineNo, text, lang) {
     if (!CLIKE[lang] && lang !== 'ps') return false;
+    if (EN(lang) && !cm.real) { cm = hv(cm, lang, true); text = cm.getLine(lineNo); }
     const { T } = tokenize(text.trim(), lang);
     const code = T.filter(t => t.k !== 'cmt');
     if (!code.length) return false;

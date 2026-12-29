@@ -43,11 +43,21 @@
   // ugrađene funkcije pseudokoda i ključne riječi: za njih se ne stvara nova funkcija
   const BUILTIN = new Set(['greška', 'greška_izvođenja', 'logička_greška', 'neispravan_argument', 'izvan_raspona', 'preljev', 'uhvati', 'baci', 'promijeni', 'decimale', 'ponovi', 'otvori', 'zatvori', 'otvori_datoteku', 'zatvori_datoteku', 'redak', 'ostatak', 'ima_redaka', 'ima_znakova', 'sljedeći_znak', 'postoji', 'sadržaj', 'obriši_datoteku', 'preimenuj', 'sqrt', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'rint', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'sqr', 'duljina', 'sortiraj', 'obrni', 'min', 'max', 'rand', 'korijen', 'apsolutno', 'zaokruži', 'cijeli', 'decimalni', 'realni', 'znak', 'znakovi', 'logički', 'par', 'ntorka', 'ako', 'dok', 'za', 'i', 'ili', 'ne', 'mod', 'div', 'PI', 'I', 'ILI', 'NE', 'MOD', 'DIV', 'istina', 'laž', 'ima_ulaza', 'veličinaod']);
 
+  // dijagram je u modelu na hrvatskom; na engleskom se prikazuje i uređuje preveden (V: prikaz, H: upisano → model)
+  const EN = () => window.ZDvoj && ZDvoj.on, TR = t => (window.ZJezik ? ZJezik.t(t) : t);
+  const WR = { decl: ['', ';', '', ';'], op: ['', ';', '', ';'], in: ['ulaz ', ';', 'input ', ';'], out: ['izlaz ', ';', 'output ', ';'], if: ['ako ', ' onda', 'if ', ' then'], while: ['dok ', ' činiti', 'while ', ' do'], do: ['ako ', ' onda', 'if ', ' then'], for: ['za ', ' činiti', 'for ', ' do'], cat: ['uhvati (', ')', 'catch (', ')'], ret: ['vrati ', ';', 'return ', ';'], head: ['funkcija ', '', 'function ', ''], st: ['', '', '', ''] };
+  const cutW = (s, a, b) => { s = s.replace(/^\s+/, ''); if (s.toLowerCase().startsWith(a)) s = s.slice(a.length); return b && s.endsWith(b) ? s.slice(0, -b.length) : s; };
+  const V = (t, x) => { if (!EN() || !x) return x; const w = WR[t] || WR.op; let s = cutW(ZDvoj.conv(w[0] + x + w[1], 'hr').s, w[2], t === 'for' || t === 'while' ? '' : w[3]); return t === 'st' ? s : s.trim(); };
+  const H = (t, x) => { if (!EN() || !x) return x; const w = WR[t] || WR.op; let v = x; if (t === 'if' || t === 'do') v = v.replace(/^if\s+/i, '').replace(/\s+then$/i, ''); if (t === 'for' || t === 'while') v = v.replace(/^(?:for|while)\s+/i, '').replace(/\s+do$/i, ''); if (t === 'ret') v = v.replace(/^return\s*/i, ''); if (t === 'head') v = v.replace(/^function\s+/i, ''); if (!v) return v; return cutW(ZDvoj.conv(w[2] + v + w[3], 'en').s, w[0], w[1]).replace(/^je\s+/, '').trim(); };
+  // imena funkcija i metoda iz dijagrama: ne prevode se
+  const own = fl => { if (EN()) ZDvoj.own = new Set(fl.fns.map(f => (String(f.head).match(/([\p{L}_][\p{L}\p{N}_]*)\s*\(/u) || [])[1]).filter(n => n && !/^(?:kon|de)struktor$/.test(n))); };
+  const withOwn = (fl, f) => { own(fl); try { return f(); } finally { if (window.ZDvoj) delete ZDvoj.own; } };
+
   // tekst u liku obojen kao pseudokod (iste boje kao u bloku koda)
   function paint(t) {
     if (!window.CodeMirror || !CodeMirror.runMode || !CodeMirror.modes.pseudo) return esc(t);
     let h = '';
-    try { CodeMirror.runMode(t, 'pseudo', (s, st) => { h += st ? '<tspan class="' + st.split(' ').map(c => 'cm-' + c).join(' ') + '">' + esc(s) + '</tspan>' : esc(s); }); }
+    try { CodeMirror.runMode(t, EN() ? 'pseudo-en' : 'pseudo', (s, st) => { h += st ? '<tspan class="' + st.split(' ').map(c => 'cm-' + c).join(' ') + '">' + esc(s) + '</tspan>' : esc(s); }); }
     catch (e) { return esc(t); }
     return h;
   }
@@ -76,7 +86,7 @@
   /* ---------- raspored ---------- */
   // svaki raspored vraća { L, R, h, draw(cx, y, o) }: širina lijevo i desno od osi, visina i crtanje u niz o
   function layout(fl, u) {
-    const H = u * 2.2, G = u * 1.5, PAD = u * 1.1, hs = [];
+    const YES = TR('da'), NO = TR('ne'), H = u * 2.2, G = u * 1.5, PAD = u * 1.1, hs = [];
     const reg = h => hs.push(h) - 1;
     const line = (pts, o, arrow) => o.push('<polyline class="fln" points="' + pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ') + '"' + (arrow ? ' marker-end="url(#zfa)"' : '') + '/>');
     const label = (x, y, t, o, anchor = 'middle') => o.push('<text class="flb" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + anchor + '">' + esc(t) + '</text>');
@@ -148,25 +158,25 @@
             o.push('<g class="fnd zed" data-s="' + h0 + '"><rect class="fsh" x="' + (cx - L).toFixed(1) + '" y="' + y + '" width="' + wl + '" height="' + tp + '" rx="' + u * 0.3 + '"/>'); txt(cx - L + wl / 2, y + tp / 2, name, o); o.push('</g>');
             line([[cx, y], [cx, y + tp]], o); b.draw(cx, y + tp, o);
           } }; };
-        if (n.t === 'fin') return frame(seq(n.body), 'konačno', h0);
-        const f = frame(seq(n.body), 'pokušaj', h0), C = n.cs.map((c, k) => { const hc = reg({ node: c, arr: n.cs, i: k }), hd = box('cat', 'uhvati (' + c.x + ')', hc), b = seq(c.body); return { hd, b, L: Math.max(hd.L, b.L), R: Math.max(hd.R, b.R) }; });
+        if (n.t === 'fin') return frame(seq(n.body), EN() ? 'finally' : 'konačno', h0);
+        const f = frame(seq(n.body), EN() ? 'try' : 'pokušaj', h0), C = n.cs.map((c, k) => { const hc = reg({ node: c, arr: n.cs, i: k }), hd = box('cat', EN() ? 'catch (' + V('cat', c.x) + ')' : 'uhvati (' + c.x + ')', hc), b = seq(c.body); return { hd, b, L: Math.max(hd.L, b.L), R: Math.max(hd.R, b.R) }; });
         const Z = (n.fin || []).map((z, k) => node(z, n.fin, k)), g = u * 1.6, yh = f.tp + u * 0.4; let x = f.R; for (const c of C) { x += g; c.x = x + c.L; x = c.x + c.R; }
         const hA = Math.max(f.h, ...C.map(c => yh + H + c.b.h)) + (C.length ? u * 0.8 : 0), hz = Z.reduce((s, z) => s + G + z.h, 0);
         return { L: Math.max(f.L, ...Z.map(z => z.L)), R: Math.max(x, ...Z.map(z => z.R)), h: hA + hz, draw(cx, y, o) {
           f.draw(cx, y, o); const yM = y + hA; line([[cx, y + f.h], [cx, yM]], o); let px = cx + f.R;
-          C.forEach((c, k) => { const X = cx + c.x, ym = y + yh + H / 2; line([[px, ym], [X - c.hd.L, ym]], o, true); if (k) label((px + X - c.hd.L) / 2, ym - u * 0.4, 'ne', o); c.hd.draw(X, y + yh, o); c.b.draw(X, y + yh + H, o); line([[X, y + yh + H + c.b.h], [X, yM], [cx, yM]], o); px = X + c.hd.R; });
+          C.forEach((c, k) => { const X = cx + c.x, ym = y + yh + H / 2; line([[px, ym], [X - c.hd.L, ym]], o, true); if (k) label((px + X - c.hd.L) / 2, ym - u * 0.4, NO, o); c.hd.draw(X, y + yh, o); c.b.draw(X, y + yh + H, o); line([[X, y + yh + H + c.b.h], [X, yM], [cx, yM]], o); px = X + c.hd.R; });
           let yz = yM; for (const z of Z) { line([[cx, yz], [cx, yz + G]], o, true); z.draw(cx, yz + G, o); yz += G + z.h; }
         } };
       }
       if (n.t === 'if') {
-        const d = diamond(n.x, h0), yes = seq(n.yes), no = seq(n.no);
+        const d = diamond(V('if', n.x), h0), yes = seq(n.yes), no = seq(n.no);
         const offL = Math.max(d.dw, yes.R + u * 0.8), offR = Math.max(d.dw, no.L + u * 0.8);
         const body = Math.max(yes.h, no.h), h = Math.max(2 * d.dh, d.dh + body) + u * 0.8;
         return { L: Math.max(d.dw, offL + yes.L), R: Math.max(d.dw, offR + no.R), h, draw(cx, y, o) {
           d.draw(cx, y, o);
           const ym = y + d.dh, xl = cx - offL, xr = cx + offR, yM = y + h;
-          line([[cx - d.dw, ym], [xl, ym]], o); label(cx - d.dw - u * 0.3, ym - u * 0.4, 'da', o, 'end');
-          line([[cx + d.dw, ym], [xr, ym]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, 'ne', o, 'start');
+          line([[cx - d.dw, ym], [xl, ym]], o); label(cx - d.dw - u * 0.3, ym - u * 0.4, YES, o, 'end');
+          line([[cx + d.dw, ym], [xr, ym]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, NO, o, 'start');
           yes.draw(xl, ym, o); no.draw(xr, ym, o);
           line([[xl, ym + yes.h], [xl, yM], [cx, yM]], o);
           line([[xr, ym + no.h], [xr, yM], [cx, yM]], o);
@@ -175,7 +185,7 @@
       const fp = n.t === 'for' && forParts(n.x);
       if (fp) {
         // za i = a do b korakom k: početna vrijednost, uvjet u rombu, tijelo, pa korak na povratku
-        const ib = box('op', fp.init, h0, null, 0), d = diamond(fp.cond, h0, 1), b = seq(n.body), sb = box('op', fp.step, h0, null, 2);
+        const ib = box('op', V('op', fp.init), h0, null, 0), d = diamond(V('if', fp.cond), h0, 1), b = seq(n.body), sb = box('op', V('op', fp.step), h0, null, 2);
         // korak je na gornjoj vodoravnoj crti povratka, tik prije ulaska iznad romba
         const offL = Math.max(d.dw, b.R + u * 0.8), back = u * 0.8, sw = sb.L + sb.R, gapS = u * 1.6;
         const lx = Math.max(offL + b.L + back, gapS + sw + back);
@@ -187,40 +197,40 @@
           line([[cx, y + ib.h], [cx, yd]], o, true);
           d.draw(cx, yd, o);
           const ym = yd + d.dh, bx = cx - offL, yb = ym + b.h, xs = cx - gapS - sw / 2, xl = cx - lx, xr = cx + d.dw + u * 1.2, yE = y + h;
-          line([[cx - d.dw, ym], [bx, ym]], o); label(cx - d.dw - u * 0.3, ym - u * 0.4, 'da', o, 'end');
+          line([[cx - d.dw, ym], [bx, ym]], o); label(cx - d.dw - u * 0.3, ym - u * 0.4, YES, o, 'end');
           b.draw(bx, ym, o);
           line([[bx, yb], [bx, yb + back * 0.6], [xl, yb + back * 0.6], [xl, yj], [xs - sw / 2, yj]], o, true);
           sb.draw(xs, yj - H / 2, o);
           line([[xs + sw / 2, yj], [cx, yj]], o, true);
-          line([[cx + d.dw, ym], [xr, ym], [xr, yE], [cx, yE]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, 'ne', o, 'start');
+          line([[cx + d.dw, ym], [xr, ym], [xr, yE], [cx, yE]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, NO, o, 'start');
         } };
       }
       if (n.t === 'for' || n.t === 'while') {
-        const d = diamond(n.t === 'for' ? 'za ' + n.x : n.x, h0), b = seq(n.body);
+        const d = diamond(n.t === 'for' ? (EN() ? 'for ' : 'za ') + V('for', n.x) : V('while', n.x), h0), b = seq(n.body);
         const offL = Math.max(d.dw, b.R + u * 0.8), back = u * 0.8;
         const hIn = d.dh + b.h + back, h = Math.max(hIn, 2 * d.dh) + u * 1.2;
         return { L: offL + b.L + back, R: d.dw + u * 1.2, h, draw(cx, y, o) {
           d.draw(cx, y, o);
           const ym = y + d.dh, bx = cx - offL, yb = ym + b.h, xl = bx - b.L - back, xr = cx + d.dw + u * 1.2, yE = y + h;
-          line([[cx - d.dw, ym], [bx, ym]], o); label(cx - d.dw - u * 0.3, ym - u * 0.4, 'da', o, 'end');
+          line([[cx - d.dw, ym], [bx, ym]], o); label(cx - d.dw - u * 0.3, ym - u * 0.4, YES, o, 'end');
           b.draw(bx, ym, o);
           // povratak na uvjet
           line([[bx, yb], [bx, yb + back * 0.6], [xl, yb + back * 0.6], [xl, y - u * 0.6], [cx, y - u * 0.6]], o, true);
-          line([[cx + d.dw, ym], [xr, ym], [xr, yE], [cx, yE]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, 'ne', o, 'start');
+          line([[cx + d.dw, ym], [xr, ym], [xr, yE], [cx, yE]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, NO, o, 'start');
         } };
       }
       if (n.t === 'do') {
-        const d = diamond(n.x, h0), b = seq(n.body), w = Math.max(d.dw, b.L) + u * 1.2;
+        const d = diamond(V('do', n.x), h0), b = seq(n.body), w = Math.max(d.dw, b.L) + u * 1.2;
         const h = b.h + 2 * d.dh + u * 1.2;
         return { L: w, R: Math.max(d.dw + u * 1.2, b.R), h, draw(cx, y, o) {
           b.draw(cx, y, o);
           const yd = y + b.h, ym = yd + d.dh, xl = cx - w, xr = cx + d.dw + u * 1.2, yE = y + h;
           d.draw(cx, yd, o);
-          line([[cx - d.dw, ym], [xl, ym], [xl, y + G * 0.45], [cx, y + G * 0.45]], o, true); label(cx - d.dw - u * 0.3, ym - u * 0.4, 'da', o, 'end');
-          line([[cx + d.dw, ym], [xr, ym], [xr, yE], [cx, yE]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, 'ne', o, 'start');
+          line([[cx - d.dw, ym], [xl, ym], [xl, y + G * 0.45], [cx, y + G * 0.45]], o, true); label(cx - d.dw - u * 0.3, ym - u * 0.4, YES, o, 'end');
+          line([[cx + d.dw, ym], [xr, ym], [xr, yE], [cx, yE]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, NO, o, 'start');
         } };
       }
-      return box(n.t, n.x, h0);
+      return box(n.t, V(n.t, n.x), h0);
     }
     // jedan dijagram: elipsa na početku, niz, elipsa na kraju
     function chart(top, arr, bottom, hTop, hBot) {
@@ -244,10 +254,10 @@
         o.push('</g>');
       } };
     }
-    const gls = [...(fl.structs || []).map((t, i) => stBox(t, reg({ st: i }))), ...(fl.globals || []).map((g, i) => box('decl', g, reg({ gvar: i })))];
+    const gls = [...(fl.structs || []).map((t, i) => stBox(V('st', t), reg({ st: i }))), ...(fl.globals || []).map((g, i) => box('decl', V('decl', g), reg({ gvar: i })))];
     // funkcije jedna ispod druge, iznad glavnog programa
-    const fcs = fl.fns.map(f => chart((/^[^(]*::/.test(f.head) ? '' : 'funkcija ') + f.head, f.body, 'vrati' + (f.ret ? ' ' + f.ret : ''), reg({ fn: f, part: 'head' }), reg({ fn: f, part: 'ret' })));
-    const mc = chart('početak', fl.main, 'kraj', reg({ tag: 'start' }), reg({ tag: 'end' }));
+    const fcs = fl.fns.map(f => chart((/^[^(]*::/.test(f.head) ? '' : EN() ? 'function ' : 'funkcija ') + V('head', f.head), f.body, (EN() ? 'return' : 'vrati') + (f.ret ? ' ' + V('ret', f.ret) : ''), reg({ fn: f, part: 'head' }), reg({ fn: f, part: 'ret' })));
+    const mc = chart(EN() ? 'begin' : 'početak', fl.main, EN() ? 'end' : 'kraj', reg({ tag: 'start' }), reg({ tag: 'end' }));
     // nasljeđivanje: strelica (šuplji trokut) od izvedene prema osnovnoj klasi, lijevo od okvira
     const kix = new Map((fl.structs || []).map((t, i) => [isK(t) ? kName(t) : '', i])), inh = (fl.structs || []).flatMap((t, i) => (isK(t) ? kBase(t).replace(/\s*<[\s\S]*>/, '').split(/\s*,\s*/).map(b => [i, kix.get(b)]) : [])).filter(e => e[1] !== undefined && e[1] !== e[0]);
     const lanes = [...new Set(inh.map(e => e[1]))], gm = lanes.length ? u * (1.6 + 0.7 * lanes.length) : 0, gp = [];
@@ -255,7 +265,7 @@
     const W = Math.max(mc.L + mc.R, u * 10, ...fcs.map(c => c.L + c.R), ...gls.map(c => c.L + c.R + 2 * gm)), o = [];
     let y = top;
     if (gls.length) {
-      label(M, y + u * 0.2, 'izvan funkcija', o, 'start'); y += u * 1.2;
+      label(M, y + u * 0.2, TR('izvan funkcija'), o, 'start'); y += u * 1.2;
       for (const c of gls) { gp.push([M + (W - (c.L + c.R)) / 2, y]); c.draw(M + (W - (c.L + c.R)) / 2 + c.L, y, o); y += c.h + u * 0.9; }
       if (inh.length) { const x0 = Math.min(...gp.map(p => p[0]));
         for (const [a, b] of inh) { const X = x0 - u * (1.5 + 0.7 * lanes.indexOf(b)), [xa, ya] = gp[a], [xb, yb] = gp[b], tr = u * 0.75; o.push('<path class="fln finh" d="M' + xa.toFixed(1) + ' ' + (ya + H / 2).toFixed(1) + 'H' + X.toFixed(1) + 'V' + (yb + H / 2).toFixed(1) + 'H' + (xb - tr).toFixed(1) + '"/><path class="fsh finh" d="M' + (xb - tr).toFixed(1) + ' ' + (yb + H / 2 - tr * 0.6).toFixed(1) + 'L' + xb.toFixed(1) + ' ' + (yb + H / 2).toFixed(1) + 'L' + (xb - tr).toFixed(1) + ' ' + (yb + H / 2 + tr * 0.6).toFixed(1) + 'z"/>'); } }
@@ -375,13 +385,13 @@
   function editGlob(el, h, x, y, fresh) {
     const fl = el._flow, isSt = h.st !== undefined, arr = isSt ? (fl.structs = fl.structs || []) : (fl.globals = fl.globals || []), i = isSt ? h.st : h.gvar;
     // struktura se uređuje bez točke-zareza iza članova (dodaje se u pseudokodu)
-    const val = isSt ? String(arr[i]).split('\n').map(l => l.replace(/;\s*$/, '')).join('\n') : arr[i];
+    const val = isSt ? String(arr[i]).split('\n').map(l => l.replace(/;\s*$/, '')).join('\n') : arr[i], shown = withOwn(fl, () => V(isSt ? 'st' : 'decl', val));
     const p = popAt(x, y, '<div class="zft">' + (isSt && isK(val) ? 'Klasa (+ javno, − privatno, # zaštićeno)' : isSt ? 'Struktura (ime i članovi)' : 'Globalna varijabla (deklaracija izvan funkcija)') + '</div>' +
-      (isSt ? '<textarea class="zfi" spellcheck="false" rows="' + Math.min(14, String(val).split('\n').length + 1) + '">' + esc(val) + '</textarea>' : '<textarea class="zfi one" rows="1" enterkeyhint="done" autocomplete="off" spellcheck="false">' + esc(val) + '</textarea>') +
+      (isSt ? '<textarea class="zfi" spellcheck="false" rows="' + Math.min(14, String(val).split('\n').length + 1) + '">' + esc(shown) + '</textarea>' : '<textarea class="zfi one" rows="1" enterkeyhint="done" autocomplete="off" spellcheck="false">' + esc(shown) + '</textarea>') +
       '<div class="zfr"><button class="del">' + (isSt && isK(val) ? 'Obriši klasu' : isSt ? 'Obriši strukturu' : 'Obriši varijablu') + '</button><button class="ok">U redu</button></div>');
     const inp = p.querySelector('.zfi');
     const ok = () => {
-      let v = inp.value.trim();
+      let v = withOwn(fl, () => H(isSt ? 'st' : 'decl', inp.value.trim()));
       if (isSt) {
         const K = isK(val); if (!/^(?:struktura|klasa)\s/iu.test(v)) v = (K ? 'klasa ' : 'struktura ') + v;
         if (!/\{/.test(v)) v += '\n{\n}';
@@ -393,7 +403,7 @@
       else if (v) arr[i] = norm(v.replace(/;\s*$/, ''));
       closePop(); change(el);
     };
-    inp.focus(); if (fresh) { if (isSt) { const m = String(val).match(/^((?:struktura|klasa)\s+)(\S+)/u); if (m) inp.setSelectionRange(m[1].length, m[1].length + m[2].length); } else inp.select(); }
+    inp.focus(); if (fresh) { if (isSt) { const m = String(shown).match(/^((?:struktura|klasa|struct|class)\s+)(\S+)/u); if (m) inp.setSelectionRange(m[1].length, m[1].length + m[2].length); } else inp.select(); }
     inp.addEventListener('keydown', e => { if (e.key === 'Enter' && (!isSt || e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } });
     p.querySelector('.ok').addEventListener('click', ok);
     p.querySelector('.del').addEventListener('click', () => {
@@ -429,14 +439,14 @@
     if (h.st !== undefined || h.gvar !== undefined) return editGlob(el, h, x, y, fresh);
     const n = h.node, f = h.fn;
     const kind = f ? (h.part === 'head' ? (/::/.test(f.head) ? 'Metoda (naziv i parametri)' : 'Funkcija (naziv i parametri)') : 'Povratna vrijednost') : KIND[n.t].name;
-    const val = f ? (h.part === 'head' ? f.head : f.ret) : n.x;
+    const vt = f ? h.part : n.t, val = withOwn(el._flow, () => V(vt, f ? (h.part === 'head' ? f.head : f.ret) : n.x));
     const canDel = !f || h.part === 'head';
     const p = popAt(x, y, '<div class="zft">' + esc(kind) + '</div>' + (n && /^(?:brk|cnt|blk|try|fin)$/.test(n.t) ? '' : '<textarea class="zfi one" rows="1" enterkeyhint="done" autocomplete="off" spellcheck="false">' + esc(val) + '</textarea>') +
-      '<div class="zfr">' + (canDel ? '<button class="del">' + (f ? (/::/.test(f.head) ? 'Obriši metodu' : 'Obriši funkciju') : 'Obriši lik') + '</button>' : '') + (n && n.t === 'try' ? '<button data-t="cat">+ uhvati</button>' + (n.fin && n.fin.length ? '' : '<button data-t="fin">+ konačno</button>') : '') + (n && /^(?:brk|cnt|blk|try|fin)$/.test(n.t) ? '' : '<button class="ok">U redu</button>') + '</div>');
+      '<div class="zfr">' + (canDel ? '<button class="del">' + (f ? (/::/.test(f.head) ? 'Obriši metodu' : 'Obriši funkciju') : 'Obriši lik') + '</button>' : '') + (n && n.t === 'try' ? '<button data-t="cat">+ ' + (EN() ? 'catch' : 'uhvati') + '</button>' + (n.fin && n.fin.length ? '' : '<button data-t="fin">+ ' + (EN() ? 'finally' : 'konačno') + '</button>') : '') + (n && /^(?:brk|cnt|blk|try|fin)$/.test(n.t) ? '' : '<button class="ok">U redu</button>') + '</div>');
     const inp = p.querySelector('.zfi');
     const ok = () => {
       if (!inp) return closePop();
-      const v = inp.value.trim();
+      const v = inp.value.trim() === (val || '').trim() ? (f ? (h.part === 'head' ? f.head : f.ret) : n.x) : withOwn(el._flow, () => H(vt, inp.value.trim()));
       if (f) { if (h.part === 'head') { if (v) { const o = f.head; f.head = v.replace(/^funkcija\s+/, ''); if (/::/.test(o)) kHead(el._flow, o, f); } } else f.ret = norm(v.replace(/^vrati\s*/, '')); }
       else n.x = norm(v);
       closePop(); change(el);
@@ -461,7 +471,7 @@
   }
   // pseudokod iza dijagrama (izvodi se, prevodi i kopira); retci → likovi za korak po korak
   function syncCode(el) {
-    const t = toPseudoMap(el._flow); el._pm = t.lines;
+    const t = toPseudoMap(el._flow); el._pm = t.lines; if (EN()) t.text = ZDvoj.en(t.text);
     if (el._cm && el._cm.getValue() !== t.text) el._cm.setValue(t.text);
   }
 
@@ -469,7 +479,7 @@
   function render(el) {
     if (!el._flow) return;
     const u = Math.round(fsPx() * 0.62);
-    const r = layout(el._flow, u);
+    const r = withOwn(el._flow, () => layout(el._flow, u));
     el._fh = r.hs;
     const svg = el.querySelector('svg.zfs');
     svg.setAttribute('width', Math.ceil(r.w)); svg.setAttribute('height', Math.ceil(r.h));

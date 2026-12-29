@@ -497,6 +497,10 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end}
 #helpDlg table{table-layout:fixed}
 #helpDlg td:first-child{white-space:nowrap;width:330px;padding-left:0}
 #helpDlg td:last-child{color:var(--mut)}
+.hjz{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 2px;font-size:15px}
+.hjz span{margin-right:4px;color:var(--mut)}
+.hjz button{min-height:36px;padding:4px 14px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.hjz button[aria-checked=true]{border-color:var(--acc);color:var(--acc);font-weight:600}
 #helpDlg .hn{color:var(--mut);font-size:.9em}
 kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid #3a4048;border-bottom-width:2px;border-radius:5px;background:#1d2126;color:var(--ink);font:500 13px "JetBrains Mono",ui-monospace,monospace;text-align:center}
 .danger{background:var(--bad)!important;color:#1a0505;border:0!important;font-weight:700}
@@ -683,12 +687,15 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
   <p class="shh">Za ugradnju na web-stranicu (iframe). Ispunjava element u koji se umetne, pa tom elementu zadaj visinu.</p>
   <div class="row" id="shB"><button class="ib" id="shText">Kopiraj kao tekst</button><button class="ib" id="shTxt">Preuzmi .txt</button></div>
 </dialog>
-<dialog id="helpDlg" aria-labelledby="helpT"><div class="hh"><h2 id="helpT">Tipkovnički prečaci</h2><button type="button" class="nx" id="helpClose" title="Zatvori" aria-label="Zatvori"></button></div><div class="hl"><h3>Ploča</h3><table><tr><td><kbd>Alt</kbd> + <kbd>F11</kbd></td><td>cijeli zaslon (uključi / isključi)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>I</kbd></td><td>ovi prečaci (otvori / zatvori)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Delete</kbd></td><td>očisti ploču (uz potvrdu)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>T</kbd></td><td>svijetli / tamni način</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> nakon brisanja ili stvaranja</td><td>vrati obrisano (blok, kod u tekstu, redak, ploču), poništi stvaranje bloka ili koda u tekstu (<kbd>@cpp</kbd>, <kbd>%py</kbd>) ili pretvorbu koda u blok</td></tr><tr><td>lijepljenje teksta s <kbd>@cpp</kbd> … <kbd>@</kbd> i <kbd>%cpp</kbd> … <kbd>%</kbd></td><td>postaje blok koda i kod u tekstu (Podijeli → Kopiraj kao tekst i Preuzmi .txt daju isti zapis). U bloku iza koda: redak <kbd>&gt;&gt;</kbd> pa ulaz, redak <kbd>&lt;&lt;</kbd> pa izlaz, redak <kbd>~ime.txt</kbd> pa sadržaj datoteke. Iza koda u tekstu: <kbd>&gt;&gt;</kbd> ispred svakog ulaznog i <kbd>&lt;&lt;</kbd> ispred svakog izlaznog retka. Redak koda jednak oznaci piše se s <kbd>\</kbd> ispred</td></tr><tr><td>kopiranje i lijepljenje teksta</td><td>podebljano i podcrtano ostaje (i iz Worda, Google dokumenata, weba)</td></tr></table><h3>Tekst na ploči</h3><table><tr><td><kbd>Alt</kbd> + <kbd>+</kbd> / <kbd>Alt</kbd> + <kbd>−</kbd> ili <kbd>Alt</kbd> + kotačić miša</td><td>veća / manja slova (kao gumbi A+ i A−)</td></tr><tr><td><kbd>@</kbd> + jezik, npr. <kbd>@py</kbd></td><td>blok koda (izbornik jezika; <kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Enter</kbd> ili <kbd>Tab</kbd> potvrđuje)</td></tr><tr><td><kbd>%</kbd> + jezik, npr. <kbd>%js</kbd></td><td>kod u tekstu (pravokutnik)</td></tr><tr><td><kbd>@dijag</kbd></td><td>dijagram toka: klik na crtu dodaje lik (deklaracija, ulaz, izlaz, naredba, grananje, petlje, break, continue, pokušaj … uhvati), klik na lik ga mijenja ili briše; poziv nepostojeće funkcije dodaje njezin dijagram iznad glavnog programa; pokreće se i izvodi korak po korak kao kod (klik na lik u koracima izvodi do njega); izbornik jezika prevodi kod u dijagram toka i dijagram u kod; dijagram se kopira kao pseudokod, a zalijepljeni <kbd>@dijag</kbd> … <kbd>@</kbd> s pseudokodom postaje dijagram</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>B</kbd> / <kbd>Ctrl</kbd> + <kbd>U</kbd></td><td>podebljano / podcrtano</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni redak ili označene retke gore / dolje</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj redak ili označene retke iznad / ispod</td></tr><tr><td>klik između redaka</td><td>novi prazan redak</td></tr><tr><td><kbd>Backspace</kbd> na početku</td><td>spoji s retkom iznad / briše prazan redak</td></tr><tr><td><kbd>Delete</kbd> na praznom retku</td><td>briše redak, blok ispod se diže</td></tr></table><h3>Kod (blok i kod u tekstu)</h3><table><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>pokreni kod</td></tr><tr><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>pokreni kod i prijeđi u novi red ispod</td></tr><tr><td><kbd>Enter</kbd></td><td>novi red u kodu (s uvlakom); retku dodaje <kbd>;</kbd>, razmake oko operatora i razmak iza zareza (<kbd>int a, b;</kbd>)</td></tr><tr><td>pisanje slova</td><td>izbornik prijedloga (<kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Tab</kbd> ili <kbd>Enter</kbd> prihvaća, <kbd>Esc</kbd> zatvara)</td></tr><tr><td><kbd>Tab</kbd> u predlošku</td><td>skok na sljedeće mjesto <kbd>?</kbd></td></tr><tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd></td><td>uvuci / izvuci</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni retke koda; u izvođenju korak po korak, s kursorom u retku koji se sljedeći izvodi: Prethodni / Sljedeći korak bez ulaska u funkcije</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj retke koda</td></tr><tr><td><kbd>Backspace</kbd> na početku koda</td><td>briše prazan redak iznad</td></tr><tr><td><kbd>↑</kbd> / <kbd>↓</kbd> na rubu</td><td>u tekst iznad / ispod</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koda (ili iz prikaza preko cijele stranice)</td></tr><tr><td>stanka u pisanju</td><td>provjera sintakse: greška je podcrtana crvenom valovitom crtom, broj retka je crven, a poruka na hrvatskom pojavi se kad miš prijeđe preko greške ili broja retka (redak koji se upravo piše provjerava se tek nakon dulje stanke ili prelaska u drugi redak)</td></tr></table><h3>Korak po korak (blok koda)</h3><table><tr><td><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td>pokreni korak po korak (iz početka)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>Alt</kbd> + <kbd>→</kbd></td><td>Natrag / Naprijed: jedan korak, ulazi i u funkcije</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd><br><span class="hn">(u kodu: kursor u retku koji se sljedeći izvodi)</span></td><td>Prethodni / Sljedeći: korak bez ulaska u funkcije</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd> / <kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>izvedi do kraja i izađi</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Home</kbd> / <kbd>Alt</kbd> + <kbd>End</kbd></td><td>prvi / zadnji korak (bez izlaska)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Pause/Break</kbd></td><td>prekini izvođenje (i pokrenuti program, npr. beskonačnu petlju)</td></tr><tr><td>klik na broj retka ili <kbd>Ctrl</kbd> + klik na redak koda</td><td>pokreni korak po korak i izvedi do tog retka (u koracima: do sljedećeg izvođenja tog retka)</td></tr><tr><td>klik na vrijednost u tablici</td><td>promijeni vrijednost varijable</td></tr><tr><td>pisanje u kodu</td><td>mijenja kod koji još nije izveden (izvedeni retci su zaključani, njihovi brojevi su zeleni); prikaz ostaje gdje jest; razmaci i <code>;</code> dodaju se na Enter, prelaskom u drugi redak ili prije sljedećeg koraka</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koraka</td></tr></table></div></dialog>
+<dialog id="helpDlg" aria-labelledby="helpT"><div class="hh"><h2 id="helpT">Tipkovnički prečaci</h2><button type="button" class="nx" id="helpClose" title="Zatvori" aria-label="Zatvori"></button></div><div class="hl"><div class="hjz" role="radiogroup" aria-label="Jezik" data-raw><span>Jezik / Language</span><button type="button" role="radio" data-l="hr" lang="hr">Hrvatski</button><button type="button" role="radio" data-l="en" lang="en">English</button></div><h3>Ploča</h3><table><tr><td><kbd>Alt</kbd> + <kbd>F11</kbd></td><td>cijeli zaslon (uključi / isključi)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>I</kbd></td><td>ovi prečaci (otvori / zatvori)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Delete</kbd></td><td>očisti ploču (uz potvrdu)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>T</kbd></td><td>svijetli / tamni način</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> nakon brisanja ili stvaranja</td><td>vrati obrisano (blok, kod u tekstu, redak, ploču), poništi stvaranje bloka ili koda u tekstu (<kbd>@cpp</kbd>, <kbd>%py</kbd>) ili pretvorbu koda u blok</td></tr><tr><td>lijepljenje teksta s <kbd>@cpp</kbd> … <kbd>@</kbd> i <kbd>%cpp</kbd> … <kbd>%</kbd></td><td>postaje blok koda i kod u tekstu (Podijeli → Kopiraj kao tekst i Preuzmi .txt daju isti zapis). U bloku iza koda: redak <kbd>&gt;&gt;</kbd> pa ulaz, redak <kbd>&lt;&lt;</kbd> pa izlaz, redak <kbd>~ime.txt</kbd> pa sadržaj datoteke. Iza koda u tekstu: <kbd>&gt;&gt;</kbd> ispred svakog ulaznog i <kbd>&lt;&lt;</kbd> ispred svakog izlaznog retka. Redak koda jednak oznaci piše se s <kbd>\</kbd> ispred</td></tr><tr><td>kopiranje i lijepljenje teksta</td><td>podebljano i podcrtano ostaje (i iz Worda, Google dokumenata, weba)</td></tr></table><h3>Tekst na ploči</h3><table><tr><td><kbd>Alt</kbd> + <kbd>+</kbd> / <kbd>Alt</kbd> + <kbd>−</kbd> ili <kbd>Alt</kbd> + kotačić miša</td><td>veća / manja slova (kao gumbi A+ i A−)</td></tr><tr><td><kbd>@</kbd> + jezik, npr. <kbd>@py</kbd></td><td>blok koda (izbornik jezika; <kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Enter</kbd> ili <kbd>Tab</kbd> potvrđuje)</td></tr><tr><td><kbd>%</kbd> + jezik, npr. <kbd>%js</kbd></td><td>kod u tekstu (pravokutnik)</td></tr><tr><td><kbd>@dijag</kbd></td><td>dijagram toka: klik na crtu dodaje lik (deklaracija, ulaz, izlaz, naredba, grananje, petlje, break, continue, pokušaj … uhvati), klik na lik ga mijenja ili briše; poziv nepostojeće funkcije dodaje njezin dijagram iznad glavnog programa; pokreće se i izvodi korak po korak kao kod (klik na lik u koracima izvodi do njega); izbornik jezika prevodi kod u dijagram toka i dijagram u kod; dijagram se kopira kao pseudokod, a zalijepljeni <kbd>@dijag</kbd> … <kbd>@</kbd> s pseudokodom postaje dijagram</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>B</kbd> / <kbd>Ctrl</kbd> + <kbd>U</kbd></td><td>podebljano / podcrtano</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni redak ili označene retke gore / dolje</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj redak ili označene retke iznad / ispod</td></tr><tr><td>klik između redaka</td><td>novi prazan redak</td></tr><tr><td><kbd>Backspace</kbd> na početku</td><td>spoji s retkom iznad / briše prazan redak</td></tr><tr><td><kbd>Delete</kbd> na praznom retku</td><td>briše redak, blok ispod se diže</td></tr></table><h3>Kod (blok i kod u tekstu)</h3><table><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>pokreni kod</td></tr><tr><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>pokreni kod i prijeđi u novi red ispod</td></tr><tr><td><kbd>Enter</kbd></td><td>novi red u kodu (s uvlakom); retku dodaje <kbd>;</kbd>, razmake oko operatora i razmak iza zareza (<kbd>int a, b;</kbd>)</td></tr><tr><td>pisanje slova</td><td>izbornik prijedloga (<kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Tab</kbd> ili <kbd>Enter</kbd> prihvaća, <kbd>Esc</kbd> zatvara)</td></tr><tr><td><kbd>Tab</kbd> u predlošku</td><td>skok na sljedeće mjesto <kbd>?</kbd></td></tr><tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd></td><td>uvuci / izvuci</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni retke koda; u izvođenju korak po korak, s kursorom u retku koji se sljedeći izvodi: Prethodni / Sljedeći korak bez ulaska u funkcije</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj retke koda</td></tr><tr><td><kbd>Backspace</kbd> na početku koda</td><td>briše prazan redak iznad</td></tr><tr><td><kbd>↑</kbd> / <kbd>↓</kbd> na rubu</td><td>u tekst iznad / ispod</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koda (ili iz prikaza preko cijele stranice)</td></tr><tr><td>stanka u pisanju</td><td>provjera sintakse: greška je podcrtana crvenom valovitom crtom, broj retka je crven, a poruka na hrvatskom pojavi se kad miš prijeđe preko greške ili broja retka (redak koji se upravo piše provjerava se tek nakon dulje stanke ili prelaska u drugi redak)</td></tr></table><h3>Korak po korak (blok koda)</h3><table><tr><td><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td>pokreni korak po korak (iz početka)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>Alt</kbd> + <kbd>→</kbd></td><td>Natrag / Naprijed: jedan korak, ulazi i u funkcije</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd><br><span class="hn">(u kodu: kursor u retku koji se sljedeći izvodi)</span></td><td>Prethodni / Sljedeći: korak bez ulaska u funkcije</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd> / <kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>izvedi do kraja i izađi</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Home</kbd> / <kbd>Alt</kbd> + <kbd>End</kbd></td><td>prvi / zadnji korak (bez izlaska)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Pause/Break</kbd></td><td>prekini izvođenje (i pokrenuti program, npr. beskonačnu petlju)</td></tr><tr><td>klik na broj retka ili <kbd>Ctrl</kbd> + klik na redak koda</td><td>pokreni korak po korak i izvedi do tog retka (u koracima: do sljedećeg izvođenja tog retka)</td></tr><tr><td>klik na vrijednost u tablici</td><td>promijeni vrijednost varijable</td></tr><tr><td>pisanje u kodu</td><td>mijenja kod koji još nije izveden (izvedeni retci su zaključani, njihovi brojevi su zeleni); prikaz ostaje gdje jest; razmaci i <code>;</code> dodaju se na Enter, prelaskom u drugi redak ili prije sljedećeg koraka</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koraka</td></tr></table></div></dialog>
 <div id="lm" role="listbox" aria-label="Odabir jezika" hidden></div>
 <div id="toast" role="status"><span id="toastText"></span><button id="toastUndo">Vrati</button><button class="nx" id="toastX" title="Zatvori" aria-label="Zatvori obavijest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 
 <script src="vendor/codemirror.js"></script>
 <script src="vendor/qrcode.js"></script>
+<script src="dvoj.js"></script>
+<script src="rjecnik.js"></script>
+<script src="jezik.js"></script>
 <script src="lang.js"></script>
 <script src="tipovi.js"></script>
 <script src="libc.js"></script>
@@ -744,7 +751,7 @@ const SUP = SPREV.replace(/<path.*\/>/, '<path d="M12 20V4.5M5.5 11 12 4.5l6.5 6
 const SNEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15.5M13 5.5l6.5 6.5-6.5 6.5"/></svg>';
 const STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
 const LANGS = {
-  ps:   { name: 'Pseudokod', mode: 'pseudo', tpl: 'početak;\n    \nkraj;', cur: [1, 4] },
+  ps:   { name: 'Pseudokod', get mode() { return ZDvoj.on ? 'pseudo-en' : 'pseudo'; }, get tpl() { return ZDvoj.on ? 'begin;\n    \nend;' : 'početak;\n    \nkraj;'; }, cur: [1, 4] },
   c:    { name: 'C', mode: 'text/x-csrc', tpl: '#include <stdio.h>\n\nint main()\n{\n    \n    return 0;\n}', cur: [4, 4] },
   cpp:  { name: 'C++', mode: 'text/x-c++src', tpl: '#include <iostream>\nusing namespace std;\n\nint main()\n{\n    \n    return 0;\n}', cur: [5, 4] },
   cs:   { name: 'C#', mode: 'text/x-csharp', tpl: 'using System;\n\nclass Program\n{\n    static void Main()\n    {\n        \n    }\n}', cur: [6, 8] },
@@ -752,12 +759,31 @@ const LANGS = {
   js:   { name: 'JavaScript', mode: 'javascript', tpl: '', cur: [0, 0] },
   py:   { name: 'Python', mode: 'python', tpl: '', cur: [0, 0] }
 };
-const ALIAS = { dijag: 'dijag', ps: 'ps', c: 'c', cpp: 'cpp', cs: 'cs', java: 'java', js: 'js', py: 'py' };
-const TRIGGER = /^\s*([@%])\s*(ps|cpp|cs|c|java|js|py|dijag)\s*$/i;
+const ALIAS = { diagram: 'dijag', dijag: 'dijag', ps: 'ps', c: 'c', cpp: 'cpp', cs: 'cs', java: 'java', js: 'js', py: 'py' };
+const TRIGGER = /^\s*([@%])\s*(ps|cpp|cs|c|java|js|py|dijag|diagram)\s*$/i;
 const MENU = [['ps'], ['dijag'], ['c'], ['cpp'], ['cs'], ['java'], ['js'], ['py']];
 
+// izvan ovih omotača pseudokod je uvijek u jeziku korisnika; prevoditelj, dijagram i radnik rade s hrvatskim zapisom
+{
+  const T = ZTranslate.translate; let inT = false; const ps = l => l === 'ps' || l === 'pseudo';
+  ZTranslate.translate = function (c, a, b, ...r) { if (inT || !ZDvoj.on || !ps(a) && !ps(b)) return T.call(ZTranslate, c, a, b, ...r); inT = true; try { const x = T.call(ZTranslate, ps(a) ? ZDvoj.hr(c) : c, a, b, ...r); return ps(b) ? ZDvoj.en(x) : x; } finally { inT = false; } };
+  const F = ZFlow.fromPseudo, P = ZFlow.toPseudo; ZFlow.fromPseudo = c => F(ZDvoj.S(c)); ZFlow.toPseudo = f => ZDvoj.U(P(f));
+}
+const psS = (lang, c) => (lang === 'ps' ? ZDvoj.S(c) : c);
+// postupak nad pseudokodom koji zna samo hrvatski zapis
+const inHr = (f, c) => { const h = ZDvoj.hr(c); ZDvoj.on = false; try { return ZDvoj.en(f(h)); } finally { ZDvoj.on = true; } };
 /* pseudocode highlighting */
-CodeMirror.defineMode('pseudo', () => {
+for (const E of [false, true]) CodeMirror.defineMode(E ? 'pseudo-en' : 'pseudo', () => {
+  const X = ZDvoj.D.en, LH = /^\s*(?:for)(?![\p{L}\p{N}_])/iu;
+  // riječ onako kako bi pisala u hrvatskom kodu
+  const hw = (w, st) => {
+    if (!E) return w; const l = w.toLowerCase(), u = w === w.toUpperCase() && w !== l, g = u ? l : w;
+    if (X.HDR.has(g) && (g !== 'do' && g !== 'in' || LH.test(st.string))) { if (g === 'in') return 'za'; if (LH.test(st.string) && st.start > 0) return X.HDR.get(g); }
+    if (w === 'AND' || w === 'and') return 'I'; if (ZDvoj.MODH[g]) return ZDvoj.MODH[g] + 'a';
+    if (g.includes('_') && g.split('_').every(x => X.INT.has(x))) return 'cijeli';
+    const F = /_/.test(g) && !X.FN.has(g) && g.split('_').every(x => X.FM.has(x)) ? g.split('_').map(x => X.FM.get(x)).join('_') : X.FM.has(g) && st.match(/^\s*\)/, false) ? X.FM.get(g) : null;
+    return F || X.HARD.get(g) || X.STMT.get(g) || X.TYPE.get(g) || X.FN.get(g) || (/^(?:short|long|unsigned)$/.test(g) ? X.INT.get(g) : /^(?:input_binary|write_binary|seek|seek_end|position)$/.test(g) ? X.MEM.get(g) : ZDvoj.D.hr.HARD.has(g) || ZDvoj.D.hr.STMT.has(g) || ZDvoj.modE(g) ? w + '_' : w);
+  };
   const KW = new Set(['početak', 'pocetak', 'statički', 'statička', 'statičko', 'staticki', 'staticka', 'staticko', 'kraj', 'ulaz', 'izlaz', 'ispis', 'za', 'do', 'korakom', 'činiti', 'ciniti', 'čini', 'cini', 'dok', 'je', 'ako', 'onda', 'inače', 'inace', 'funkcija', 'potprogram', 'vrati', 'svaki', 'struktura', 'novi', 'obriši', 'obrisi', 'konstanta', 'klasa', 'predložak', 'predlozak', 'konstruktor', 'destruktor', 'ovaj', 'javni', 'javna', 'javno', 'privatni', 'privatna', 'privatno', 'zaštićeni', 'zaštićena', 'zaštićeno', 'zasticeni', 'zasticena', 'zasticeno', 'konstantna', 'konstantni', 'konstantno', 'nasljeđuje', 'nasljeduje', 'virtualna', 'virtualni', 'apstraktna', 'nadjačana', 'nadjacana', 'nadjačani', 'prijateljska', 'operator', 'nabrajanje', 'dinamički_kao', 'dinamicki_kao', 'pokušaj', 'pokusaj', 'uhvati', 'konačno', 'konacno', 'baci']);
   const OP = new Set(['div', 'mod', 'ili', 'ne', 'istina', 'laž', 'laz', 'null']);
   const TY = new Set(['cijeli', 'znak', 'znakovi', 'decimalni', 'realni', 'logički', 'logicki', 'par', 'ntorka', 'vektor', 'datoteka']);
@@ -768,13 +794,13 @@ const tok = (st, s0) => {
     if (st.match(/^"(?:[^"\\]|\\.)*"?/) || st.match(/^'(?:[^'\\]|\\.)*'?/)) return 'string';
     if (st.match(/^\d+(?:\.\d+)?/)) return 'number';
     if (st.match(/^[\p{L}_][\p{L}\p{N}_]*/u)) {
-      const w = st.current();
+      const w = hw(st.current(), st);
       // mali cijeli, veliki cijeli, pozitivni cijeli … (mali, veliki i pozitivni sami za sebe su obična imena)
-      if (/^(?:pozitivni|mali|veliki)$/.test(w) && st.match(/^\s+(?:(?:mali|veliki)\s+)?(?:cijeli|znak)(?![\p{L}\p{N}_])/u, false)) return 'type';
+      if (/^(?:pozitivni|mali|veliki)$/.test(w) && st.match(/^\s+(?:(?:mali|veliki|short|long)\s+)?(?:cijeli|znak|integer|character)(?![\p{L}\p{N}_])/u, false)) return 'type';
       if (/^[.>]$/.test(s0 && s0.last || '') && FF.has(w)) return 'variable';
       if (/^(?:poku[sš]aj|kona[cč]no|uhvati|baci)$/iu.test(w) ? /^(?:p|k)/i.test(w) ? st.match(/^\s*(?:\{|$)/, false) && !/[^\s}]/.test(st.string.slice(0, st.start)) : /^u/i.test(w) ? st.match(/^\s*\(/, false) && !/[^\s}]/.test(st.string.slice(0, st.start)) : st.match(/^\s*(?:;|[\p{L}_\d"'])/u, false) : KW.has(w.toLowerCase()) && !(/^(?:javn|privatn|za[šs]ti|naslje|virtualn|apstraktn|nadja|prijatelj)/i.test(w) && !st.match(/^\s+[\p{L}_]/u, false)) && !(/^operator$/i.test(w) && !st.match(/^\s*[-+*\/%=<>![(]/, false)) && !(/^(?:konstruktor|destruktor|ovaj)$/i.test(w) && !st.match(/^\s*[(;,)\-.]/, false))) return 'keyword';
       if (TY.has(w.toLowerCase()) || /^(?:mapa|skup)$/.test(w) && st.match(/^\s*</, false)) return 'type';
-      if (w === 'silazno' && (/^,$/.test(s0 && s0.last || '') && st.match(/^\s*>/, false) || st.match(/^\s+(?:činiti|ciniti|čini|cini)/, false))) return 'keyword';
+      if (w === 'silazno' && (/^,$/.test(s0 && s0.last || '') && st.match(/^\s*>/, false) || st.match(E ? /^\s*(?:$|\{|do\b|\/\/)/ : /^\s+(?:činiti|ciniti|čini|cini)/, false))) return 'keyword';
       if (OP.has(w.toLowerCase()) || w === 'I') return 'operator-word';
       if (FN.has(w) || FF.has(w) && st.match(/^\s*\(/, false) || /^(?:dodavanje|(?:čitanje_pisanje|čitanje|pisanje)(?:_nakraj|_kraj|_odbaci|_binarna)*)$/.test(w) && st.match(/^\s*\)/, false)) return 'builtin';
       return 'variable';
@@ -788,11 +814,11 @@ const tok = (st, s0) => {
       if (st.sol()) s.last = '';
       if (st.eatSpace()) return null;
       // // je komentar na početku retka ili iza ; { }, inače cjelobrojno dijeljenje
-      if (st.match('//', false) && (!s.last || /[;{}]$/.test(s.last) || /^(onda|činiti|ciniti|čini|cini|inače|inace|početak|pocetak|kraj)$/i.test(s.last))) { st.skipToEnd(); return 'comment'; }
+      if (st.match('//', false) && (E && /^\s*\}?\s*(?:for|while)\b/i.test(st.string) && / $/.test(st.string.slice(0, st.pos)) && !/^\/\/\s*[\p{L}\p{N}_.()\[\]]+\s*(?:$|\{|do\b|step\b|to\b|and\b|or\b|MOD\b|DIV\b|[-+*\/%)<>=!\]])/iu.test(st.string.slice(st.pos)) || !s.last || /[;{}]$/.test(s.last) || /^(onda|činiti|ciniti|čini|cini|inače|inace|početak|pocetak|kraj)$/i.test(s.last))) { st.skipToEnd(); return 'comment'; }
       let r = tok(st, s);
       // ime funkcije iza riječi funkcija
       if (/^(?:variable|builtin|keyword)$/.test(r) && /^(funkcija|potprogram|struktura|klasa)$/i.test(s.last) && !(r === 'keyword' && !/^ispis$/i.test(st.current()))) r = 'def';
-      s.last = st.current();
+      s.last = r === 'string' ? st.current() : hw(st.current(), st);
       return r;
     },
     lineComment: '//'
@@ -1098,7 +1124,7 @@ function updateMenu(ta) {
   const m = lineAt(ta).head.match(/^\s*([@%])(\w*)$/);
   if (!m || ta.selectionStart !== ta.selectionEnd) return closeMenu();
   const q = m[2].toLowerCase(), mk = m[1];
-  const items = MENU.filter(([k]) => (!q || k.startsWith(q)) && !(mk === '%' && k === 'dijag'));
+  const items = MENU.filter(([k]) => (!q || k.startsWith(q) || k === 'dijag' && 'diagram'.startsWith(q)) && !(mk === '%' && k === 'dijag'));
   if (!items.length) return closeMenu();
   const keep = menu && menu.ta === ta && items.some(([k]) => k === menu.items[menu.idx]);
   const sel = keep ? menu.items[menu.idx] : items[0][0];
@@ -1288,7 +1314,7 @@ function makeCode(lang, code, input = '') {
     }
   });
   el._cm = cm; touchSel(cm); closeKeys(cm, () => el.dataset.lang);
-  if (window.ZComplete) ZComplete.attach(cm, () => el.dataset.lang);
+  if (window.ZComplete) ZComplete.attach(cm, () => el.dataset.lang); psPaste(cm, () => el.dataset.lang);
   cm.on('changes', (c, chs) => { el._lastEdit = Date.now(); schedCheck(el); save(); if (el._tr) markDirty(el, chs); if (el._tr && chs.some(x => x.origin !== 'setValue')) { el._tr.codeChanged = true; retrace(el); } else if (!el._tr) { clearTimeout(el._gt); el._gt = setTimeout(() => markGo(el), 200); } });
   setTimeout(() => markGo(el), 0);
   schedCheck(el, 300);
@@ -1514,6 +1540,7 @@ function exprWrap(lang, code) {
 }
 // prijevod koda u tekstu: bez okvira programa (main, class, početak/kraj) ako ga ni izvor nije imao
 function unwrapSnippet(lang, code) {
+  if (lang === 'ps' && ZDvoj.on) return inHr(h => unwrapSnippet(lang, h), code);
   const ded = (t, n) => t.split('\n').map(l => l.startsWith(' '.repeat(n)) ? l.slice(n) : l.trimStart()).join('\n');
   const trim = t => t.replace(/^\s*\n|\s+$/g, '');
   let m;
@@ -1541,6 +1568,7 @@ function unwrapSnippet(lang, code) {
 }
 // ~ : isječak iz inline koda postaje cijeli program (include, main, klasa …), uredno uvučen
 function completeProgram(lang, code) {
+  if (lang === 'ps' && ZDvoj.on) return inHr(h => completeProgram(lang, h), code);
   code = code.replace(/\s+$/, '');
   const ind = (t, n) => t.split('\n').map(l => (l.trim() ? ' '.repeat(n) + l : '')).join('\n');
   const bare = code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/.*$/gm, '""');
@@ -1703,7 +1731,7 @@ function makeInline(lang, code, st) {
     }
   });
   el._icm = cm; touchSel(cm); closeKeys(cm, () => el.dataset.lang);
-  if (window.ZComplete) ZComplete.attach(cm, () => el.dataset.lang);
+  if (window.ZComplete) ZComplete.attach(cm, () => el.dataset.lang); psPaste(cm, () => el.dataset.lang);
   cm.on('changes', () => { el._code = cm.getValue(); save(); tallSoon(); });
   // prvi redak koda seže do gumba (ili se prelama): okvir dobiva redak više
   let tf = 0;
@@ -1723,7 +1751,7 @@ function makeInline(lang, code, st) {
     const tv = el._tv && el._tv[old] === src && el._tv._v === TRV() ? el._tv : null;
     if (tv && tv[nl] !== undefined) res = tv[nl];
     else if (src.trim()) {
-      try { res = ZTranslate.translate(src, old, nl); if (!/\bmain\s*\(|\bclass\s+\w|^\s*po[čc]etak/im.test(src)) res = unwrapSnippet(nl, res); }
+      try { res = ZTranslate.translate(src, old, nl); if (!/\bmain\s*\(|\bclass\s+\w|^\s*(?:po[čc]etak|begin)\b/imu.test(src)) res = unwrapSnippet(nl, res); }
       catch (err) { sel.value = old; toast('Prijevod u ' + LANGS[nl].name + ' nije uspio: ' + String(err.message || err).slice(0, 140), null); return; }
     }
     if (src.trim()) { el._tv = tv || { _v: TRV() }; el._tv[old] = src; el._tv[nl] = res; }
@@ -1788,9 +1816,9 @@ function runInline(el, focus) {
   const S = el._s, lang = el.dataset.lang;
   if (lang === 'py' && pyBusy) { S.msg = 'Python već izvodi drugi blok — pokušaj ponovno.'; drawInline(el); return; }
   // izraz bez ispisa: ispiši njegovu vrijednost (C se tada izvodi kao C++ zbog cout)
-  const xw = exprWrap(lang, el._code);
+  const en = lang === 'ps' && ZDvoj.on, code0 = en ? ZDvoj.hr(el._code) : el._code, xw = exprWrap(lang, code0);
   const rl = xw !== null && lang === 'c' ? 'cpp' : lang;
-  let { code, shift } = wrapInline(rl, xw !== null ? xw : el._code);
+  let { code, shift } = wrapInline(rl, xw !== null ? xw : code0); if (en) code = ZDvoj.en(code);
   if (rl !== lang && /\bscanf\b|\bprintf\b/.test(code)) code = '#include <cstdio>\n' + code.replace(/^/, ''), shift++;
   const segs = [], at = S.at.slice(0, S.inputs.length);
   let len = 0, need = false;
@@ -1872,7 +1900,27 @@ let pyWorker = null, pyBusy = null;
 const runs = new Map();
 // zapamćeni prijevodi bloka vrijede samo za istu inačicu prevoditelja
 const TRV = () => (window.ZTranslate && ZTranslate.version) || '';
-function newWorker() { return new Worker(new URL('runner.js', location.href)); }
+// radnik: engleski pseudokod šalje se kao hrvatski, a poruke i stupci pogrešaka vraćaju se u jeziku korisnika
+function newWorker() {
+  const w = new Worker(new URL('runner.js', location.href)), maps = new Map(), H = new Map();
+  const back = e => {
+    const m = e.data; if (!m || !ZJezik.en) return e; const T = ZJezik.t, q = m.t === 'check' && maps.get(m.id); if (m.t === 'check') maps.delete(m.id);
+    let d = m;
+    // hrvatska riječ iz poruke koje nema u retku: ona koju je korisnik napisao
+    const word = (s, x) => (q ? s.replace(/([„“])([\p{L}_]+)”/gu, (a, l, v) => { const L = q.src[x.l - 1] || ''; if (new RegExp('(?<![\\p{L}\\p{N}_])' + v + '(?![\\p{L}\\p{N}_])', 'u').test(L)) return a; const y = v === 'je' ? (/\b(?:while|if)\b/i.exec(L) || ['if'])[0] : ZDvoj.U(v); return l + y + '”'; }) : s);
+    if (m.t === 'check') d = { ...m, errs: (m.errs || []).map(x => ({ ...x, msg: word(T(x.msg), x), ...(q && x.l && /„je”/.test(x.msg) && /\b(?:while|if)\b/i.test(q.src[x.l - 1] || '') ? (r => ({ c: r.index, c2: r.index + r[0].length }))(/\b(?:while|if)\b/i.exec(q.src[x.l - 1])) : q && x.l ? { c: q.at(x.l - 1, x.c || 0), ...(x.c2 ? { c2: q.at(x.l - 1, x.c2) } : {}) } : {}) })) };
+    else if (m.t === 'err') d = { ...m, s: T(m.s) };
+    else if (m.t === 'trace') d = { ...m, err: m.err && T(m.err), ...(m.ee ? { ee: { ...m.ee, msg: T(m.ee.msg) } } : {}) };
+    return d === m ? e : { data: d };
+  };
+  const wrap = f => { if (!H.has(f)) H.set(f, e => f(back(e))); return H.get(f); };
+  let on = null, bad = null;
+  return {
+    postMessage(m) { if (m.lang === 'ps' && ZDvoj.on) { const p = ZDvoj.map(m.code); if (m.check) maps.set(m.id, { at: p.at, src: m.code.split('\n') }); m = { ...m, code: p.s, en: true }; } w.postMessage(m); },
+    terminate: () => w.terminate(), addEventListener: (t, f) => w.addEventListener(t, wrap(f)),
+    get onmessage() { return on; }, set onmessage(f) { on = f; w.onmessage = f && wrap(f); }, get onerror() { return bad; }, set onerror(f) { bad = f; w.onerror = f; }
+  };
+}
 
 function stop(el, msg) {
   const r = runs.get(el); if (!r) return;
@@ -2147,7 +2195,7 @@ function hexDraw(el, p, reveal) {
   // pozicija i vrijednost odabranog tipa (manji bajt prvi)
   const TY = HXT[Z.lastChild.previousSibling.value] || HXT.cijeli, zv = i + TY[0] <= n ? V[TY[1]](i, true) : null, [s1, , s3] = Z.children, tx = zv === null || TY[2] && (zv < 0 || Object.is(zv, -0)) ? '–' : typeof zv === 'number' && /Float/.test(TY[1]) ? (Number.isFinite(zv) ? (TY[0] === 4 ? dec(zv) : String(zv).replace('.', ',')) : Number.isNaN(zv) ? 'nije broj' : zv < 0 ? '-∞' : '∞') : String(zv);
   const sl = Z.querySelector('select'); sl.style.width = 'calc(' + sl.value.length + 'ch + 26px)';
-  s1.innerHTML = u('P', i); s3.innerHTML = '<b>' + esc(tx) + '</b>';
+  s1.innerHTML = u('P', i); s3.innerHTML = '<b data-raw>' + esc(tx) + '</b>';
   Z.title = 'Datoteka: ' + n + ' B · odabrani tip: ' + TY[0] + ' B'; inp.setAttribute('aria-label', 'Bajtovi datoteke ' + f);
   if (reveal) { const c = G.querySelector(fo ? 'i.s' : '.cu,.wr'); if (c) { const y = c.offsetTop, hh = G.querySelector('.hxh').offsetHeight, vh = G.clientHeight - Z.offsetHeight; if (y < G.scrollTop + hh) G.scrollTop = Math.max(0, y - hh - 4); else if (y + c.offsetHeight > G.scrollTop + vh) G.scrollTop = y + c.offsetHeight - vh + 6;
     // i po širini: odabrani bajt (ili znak) desno od stupca s pomakom
@@ -2169,7 +2217,7 @@ function fdraw(el) {
   F.forEach((f, i) => {
     let p = pnOf(el, f); if (!p) p = filePanel(el, f);
     if (box.children[i + 2] !== p) box.insertBefore(p, box.children[i + 2] || null);
-    const h = '<span class="fn" title="' + esc(f) + '">' + esc(f) + '</span>' + dot(f) + fmnHtml(f), ph = p.querySelector('.ph'), ta = p.querySelector('.fe'); if (p._h !== h) { p._h = h; ph.innerHTML = h; }
+    const h = '<span class="fn" data-raw title="' + esc(f) + '">' + esc(f) + '</span>' + dot(f) + fmnHtml(f), ph = p.querySelector('.ph'), ta = p.querySelector('.fe'); if (p._h !== h) { p._h = h; ph.innerHTML = h; }
     if (ta.value !== el._files[f]) { const st = ta.scrollTop, fo = document.activeElement === ta, c = ta.selectionStart; ta.value = el._files[f]; ta.scrollTop = el._tr ? ta.scrollHeight : st; if (fo) ta.setSelectionRange(c, c); }
     ta.setAttribute('aria-label', 'Sadržaj datoteke ' + f); ta.readOnly = runs.has(el);
     p.classList.toggle('hex', isBin(el, f));
@@ -2360,7 +2408,7 @@ const esc = v => String(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 function enterStep(el, t) {
   if (!t.steps.length) { status(el, t.err || 'Nema koraka za prikaz.', true); if (t.err) print(el, t.err + '\n', true); return; }
   if (t.need) t.steps[t.steps.length - 1].o = t.out.length; // pitanje ispisano neposredno prije čekanja
-  el._tr = { steps: t.steps, out: t.out, err: t.err, need: !!t.need, at: t.at || [], k: 0, hl: null, fns: t.steps.some(s => s.v.some(x => x[2])) || hasFns(el.dataset.lang, el._cm.getValue()), input: el.querySelector('.in').value, inPos: 0, seed: el._seed, edits: [], fl: t.fl || null, f0: t.f0 || {} };
+  el._tr = { steps: t.steps, out: t.out, err: t.err, need: !!t.need, at: t.at || [], k: 0, hl: null, fns: t.steps.some(s => s.v.some(x => x[2])) || hasFns(el.dataset.lang, psS(el.dataset.lang, el._cm.getValue())), input: el.querySelector('.in').value, inPos: 0, seed: el._seed, edits: [], fl: t.fl || null, f0: t.f0 || {} };
   el._at = el._tr.at; el._end = !!t.end;
   const inp = el.querySelector('.in'); inp.classList.add('trk'); inp._good = inp.value;
   el.classList.add('stepping'); el._tz = true; el._auto = false; fdraw(el);
@@ -2862,6 +2910,12 @@ function exitStep(el) {
 function pseudoParts(text) {
   let m = /(?<![\p{L}\p{N}_])za\s+(([\p{L}_][\p{L}\p{N}_]*)\s*(?:=|:=|←)\s*.+?)\s+(do\s+.+?)(?:\s+(korakom\s+.+?))?\s+(?:činiti|ciniti|čini|cini)/diu.exec(text);
   if (m) return { kw: 'for', parts: [m.indices[1], m.indices[3], m.indices[4] || m.indices[2]] };
+  if (ZDvoj.on) {
+    const c = text.replace(/\s{2,}\/\/.*$/, '').replace(/;?\s*$/, '');
+    m = /(?<![\p{L}\p{N}_])for\s+(([\p{L}_][\p{L}\p{N}_]*)\s*(?:=|:=|←)\s*.+?)\s+(to\s+.+?)(?:\s+(step\s+.+?))?\s*(?:\s+do)?\s*(?:\{.*)?$/diu.exec(c);
+    if (m) return { kw: 'for', parts: [m.indices[1], m.indices[3], m.indices[4] || m.indices[2]] };
+    m = /(?<![\p{L}\p{N}_])while\s+(.+?)(?:\s+do)?\s*(?:\{.*)?$/diu.exec(c); return m ? { kw: 'while', parts: [m.indices[1]] } : null;
+  }
   m = /(?<![\p{L}\p{N}_])dok\s+(?:je\s+)?(.+?)\s+(?:činiti|ciniti|čini|cini)/diu.exec(text);
   if (m) return { kw: 'while', parts: [m.indices[1]] };
   return null;
@@ -3107,7 +3161,7 @@ function showStep(el, k, quiet) {
     cm.addLineClass(T.hl, 'background', 'zb-cur'); cm.addLineClass(T.hl, 'gutter', 'zb-curg');
     const hp = s.p !== undefined && s.p !== null ? headerParts(cm.getLine(T.hl), el.dataset.lang) : null;
     const txt = cm.getLine(T.hl);
-    const ilp = s.il ? ilPart(txt, s.il) : null, part = ilp || hp && hp.parts[s.p];
+    const ilp = s.il ? ilPart(txt, el.dataset.lang === 'ps' && ZDvoj.on ? ZDvoj.nm(s.il) : s.il) : null, part = ilp || hp && hp.parts[s.p];
     let a = 0, b = txt.length;
     if (part) {
       [a, b] = part;
@@ -3124,8 +3178,8 @@ function showStep(el, k, quiet) {
       const done = new Map();
       for (const [ln, name, occ, val] of s.r) {
         if (ln < 1 || ln > cm.lineCount()) continue;
-        const mn = name.replace(/^.*::/, ''), rr = callRanges(cm.getLine(ln - 1), mn, mn !== name); if (mn !== name) for (const q of rr) { const p = /(?:[\p{L}_][\p{L}\p{N}_]*(?:\[[^\]]*\])*(?:\.|->|::))+$/u.exec(cm.getLine(ln - 1).slice(0, q[0])); if (p) q[0] -= p[0].length; }
-        const w = document.createElement('span'); w.className = 'zb-rv'; w.textContent = val; w.title = name + '(…) vraća ' + val;
+        const N0 = el.dataset.lang === 'ps' && ZDvoj.on ? ZDvoj.nm(name) : name, mn = N0.replace(/^.*::/, ''), rr = callRanges(cm.getLine(ln - 1), mn, mn !== N0); if (mn !== N0) for (const q of rr) { const p = /(?:[\p{L}_][\p{L}\p{N}_]*(?:\[[^\]]*\])*(?:\.|->|::))+$/u.exec(cm.getLine(ln - 1).slice(0, q[0])); if (p) q[0] -= p[0].length; }
+        const w = document.createElement('span'); w.className = 'zb-rv'; w.textContent = val; w.title = ZJezik.t(N0 + '(…) vraća ' + val);
         if (!rr.length) { T.rv.push(cm.setBookmark({ line: ln - 1, ch: cm.getLine(ln - 1).length }, { widget: Object.assign(w, { textContent: ' → ' + val }) })); continue; }
         const [ra, rb] = rr[occ % rr.length], id = ln + ':' + ra;
         if (done.has(id)) done.get(id).clear();
@@ -3153,19 +3207,19 @@ function showStep(el, k, quiet) {
   status(el, s.l ? 'Korak ' + (k + 1) + ' / ' + n + ' · redak ' + s.l + (partName ? ' · ' + partName : '') + ' (sljedeće za izvođenje)' : 'Kraj programa · ' + n + ' koraka', k === n - 1 && !!T.err);
   // retci po funkciji kojoj varijabla pripada; prazna oznaka je glavni program (main)
   const H = new Map(), chg = new Set(), now = new Set(), key = (n, f) => (f || '') + '\u0000' + n;
-  const lang = el.dataset.lang, src = el._cm.getValue(), CL = /^(c|cpp|java|cs)$/.test(lang) || (lang === 'ps' && /^[ \t]*po[čc]etak(?![\p{L}\p{N}_])/imu.test(src));
+  const lang = el.dataset.lang, enp = lang === 'ps' && ZDvoj.on, nm = x => (enp ? ZDvoj.nm(x) : x), src = psS(lang, el._cm.getValue()), CL = /^(c|cpp|java|cs)$/.test(lang) || (lang === 'ps' && /^[ \t]*po[čc]etak(?![\p{L}\p{N}_])/imu.test(src));
   if (!el._vt || el._vt.src !== src || el._vt.lang !== lang) el._vt = { src, lang, r: varTypes(lang, src) };
   // pokazivač / referenca: samo varijabla na koju pokazuje, s funkcijom kojoj pripada (main::&a);
   // traži se u istom okviru ili u okvirima prije njega (pozivatelji), zatim među globalnima
   const ptrTo = (vs, j) => {
-    const m = /^[\s\S]* &(([^\s\[]+)\S*)$/.exec(vs[j][1]); if (!m) return vs[j][1]; if (m[1] === '_t' && lang !== 'c' && !vs.some(x => x[0] === '_t')) return 'privremeni objekt';
+    const m = /^[\s\S]* &(([^\s\[]+)\S*)$/.exec(vs[j][1]); if (!m) return vs[j][1]; if (m[1] === '_t' && lang !== 'c' && !vs.some(x => x[0] === '_t')) return ZJezik.t('privremeni objekt');
     let f = null;
     for (let q = j; q >= 0 && f === null; q--) if (vs[q][3] !== 'p' && vs[q][0] === m[2]) f = vs[q][2] || '';
     // varijabla navedena iza pokazivača (npr. u main deklarirana nakon prvog poziva funkcije): traži se u cijelom popisu
     for (let q = j + 1; q < vs.length && f === null; q++) if (vs[q][3] !== 'p' && vs[q][0] === m[2]) f = vs[q][2] || '';
     if (f === null) f = vs[j][2] || '';
     const fl = f || (CL && el._vt.r.glob.has(m[2]) ? 'global' : 'main');
-    return fl + '::&' + m[1];
+    return nm(fl + '::&' + m[1]);
   };
   for (let i = 0; i <= k; i++) for (const [j, [name, val0, fn, kind, tb]] of T.steps[i].v.entries()) {
     const val = kind === 'p' ? ptrTo(T.steps[i].v, j) : val0;
@@ -3191,18 +3245,19 @@ function showStep(el, k, quiet) {
     const f0 = x.fn.replace(/ #\d+$/, '').replace(/<.*>$/, ''), n0 = x.name.replace(/^\*/, ''), dt = /^(java|cs)$/.test(lang) && /^(\w+)\.(\w+)$/.exec(f0);
     const o = VT.res.get(f0 + '\u0000' + n0) || dt && (n0 === 'this' ? { t: dt[1] } : VT.res.get(dt[2] + '\u0000' + n0)) || {}, t0 = o.t || valType(lang, x.h[x.h.length - 1]);
     // predložak funkcije: T zamijenjen tipom primjerka koji se izvodi (T = double)
-    const t = x.tb ? t0.replace(/\b[A-Za-z_]\w*\b/g, w => (Object.prototype.hasOwnProperty.call(x.tb, w) ? x.tb[w] : w)) : t0, K = o.k && !t.startsWith(o.k + ' ') ? o.k + ' ' : '';
+    let t = x.tb ? t0.replace(/\b[A-Za-z_]\w*\b/g, w => (Object.prototype.hasOwnProperty.call(x.tb, w) ? x.tb[w] : w)) : t0; let K = o.k && !t.startsWith(o.k + ' ') ? o.k + ' ' : '';
     const note = o.arg ? 'argument' : o.st ? 'static' : '';
+    if (enp) { t = ZDvoj.type(t); K = ZDvoj.type(K); }
     return '<td class="ty' + (K ? ' k' + (/^stat/.test(K) ? ' ks' : '') : '') + '">' + K + (/[<(]/.test(t) && t.length > 12 ? '<span class="tw">' + esc(t).replace(/(\w{6,}&#60;|, |\()/g, '$1<wbr>') + '</span>' : esc(t)) + (x.tb && x.tb['\u0001'] ? '<small>→ ' + esc(x.tb['\u0001']) + '</small>' : '') + (note ? '<small>' + note + '</small>' : '') + '</td>';
   };
   // ime funkcije se lomi na granicama riječi (velika slova, _) i po potrebi bilo gdje
-  const fnHtml = f => esc(f === '\u0001g' ? 'global' : f || 'main').replace(/([a-zčćđšž0-9])(?=[A-ZČĆĐŠŽ])/g, '$1<wbr>').replace(/_/g, '_<wbr>').replace(/(&lt;|&#60;)/, '<wbr>$1');
+  const fnHtml = f => esc(f === '\u0001g' ? 'global' : nm(f) || 'main').replace(/([a-zčćđšž0-9])(?=[A-ZČĆĐŠŽ])/g, '$1<wbr>').replace(/_/g, '_<wbr>').replace(/(&lt;|&#60;)/, '<wbr>$1');
   let rows = '';
   for (const [fn, list] of groups) list.forEach(([id, x], i) => {
     const edt = T.edits.some(e => e.k <= k && e.n === x.name && e.f === x.fn);
     rows += '<tr data-n="' + esc(x.name) + '" data-f="' + esc(x.fn) + '" class="' + [chg.has(id) ? 'chg' : '', now.has(id) ? '' : 'off', i === 0 && withFn ? 'g0' : '', edt ? 'edt' : ''].join(' ').trim() + '"' + (now.has(id) && x.kind !== 'p' ? ' title="Klikni vrijednost za promjenu"' : '') + '>' +
       (withFn && i === 0 ? '<td class="fn" rowspan="' + list.length + '">' + fnHtml(fn) + '</td>' : '') +
-      tyHtml(x) + '<td class="vn">' + esc(x.name) + '</td><td class="val">' +
+      tyHtml(x) + '<td class="vn">' + esc(nm(x.name)) + '</td><td class="val">' +
       (() => {
         // polje: zadnja vrijednost kao tablica, promjena u odnosu na prethodnu vrijednost
         const a = parseArr(x.h[x.h.length - 1]);
@@ -3238,8 +3293,8 @@ function serialize() {
 }
 function nodeData(n) {
   return n._cm
-    ? { t: 'c', l: n.dataset.lang, c: n._cm.getValue(), i: n.querySelector('.in').value, ...(outOf(n) ? { o: outOf(n).slice(0, 20000) } : {}), ...(n._sp ? { s: 1 } : {}), ...(n._at && n._at.length && inRows(n).length ? { at: n._at } : {}), ...(n._files ? { fl: n._files } : {}), ...(n._files && n._bin ? { fb: n._bin } : {}), ...(n._flow ? { f: n._flow } : {}), ...(n._tv && n._tv[n.dataset.lang] === n._cm.getValue() ? { tv: n._tv } : {}) }
-    : n._s ? { t: 'i', l: n.dataset.lang, c: n._code, in: n._s.inputs, at: n._s.at, seed: n._s.seed, o: n._s.segs, w: n._s.wait }
+    ? { t: 'c', l: n.dataset.lang, c: n._cm.getValue(), i: n.querySelector('.in').value, ...(outOf(n) ? { o: outOf(n).slice(0, 20000) } : {}), ...(n._sp ? { s: 1 } : {}), ...(n._at && n._at.length && inRows(n).length ? { at: n._at } : {}), ...(n._files ? { fl: n._files } : {}), ...(n._files && n._bin ? { fb: n._bin } : {}), ...(n._flow ? { f: n._flow } : {}), ...(n._tv && n._tv[n.dataset.lang] === n._cm.getValue() ? { tv: n._tv } : {}), ...(ZDvoj.on && !n._flow && (n.dataset.lang === 'ps' || n._tv && n._tv.ps !== undefined) ? { g: 'en' } : {}) }
+    : n._s ? { t: 'i', l: n.dataset.lang, ...(ZDvoj.on && n.dataset.lang === 'ps' ? { g: 'en' } : {}), c: n._code, in: n._s.inputs, at: n._s.at, seed: n._s.seed, o: n._s.segs, w: n._s.wait }
     : { t: 't', v: n.value, ...(n._b && n._b.length ? { b: n._b } : {}), ...(n._u && n._u.length ? { u: n._u } : {}) };
 }
 let timer = 0, cur = '';
@@ -3251,8 +3306,8 @@ function load(blocks) {
   for (const el of [...runs.keys()]) stop(el);
   for (const el of board.querySelectorAll('.cb')) exitStep(el);
   board.textContent = '';
-  for (const b of blocks || []) {
-    if (b.l === 'pseudo') b.l = 'ps';
+  for (let b of blocks || []) {
+    if (b.l === 'pseudo') b.l = 'ps'; b = ZJezik.blk(b);
     if (b.t === 'f' || (b.t === 'c' && b.f)) { board.append(setExtra(makeFlow(b.t === 'f' ? b.d : b.f, b.i).el, b.o, b.fl, b.fb, b.at, b.s)); continue; }
     board.append(b.t === 'c' && LANGS[b.l] ? Object.assign(setExtra(makeCode(b.l, b.c, b.i).el, b.o, b.fl, b.fb, b.at, b.s), b.tv ? { _tv: b.tv } : {}) : b.t === 'i' && LANGS[b.l] ? makeInline(b.l, b.c || '', b) : makeText(b.v || '', b.b, b.u));
   }
@@ -3345,7 +3400,7 @@ function drawBoards() {
   };
   blist.innerHTML = (hit.length ? '' : '<div class="no">Nema ploče s tim nazivom.</div>') + brows.map((r, i) => r.n === undefined
     ? '<div class="bi new' + (i === bon ? ' on' : '') + '" role="option" id="bi' + i + '" data-i="' + i + '"><span class="bt">+ Nova ploča' + (r.add ? ' „' + esc(r.add) + '”' : '') + '</span></div>'
-    : '<div class="bi' + (i === bon ? ' on' : '') + (r.n === cur ? ' cur' : '') + '" role="option" id="bi' + i + '" aria-selected="' + (r.n === cur) + '" data-i="' + i + '"><span class="bt">' + hl(r.n) + '</span><button type="button" tabindex="-1" data-a="ren" title="Preimenuj" aria-label="Preimenuj ploču ' + esc(r.n) + '">' + PEN + '</button><button type="button" tabindex="-1" class="x" data-a="del" title="Obriši" aria-label="Obriši ploču ' + esc(r.n) + '">' + TRASH + '</button></div>').join('');
+    : '<div class="bi' + (i === bon ? ' on' : '') + (r.n === cur ? ' cur' : '') + '" role="option" id="bi' + i + '" aria-selected="' + (r.n === cur) + '" data-i="' + i + '"><span class="bt" data-raw>' + hl(r.n) + '</span><button type="button" tabindex="-1" data-a="ren" title="Preimenuj" aria-label="Preimenuj ploču ' + esc(r.n) + '">' + PEN + '</button><button type="button" tabindex="-1" class="x" data-a="del" title="Obriši" aria-label="Obriši ploču ' + esc(r.n) + '">' + TRASH + '</button></div>').join('');
   bname.setAttribute('aria-activedescendant', 'bi' + bon);
   sizeBoards();
 }
@@ -3734,6 +3789,15 @@ $('#full').addEventListener('click', realFull);
 
 const dlg = $('#dlg');
 // pomoć: popis tipkovničkih prečaca
+const HJ = [...document.querySelectorAll('.hjz button')], hjz = () => HJ.forEach(b => { const on = (b.dataset.l === 'en') === ZJezik.en; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+hjz(); HJ.forEach((b, i) => { b.addEventListener('click', () => setLang(b.dataset.l)); b.addEventListener('keydown', e => { if (/^Arrow/.test(e.key)) { e.preventDefault(); const x = HJ[1 - i]; x.focus(); x.click(); } }); });
+// drugi jezik: otvorena ploča crta se iznova, a izvođenje se prekida
+function setLang(l) {
+  if ((l === 'en') === ZJezik.en) return;
+  const B = serialize(), y = board.scrollTop; clearTimeout(timer); hideTip();
+  ZJezik.set(l); hjz(); load(B); board.scrollTop = y; requestAnimationFrame(() => { board.scrollTop = y; }); save(); lastUndo = null; undoFn = null; $('#toast').classList.remove('on');
+}
+const hideTip = () => { zbTip.hidden = true; if (window.ZComplete) ZComplete.hide(); };
 const helpDlg = $('#helpDlg'); $('#helpClose').innerHTML = $('#toastX').innerHTML;
 $('#help').addEventListener('click', () => { helpDlg.showModal(); helpDlg.scrollTop = 0; $('#helpClose').focus({ preventScroll: true }); });
 $('#helpClose').addEventListener('click', () => helpDlg.close());
@@ -3920,12 +3984,12 @@ function smartEnter(cm, lang) {
     return;
   }
   if (after.trim() && !/^\)+$/.test(after.trim())) return CodeMirror.Pass;
-  const t = (before + after).trim(), next = cur.line < cm.lastLine() ? cm.getLine(cur.line + 1).trim() : '';
+  const t0 = (before + after).trim(), t = lang === 'ps' && ZDvoj.on ? ZDvoj.view(cm, true).getLine(cur.line).trim() : t0, next = cur.line < cm.lastLine() ? cm.getLine(cur.line + 1).trim() : '';
   let open = false;
   if (lang === 'ps' && /^(početak|pocetak);?$/i.test(t)) { cm.replaceSelection('\n' + ind + U); return; }
   if (lang === 'ps' && /^kraj;?$/i.test(t) && ind) {
-    cm.replaceRange(t, { line: cur.line, ch: 0 }, { line: cur.line, ch: line.length });
-    cm.setCursor({ line: cur.line, ch: t.length }); cm.replaceSelection('\n'); return;
+    cm.replaceRange(t0, { line: cur.line, ch: 0 }, { line: cur.line, ch: line.length });
+    cm.setCursor({ line: cur.line, ch: t0.length }); cm.replaceSelection('\n'); return;
   }
   if (lang === 'ps') open = /(^|\s)(činiti|onda)$/i.test(t) || /^\}?\s*(?:inače|pokušaj|konačno|uhvati\s*\(.*\))$/iu.test(t) || /^((javn|privatn|zaštićen|statičk|virtualn|konstantn|nadjačan)\p{L}\s+)*(funkcija|potprogram)\s.*\)$/iu.test(t) || ZComplete.ctorHead(cm, cur.line, t, lang);
   else {
@@ -3993,7 +4057,7 @@ const unescL = (L, re) => L.map(l => { const m = re.exec(l); return m && m[2][0]
 const hexLines = c => { const b = toBytes(c).b, r = []; for (let i = 0; i < b.length; i += 16) r.push('0x ' + [...b.slice(i, i + 16)].map(x => hx2(x)).join(' ')); return r.join('\n'); };
 function blockText(n) {
   const cut = t => escL(t.replace(/\r/g, '').replace(/\n$/, ''), BESC);
-  let r = '@' + (n._flow ? 'dijag\n' + escL(ZFlow.toPseudo(n._flow), BESC) : n.dataset.lang + '\n' + escL(n._cm.getValue(), BESC));
+  const E = ZDvoj.on; let r = '@' + (n._flow ? (E ? 'diagram-en' : 'dijag') + '\n' + escL(ZFlow.toPseudo(n._flow), BESC) : n.dataset.lang + (E && n.dataset.lang === 'ps' ? '-en' : '') + '\n' + escL(n._cm.getValue(), BESC));
   const i = n.querySelector('.in').value, o = outOf(n);
   if (joined(n)) { const L = inRows(n); if (o || L.length) r += ['', '><', ...talkRows(o, L, n._at || [])].join('\n'); }
   else r += (i.trim() ? '\n>>\n' + cut(i) : '') + (o ? '\n<<\n' + cut(o) : '') || '\n>>\n<<';
@@ -4002,7 +4066,7 @@ function blockText(n) {
 }
 function inlineText(n) {
   const S = n._s;
-  return ['%' + n.dataset.lang, escL(n._icm.getValue(), IESC), '%', ...talkRows(S.segs.map(g => g.s).join(''), S.inputs, S.at)].join('\n');
+  return ['%' + n.dataset.lang + (ZDvoj.on && n.dataset.lang === 'ps' ? '-en' : ''), escL(n._icm.getValue(), IESC), '%', ...talkRows(S.segs.map(g => g.s).join(''), S.inputs, S.at)].join('\n');
 }
 // razgovor s programom: retci >>upisano i <<ispisano redom kojim su nastali
 function talkRows(out, inputs, at) {
@@ -4119,7 +4183,7 @@ function copyBoard(btn) {
   else copyText(t, btn);
 }
 // lijepljenje teksta s @jezik … @ i %jezik … % : blok koda i kod u tekstu (čita se i stari zapis ~jezik … ~ i >jezik … <)
-const langKey = w => { w = w.trim().toLowerCase(); if (LANGS[w] || w === 'dijag') return w; const al = { 'c++': 'cpp', python: 'py', javascript: 'js', 'c#': 'cs', csharp: 'cs', pseudo: 'ps', pseudokod: 'ps' }; if (al[w]) return al[w]; for (const [k, L] of Object.entries(LANGS)) if (L.name.toLowerCase() === w) return k; return null; };
+const langKey = w => { w = w.trim().toLowerCase().replace(/^(ps|pseudo|pseudokod|pseudocode|dijag|diagram|flowchart)-(?:en|hr)$/, '$1'); if (LANGS[w] || w === 'dijag') return w; const al = { 'c++': 'cpp', python: 'py', javascript: 'js', 'c#': 'cs', csharp: 'cs', pseudo: 'ps', pseudokod: 'ps', pseudocode: 'ps', diagram: 'dijag', flowchart: 'dijag' }; if (al[w]) return al[w]; for (const [k, L] of Object.entries(LANGS)) if (L.name.toLowerCase() === w) return k; return null; };
 function blockParts(L) {
   const cs = []; let cur = cs, i = null, o = null, tk = null; const fl = {}; const fre = new RegExp('^\\s*' + FMARK + '\\s*$');
   for (const l of L) {
@@ -4130,6 +4194,9 @@ function blockParts(L) {
   if (tk && !i && !o) { const S = inlineState(tk.filter(l => /^(?:>>|<<)/.test(l))), t = S.o.map(g => g.s).join(''); return { c: unescL(cs, BESC), i: S.in.map(z => z + '\n').join(''), o: t, ...(t ? { at: S.at } : {}), fl, fb }; }
   return { ...(i || o ? { s: 1 } : {}), c: unescL(cs, BESC), i: i ? unescL(i, BESC) : '', o: o ? unescL(o, BESC) + '\n' : '', fl, fb };
 }
+// zalijepljeni pseudokod u jeziku korisnika: jezik g ili onaj koji se prepoznaje po ključnim riječima
+function psMine(c, g) { const to = ZDvoj.on ? 'en' : 'hr', f = g ? g.toLowerCase() : ZDvoj.lang(c); return f && f !== to ? ZDvoj[to](c) : c; }
+const psPaste = (cm, lang) => cm.on('beforeChange', (c, ch) => { if (ch.origin !== 'paste' || !ch.update || lang() !== 'ps') return; const t = ch.text.join('\n'), r = psMine(t); if (r !== t) ch.update(ch.from, ch.to, r.split('\n')); });
 function pasteParts(t, old = true) {
   const ls = t.replace(/\r\n?/g, '\n').split('\n'), parts = [], off = [0];
   for (let i = 0; i < ls.length; i++) off.push(off[i] + ls[i].length + 1);
@@ -4144,6 +4211,7 @@ function pasteParts(t, old = true) {
         const body = ls.slice(i + 1, j), p = { t: blk ? 'c' : 'i', l: k, c: body.join('\n') };
         if (m[1] === '@') Object.assign(p, blockParts(body));
         if (m[1] === '%') { p.c = unescL(body, IESC); const a = j + 1; while (j + 1 < ls.length && /^(?:<<|>>)/.test(ls[j + 1])) j++; if (j >= a) p.st = inlineState(ls.slice(a, j + 1)); }
+        if (/^(?:ps|dijag)$/.test(k) && !/^\s*\{\s*"/.test(p.c)) p.c = psMine(p.c, (/-(en|hr)$/i.exec(m[2]) || [])[1]);
         o = off[j + 1]; parts.push(p);
         found = true; i = j; continue;
       }
@@ -4437,10 +4505,10 @@ function cleanBlocks(B) {
     if (!x || typeof x !== 'object') continue;
     const l = x.l === 'pseudo' ? 'ps' : S(x.l), L = Object.prototype.hasOwnProperty.call(LANGS, l), fm = x.t === 'f' ? x.d : x.t === 'c' ? x.f : null;
     if (x.t === 't') { const b = M(x.b), u = M(x.u); out.push({ t: 't', v: S(x.v), ...(b.length ? { b } : {}), ...(u.length ? { u } : {}) }); continue; }
-    if (x.t === 'i' && L) { out.push({ t: 'i', l, c: S(x.c) }); continue; }
+    const G = l === 'ps' && x.g === 'en' ? { g: 'en' } : {}; if (x.t === 'i' && L) { out.push({ t: 'i', l, ...G, c: S(x.c) }); continue; }
     const flow = fm && typeof fm === 'object' && Array.isArray(fm.main);
     if (!flow && !(x.t === 'c' && L)) continue;
-    const o = flow ? { t: 'c', l: 'ps', f: F(fm, 0) } : { t: 'c', l, c: S(x.c) }, fl = {}, fb = {};
+    const o = flow ? { t: 'c', l: 'ps', f: F(fm, 0) } : { t: 'c', l, ...G, c: S(x.c) }, fl = {}, fb = {};
     if (x.s) o.s = 1; if (S(x.i) && (x.s || !S(x.o))) o.i = x.i; // upis iz razgovora ne ide u link: program ga ponovno traži
     if (x.fl && typeof x.fl === 'object') for (const k of Object.keys(x.fl)) if (typeof x.fl[k] === 'string' && /^[^\\/:*?"<>|();\n]{1,80}\.[A-Za-z0-9]{1,8}$/.test(k)) { fl[k] = x.fl[k]; if (x.fb && typeof x.fb[k] === 'number') fb[k] = x.fb[k]; }
     if (Object.keys(fl).length) o.fl = fl; if (Object.keys(fb).length) o.fb = fb;
@@ -4510,9 +4578,9 @@ async function openLink(s) {
   linkBusy = true; let o;
   try { o = await readLink(m[2]); } catch { linkBusy = false; toast('Link ploče je oštećen ili nije potpun. Kopiraj ga ponovno u cijelosti.', null, 10000); return false; }
   linkBusy = false; flush();
-  const same = JSON.stringify(o.blocks), old = cur;
+  const HB = B => JSON.stringify(cleanBlocks(B).map(b => ZJezik.blk(b, 'hr'))), same = HB(o.blocks), old = cur;
   // ista ploča već postoji (pod tim nazivom ili s brojem): samo se otvara
-  const has = boards().find(x => { const p = x.n.toLocaleLowerCase('hr'), q = o.n.toLocaleLowerCase('hr'); if (p !== q && !(p.startsWith(q + ' ') && /^\d+$/.test(p.slice(q.length + 1)))) return false; const d = store.get('p:' + x.n, null); return d && JSON.stringify(cleanBlocks(d.blocks)) === same && (!o.k || (d.notes || '').trim() === o.k.trim()); });
+  const has = boards().find(x => { const p = x.n.toLocaleLowerCase('hr'), q = o.n.toLocaleLowerCase('hr'); if (p !== q && !(p.startsWith(q + ' ') && /^\d+$/.test(p.slice(q.length + 1)))) return false; const d = store.get('p:' + x.n, null); return d && HB(d.blocks) === same && (!o.k || (d.notes || '').trim() === o.k.trim()); });
   const n = has ? has.n : freeName(o.n);
   if (!has) {
     const d = { notes: o.k, blocks: o.blocks }; store.set('p:' + n, d);

@@ -138,6 +138,7 @@ const izPos = (E, a, b) => { const A = a.split('\n'), B = b.split('\n'), out = [
     const key = r.l + ':' + r.msg; if (!had.has(key)) { had.add(key); out.push(r); } }
   return out; };
 onmessage = async e => {
+  self.ENP = !!(e.data && e.data.en);
   let { code, input } = e.data;
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang;
   const SRC0 = IZS = code;
@@ -2985,7 +2986,7 @@ function traceJs(lang, code, input, steps) {
   const frames = [{ label: '', gs: null }];
   const __enter = label => { frames.push({ label, gs: null }); };
   const __leave = () => { if (frames.length > 1) frames.pop(); };
-  const one = y => cs && typeof y === 'boolean' ? csstr(y) : pseudo && (Number.isNaN(y) || y === UNSET) ? '?' : pseudo && typeof y === 'boolean' ? (y ? 'istina' : 'laž') : pseudo ? pfmt(y) === '?' ? '?' : rep(y, java) : rep(y, java);
+  const one = y => cs && typeof y === 'boolean' ? csstr(y) : pseudo && (Number.isNaN(y) || y === UNSET) ? '?' : pseudo && typeof y === 'boolean' ? (self.ENP ? String(y) : y ? 'istina' : 'laž') : pseudo ? pfmt(y) === '?' ? '?' : rep(y, java) : rep(y, java);
   const __st = (line, gs, p) => {
     if (++count > MAXSTEPS) throw { __stop: true };
     const fr = frames[frames.length - 1];
@@ -3933,7 +3934,7 @@ function pfmt(v) {
   if (isRef(v)) return '&' + v.name;
   if (v === undefined || v === UNSET || Number.isNaN(v)) return '?';
   if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(parseFloat(v.toFixed(10)));
-  if (typeof v === 'boolean') return v ? 'istina' : 'laž';
+  if (typeof v === 'boolean') return self.ENP ? String(v) : v ? 'istina' : 'laž';
   if (Array.isArray(v)) return '[' + v.map(pfmt).join(', ') + ']';
   // par kao u Pythonu: (4, 'test')
   if (v instanceof ZTuple) return '(' + v.__it.map(x => typeof x === 'string' ? "'" + x + "'" : pfmt(x)).join(', ') + (v.__it.length === 1 ? ',' : '') + ')';

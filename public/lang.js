@@ -1046,7 +1046,7 @@ function pseudo2js(src) {
       r = k === 'ulaz' ? fio.map((v, i) => { note(v); return pExpr(v) + ' = __f_ul(' + d + ', ' + (hintF(v) || "''") + (fio[i + 1] && hintF(fio[i + 1]) === "'c'" ? ', 1' : '') + ');'; }).join(' ') : '__f_' + k + '(' + [d, ...fio.map(x => pExpr(x))].join(', ') + ');';
     }
     else if ((m = t.match(/^ulaz(?:\s+(.+))?$/iu))) r = (m[1] || '').split(',').map(v => v.trim()).filter(Boolean).map(v => { const d = v.match(/^\*\s*(.+)$/u), t = d ? d[1].trim() : v; note(t); return d ? '__store(' + pExpr(t) + ', __in(' + hint(t) + '));' : pExpr(v) + ' = __in(' + hint(v) + ');'; }).join(' ');
-    else if ((m = t.match(PTYPE_RE))) {
+    else if ((m = t.match(PTYPE_RE)) && !/^(?:=|:=|←|\.|\[|->)/.test(m[2])) {
       const ty = ptype(m[1]);
       for (const part of pSplit(m[2])) { const d = part.match(new RegExp('^\\*?\\s*(' + ID + ')', 'u')); if (d) { if (fn) fn.decl.add(d[1]); else if (!inMain) GL.add(d[1]); } }
       r = pSplit(m[2]).map(part => {
@@ -1125,9 +1125,11 @@ function pseudo2js(src) {
       // par se pridružuje kao vrijednost (kopija), ne kao drugo ime
       if (ia && ia[3] !== '/=' && /^(arr:)?tup</.test(types[ia[1]] || '') && (!ia[2]) === !types[ia[1]].startsWith('arr:')) r = pExpr(ia[1] + (ia[2] || '')) + ' = __tcp(' + pExpr(ia[4]) + ');';
       // struktura se pridružuje kao vrijednost (kopija): a = b, r[1] = u, u.t = s
-      const sa = t.match(new RegExp('^(' + ID + ')((?:\\s*\\[[^\\[\\]]*\\]|\\s*\\.\\s*' + ID + ')*)\\s*(?:=(?!=)|:=|←)\\s*(.+)$', 'u'));
+      const sa = t.match(new RegExp('^(' + ID + ')((?:\\s*\\[[^\\[\\]]*\\]|\\s*(?:\\.|->)\\s*' + ID + ')*)\\s*(?:=(?!=)|:=|←)\\s*(.+)$', 'u'));
       if (sa && isSt(sa[1]) && PATH.test(sa[3].trim())) r = pExpr(sa[1] + sa[2]) + ' = __copy(' + pExpr(sa[3]) + ');';
       else if (sa && isSt(sa[1]) && sa[3].trim().startsWith('{') && !sa[2] && /^st:/.test(types[sa[1]])) r = sa[1] + ' = ' + (pStBrace(sa[3], types[sa[1]].slice(3), defs) || '__new(' + JSON.stringify(types[sa[1]].slice(3)) + ')') + ';';
+      // a[1] = {…}, u.t = {…}, p->t = {…}: tip određuje put do polja
+      if (sa && sa[2] && sa[3].trim().startsWith('{')) { let y = types[sa[1]] || ''; for (const p of sa[2].match(/\[[^\[\]]*\]|(?:\.|->)\s*[\p{L}\p{N}_]+/gu) || []) { if (p[0] === '[') y = /^(?:arr|ptr):/.test(y) ? y.slice(4) : ''; else { const D = defs.find(d => 'st:' + d.name === y.replace(/^ptr:/, '')), f = D && D.fields.find(f => f.n === p.replace(/^(?:\.|->)\s*/, '')); y = f ? f.t : ''; } } const v = /^st:/.test(y) && pStBrace(sa[3], y.slice(3), defs); if (v) r = pExpr(sa[1] + sa[2]) + ' = ' + v + ';'; }
       if (ia && (types[ia[1]] === 'int' && !ia[2] || types[ia[1]] === 'arr:int' && ia[2])) {
         const lhs = pExpr(ia[1] + (ia[2] || ''));
         r = ia[3] === '/=' ? lhs + ' = __ci(' + lhs + ' / (' + pExpr(ia[4]) + '));' : lhs + ' = __ci(' + pExpr(ia[4]) + ');';

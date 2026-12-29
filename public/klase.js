@@ -202,6 +202,8 @@ function lower0(code, lang, run, ag) {
   // objekt bez imena čija bi klasa morala pozvati destruktor
   const tmp = (i, t, z) => { if (OP) return; const c = t && !t.p && !t.a && C.get(t.n); if (!c || !c.dtor || S(z + 1) === '{') return; const pv = S(i - 1); if (/^(return|vrati)$/i.test(pv) && /^[;}]$/.test(S(z + 1)) || pv === '=' && declAt.has(i - 2)) return; if (/^[{,]$/.test(pv) && /^[,}]$/.test(S(z + 1)) && !callA(i)) return; say(i, 'Objekt klase ' + c.n + ' bez imena zasad nije podržan jer klasa ima destruktor: najprije ga spremi u varijablu.'); };
   const callA = i => { let d = 0; for (let j = i - 1; j >= 0; j--) { const t = S(j); if (')]}'.includes(t)) d++; else if ('([{'.includes(t)) { if (!d) return t !== '{'; d--; } else if (t === ';') return false; } return false; }, declAt = new Set();
+  // k = {a, b}, v.push_back({a, b}): { … } poziva konstruktor klase
+  const brc = (n, o) => { const c = C.get(n); if (!c || !CO(c).length) return; const z = clo(T, o), L = args(o, z), m = pick(c, L, o); if (!m) return; const mo = more(c, m, L.length); c.mks.add(m); E.push([T[o].i, T[o].e, mk(c, m) + '('], [T[z].i, T[z].e, (mo.length ? (L.length ? ', ' : '') + mo.join(', ') : '') + ')']); };
   const chain = (i, t0, k, pre0, w, self0) => {
     let t = t0, pre = pre0, wr = [], rv = false, fld = self0, fj = i;
     for (;;) {
@@ -217,6 +219,7 @@ function lower0(code, lang, run, ag) {
           if ((t.ad ? /^(top|front|back)$/ : /^(front|back)$/).test(n) && (S(z + 1) === '.' && t.ad || S(z + 1) === '->' && t.p)) { k = z + 1; t = { ...t, a: t.a - 1, ad: undefined }; continue; }
           if (/^emplace(?:_front)?$/.test(n) && (t.ad || n !== 'emplace') && t.a === 1 && !t.p) { const c2 = C.get(t.n), L = args(k + 2, z), m = CO(c2).length || CP(c2) ? pick(c2, L, k + 1) : null; if (m) { const mo = more(c2, m, L.length); c2.mks.add(m); E.push([T[k + 1].i, T[k + 2].e, (n === 'emplace' ? 'push(' : 'push_front(') + mk(c2, m) + '('], [T[z].i, T[z].e, (mo.length ? (L.length ? ', ' : '') + mo.join(', ') : '') + '))']); } break; }
           if (/^(back|front|at)$/.test(n) && S(z + 1) === '.' && (n !== 'back' || k === i + 1)) { if (n === 'at') E.push([T[k].i, T[k + 2].e, '['], [T[z].i, T[z].e, ']']); else E.push([T[k].i, T[z].e, n === 'front' ? '[0]' : '[' + sz + ' - 1]']); k = z + 1; t = { ...t, a: t.a - 1 }; continue; }
+          if (/^(?:push_back|push_front|push|dodaj)$/.test(n) && t.a === 1 && !t.p && S(k + 3) === '{' && clo(T, k + 3) === z - 1) { brc(t.n, k + 3); break; }
           if (n === 'emplace_back' && t.a === 1 && !t.p) { const c2 = C.get(t.n), L = args(k + 2, z); const m = CO(c2).length || CP(c2) ? pick(c2, L, k + 1) : null; if (m) { const mo = more(c2, m, L.length); c2.mks.add(m); E.push([T[k + 1].i, T[k + 2].e, 'push_back(' + mk(c2, m) + '('], [T[z].i, T[z].e, (mo.length ? (L.length ? ', ' : '') + mo.join(', ') : '') + '))']); } break; }
           if (n === 'resize' && t.a === 1 && !t.p) { const c2 = C.get(t.n), L = args(k + 2, z), m = L.length === 1 && CO(c2).find(m => mn(m) === 0); if (m) { c2.mks.add(m); E.push([T[z].i, T[z].i, ', ' + mk(c2, m) + '(' + more(c2, m, 0).join(', ') + ')']); } break; } }
         if (!c) break; const call = S(k + 2) === '(';
@@ -234,6 +237,7 @@ function lower0(code, lang, run, ag) {
       }
       break;
     }
+    if (S(k) === '=' && S(k + 1) === '{' && t && !t.p && !t.a) brc(t.n, k + 1);
     if (typeof fld === 'string') mut(i, k, w, fld, fj);
     // pseudokod: cijeli atribut prima cijeli broj
     if (run && PS && S(k) === '=' && t && !t.p && !t.a && /(?:^|\s)cijeli$/iu.test(t.n) && T[k + 1]) { const lf = code.indexOf('\n', T[k].i); let z = k; while (T[z + 1] && (lf < 0 || T[z + 1].i < lf) && !/^[;}]$/.test(S(z + 1))) z++; if (z > k && !(z === k + 1 && /^\d+$/.test(S(z)))) E.push([T[k].e, T[k].e, ' cijeli('], [T[z].e, T[z].e, ')']); }

@@ -4522,7 +4522,22 @@ function stPreC(code, lang) {
     }
     e3.push([b0, k, out.join(', ')]);
   }
-  return stEdit(code, e3);
+  if (lang !== 'cpp') { // C: (Ime){…}
+    code = stEdit(code, e3); m = stMask(code);
+    for (let from = 0; ; ) { const re = new RegExp('((?:[=(,{]|\\breturn)\\s*)\\(\\s*(' + N + ')\\s*\\)\\s*\\{', 'g'); re.lastIndex = from; const x = re.exec(m); if (!x) return code; const o = x.index + x[0].length - 1; let d = 0, c = o; for (; c < m.length; c++) { if (m[c] === '{') d++; else if (m[c] === '}' && !--d) break; } from = o; if (c >= m.length) return code; const v = code.slice(o, c + 1); code = code.slice(0, x.index + x[1].length) + (/^\{\s*0\s*\}$/.test(v) ? '__new("' + x[2] + '")' : stBrace(v, x[2], lang)) + code.slice(c + 1); m = stMask(code); }
+  }
+  const src = m; code = stEdit(code, e3); m = stMask(code);
+  // a[1] = {…};  t = {…};  u.t = {…};  Ime{…}: vrijednost strukture
+  const end = o => { let d = 0; for (let k = o; k < m.length; k++) { if (m[k] === '{') d++; else if (m[k] === '}' && !--d) return k; } return -1; };
+  const FT = new Map(); for (const d of STRUCTS.values()) for (const f of d.fields) FT.set(f.n, FT.has(f.n) && FT.get(f.n) !== f.t ? '' : f.t);
+  for (let from = 0; ; ) {
+    const re = /((?:^|[;{}):]|\belse\b)\s*)((?:\(\s*\*\s*\w+\s*\)|\*?\s*[A-Za-z_]\w*)\s*(?:\[[^\[\]]*\]\s*|\.\s*\w+\s*)*)=\s*\{/g; re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1, c = end(o); from = o;
+    if (c < 0 || !/^\s*;/.test(m.slice(c + 1))) continue; const L = x[2].replace(/[\s()*]/g, ''), ix = (/(?:\[[^\]]*\])*$/.exec(L)[0].match(/\[/g) || []).length, f = /\.(\w+)(?:\[[^\]]*\])*$/.exec(L); let t = null;
+    if (f) { const g = 'arr:'.repeat(ix); t = (FT.get(f[1]) || '').startsWith(g + 'st:') ? FT.get(f[1]).slice(g.length + 3) : null; }
+    else { const r = /^\w+/.exec(L)[0], D = [...src.matchAll(new RegExp('(?<![\\w<.])(' + N + ')\\s*[*&]?\\s*(?:\\w+[^;(){}]*,\\s*)?' + r + '\\s*((?:\\[[^\\]]*\\]\\s*)*)(?=[=,;)])', 'g'))]; if (new Set(D.map(d => d[1])).size === 1 && D.every(d => (d[2].match(/\[/g) || []).length === ix)) t = D[0][1]; }
+    if (!t || !STRUCTS.has(t)) continue; code = code.slice(0, o) + stBrace(code.slice(o, c + 1), t, lang) + code.slice(c + 1); m = stMask(code);
+  }
+  for (let from = 0; ; ) { const re = new RegExp('((?:[=(,]|\\breturn)\\s*)(' + N + ')\\s*\\{', 'g'); re.lastIndex = from; const x = re.exec(m); if (!x) return code; const o = x.index + x[0].length - 1, c = end(o); from = o; if (c < 0) return code; code = code.slice(0, x.index + x[1].length) + stBrace(code.slice(o, c + 1), x[2], lang) + code.slice(c + 1); m = stMask(code); }
 }
 // tip polja iz zapisa Jave, C#-a, Pythona, JavaScripta i pseudokoda
 function stTypeW(w, names) {
@@ -5056,5 +5071,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31u' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31v' };
 })();

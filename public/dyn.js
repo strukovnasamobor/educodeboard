@@ -520,7 +520,7 @@ function parse(src, lang, run, to) {
   const typI = (e, t) => {
     if (!e || !t) return e; const q = strip(e); if (q.t !== 'init') return e;
     if (isV(t)) return { t: 'vlit', v: q.v.map(x => typI(x, t.el)), ty: clean(t), line: q.line };
-    if (isSt(t)) { const S = P.structs.get(t.s); return { ...q, v: q.v.map((x, k) => (S.fields && S.fields[k] ? typI(x, S.fields[k].type) : x)), ty: clean(t) }; }
+    if (isSt(t)) { const S = P.structs.get(t.s); if (q.v.length === 1 && strip(q.v[0]).t === 'num' && strip(q.v[0]).s === '0' && S.fields && S.fields[0] && S.fields[0].type.k === 'string' && !isPtr(S.fields[0].type)) return { ...q, v: [], ty: clean(t) }; return { ...q, v: q.v.map((x, k) => (S.fields && S.fields[k] ? typI(x, S.fields[k].type) : x)), ty: clean(t) }; }
     if (isArr(t)) return { ...q, v: q.v.map(x => typI(x, elem(t))) };
     return e;
   };
@@ -744,6 +744,7 @@ function parse(src, lang, run, to) {
       if (/^(int|double|float|char|bool|string)$/.test(n) && is('(')) { i++; const a = args(); if (n === 'string' && a.length === 2 && !isPtr(a[1].ty)) return run ? { t: 'unk', a, ty: STR, line: l } : { t: 'rep', c: a[1], n: a[0], ty: STR, line: l }; if (a.length !== 1) bad(n + '(…) se ne prevodi', l); if (n === 'string') return { ...a[0], ty: STR }; return { t: 'cast', e: a[0], ty: ty(n === 'float' ? 'double' : n), line: l }; }
       // vector<int>(3, 7), vector<int>{1, 2}, greater<int>()
       if (/^(vector|pair|array)$/.test(n) && is('<') && !lookup(n) || alias.has(n) && /^(vec)$/.test(alias.get(n).k) && /^[({]$/.test(tk().s) && !lookup(n)) { i--; const t = base(); if (is('{')) { const q = initList(); return run ? { t: 'unk', a: [], ty: t, line: l } : typI(q, t); } need('('); const a = args(); return run ? { t: 'unk', a, ty: t, line: l } : isV(t) ? vecC(t, a, l) : typI({ t: 'init', v: a, ty: VOID, line: l }, t); }
+      if (is('{') && !run && !lookup(n) && P.structs.has(n) && !P.structs.get(n).pr) return typI(initList(), ty('struct', 0, { s: n }));
       if (/^(greater|less|greater_equal|less_equal|plus|multiplies|minus)$/.test(n) && is('<') && !lookup(n)) { i++; let t = lamT; if (!is('>')) t = stars(base()); gt(); if (eat('(')) need(')'); else { need('{'); need('}'); } if (run) return { t: 'unk', a: [], ty: ty('unk'), line: l }; const op = { greater: '>', less: '<', greater_equal: '>=', less_equal: '<=', plus: '+', multiplies: '*', minus: '-' }[n]; return /[<>]/.test(op) ? gr(clean(t || INT), op, l) : lamS(clean(t || INT), 'a ' + op + ' b', l); }
       { const s = is('(') && lookup(n); if (s && s.lam) { i++; const a = args(); need(')'); return app({ t: 'id', s }, a, l); } }
       if (n === 'zb_p' && PRED) { i++; const a = args(); return app(PRED, a, l); }
@@ -1914,6 +1915,7 @@ function emit(P, to, from) {
   const asgS = e => {
     const { op, a, b } = e, A = strip(a), B = strip(b), t = A.ty, a1 = op.slice(0, -1);
     if (B.t === 'realloc') return realS(e, A, B);
+    if (C && op === '=' && B.t === 'init' && isSt(t) && !isPtr(t) && !isArr(t)) { const q = cArg(B, t); if (q.pre.length) return [...q.pre, ex(a).s + ' = ' + q.s]; }
     if (isV(t)) {
       if (CPP || PS) return [ex(a).s + ' = ' + (B.t === 'vlit' ? cbr(B) : vv(b, t))]; const x = vv(b, t), L = ex(a).s, r = root(A);
       if (C) { let self = false; const bs = e => { e = strip(e); while (e && /^(idx|mem)$/.test(e.t)) e = strip(e.t === 'idx' ? e.a : e.e); return e && e.t === 'id' ? e.s : null; }; walkE(b, z => { if (z.t === 'id' && z.s === bs(A)) self = true; }); if (!self) return [cFree(t, W(ex(a), 14)).slice(0, -1), L + ' = ' + x]; const n = fresh('novi'); return [bt(t) + ' ' + n + ' = ' + x, cFree(t, W(ex(a), 14)).slice(0, -1), L + ' = ' + n]; }

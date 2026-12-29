@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EduCodeBoard</title>
-<link rel="icon" type="image/png" href="icons/favicon.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
 <meta name="claude:search" content="EduCodeBoard is a dark, full-window digital whiteboard for teaching programming. Boards are saved by name: the name field in the header lists, filters, creates, renames and deletes them, and a board can be shared as a link or QR code. The teacher writes notes in Roboto on a blank board, and types @ps, @c, @cpp, @cs, @java, @js or @py to drop in a syntax-highlighted code block with input and output boxes, a Run button and a step-by-step mode that fills a variable trace table, showing each variable's previous value in grey next to the new one. Also runs Croatian school pseudocode (početak, ulaz, izlaz, za … do … činiti, dok je … činiti, ako je … onda). Switching a block to another language translates the code. Like a blackboard combined with an online code runner.">
 <link rel="stylesheet" href="vendor/fonts.css">
@@ -645,7 +645,7 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 </head>
 <body>
 <header>
-  <a class="logo" href="https://github.com/strukovnasamobor/educodeboard" target="_blank" rel="noopener" title="Izvorni kod na GitHubu" aria-label="EduCodeBoard: izvorni kod na GitHubu" draggable="false"><img src="icons/icon-192.png" alt="" width="26" height="26" draggable="false"><span class="ln">Edu<b>Code</b>Board</span></a>
+  <a class="logo" href="https://github.com/strukovnasamobor/educodeboard" target="_blank" rel="noopener" title="Izvorni kod na GitHubu" aria-label="EduCodeBoard: izvorni kod na GitHubu" draggable="false"><img src="icon-192.png" alt="" width="26" height="26" draggable="false"><span class="ln">Edu<b>Code</b>Board</span></a>
   <div class="subj">
     <span class="ln2" aria-hidden="true">Naziv</span>
     <span class="bnw"><textarea id="bname" class="one" rows="1" role="combobox" aria-label="Naziv ploče" aria-autocomplete="list" aria-expanded="false" aria-controls="blist" placeholder="Naziv ploče" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="go"></textarea><span class="bnc"></span></span>
@@ -3902,8 +3902,13 @@ const TS = (() => {
 function touchSel(cm) {
   const w = cm.getWrapperElement(); let t = 0, x = 0, y = 0, on = null;
   const at = (l, r) => cm.coordsChar({ left: l, top: r }, 'window');
+  let tg = null, no = 0;
+  // CodeMirror dodir označenog teksta smatra početkom povlačenja i pritom nakratko makne fokus (tipkovnica nestane)
+  w.addEventListener('pointerdown', e => { const d = e.pointerType === 'mouse'; if (cm.getOption('dragDrop') !== d) cm.setOption('dragDrop', d); }, true);
   w.addEventListener('touchstart', e => {
-    clearTimeout(t); on = null;
+    clearTimeout(t); on = null; no = 0; lose();
+    // provjera sintakse ili tipkovnica mogu iscrtati redak iznova dok prst drži: tada događaji stižu samo na odspojeni element
+    tg = e.target; tg.addEventListener('touchmove', lost, { passive: false }); tg.addEventListener('touchend', lost); tg.addEventListener('touchcancel', lost);
     if (e.touches.length !== 1 || !e.target.closest('.CodeMirror-lines,.CodeMirror-scroll') || e.touches[0].clientX < cm.getGutterElement().getBoundingClientRect().right) return;
     x = e.touches[0].clientX; y = e.touches[0].clientY;
     t = setTimeout(() => {
@@ -3913,20 +3918,25 @@ function touchSel(cm) {
       if (navigator.vibrate) navigator.vibrate(12);
     }, 420);
   }, { passive: true });
-  w.addEventListener('touchmove', e => {
-    const q = e.touches[0];
+  const move = e => {
+    const q = e.touches[0]; if (!q) return;
     if (!on) { if (Math.hypot(q.clientX - x, q.clientY - y) > 8) clearTimeout(t); return; }
     if (e.cancelable) e.preventDefault();
     if (Math.hypot(q.clientX - x, q.clientY - y) < 8) return;
     const p = at(q.clientX, q.clientY), back = CodeMirror.cmpPos(p, on.anchor) < 0;
     cm.setSelection(back ? on.head : on.anchor, !back && CodeMirror.cmpPos(p, on.head) < 0 ? on.head : p, { scroll: false }); cm.scrollIntoView(p); TS.soon();
-  }, { passive: false });
+  };
+  w.addEventListener('touchmove', move, { passive: false });
   const end = e => {
     clearTimeout(t);
-    if (on) { on = null; if (e.cancelable) e.preventDefault(); TS.show(cm); return; } // bez naknadnog klika koji bi poništio oznaku
+    if (on) { on = null; no = Date.now() + 700; if (e.cancelable) e.preventDefault(); TS.show(cm); return; } // bez naknadnog klika koji bi poništio oznaku
     setTimeout(() => { if (cm.somethingSelected()) TS.show(cm); else if (TS.is(cm) && !cm.hasFocus()) TS.hide(); }, 30); // dvostruki dodir
   };
   w.addEventListener('touchend', end); w.addEventListener('touchcancel', end);
+  const lost = e => { if (w.contains(e.target)) return; if (e.type === 'touchmove') move(e); else { lose(); end(e); } };
+  const lose = () => { if (tg) for (const n of ['touchmove', 'touchend', 'touchcancel']) tg.removeEventListener(n, lost); tg = null; };
+  // zakašnjeli klik nakon držanja ne poništava oznaku
+  for (const n of ['mousedown', 'click']) w.addEventListener(n, e => { if (Date.now() < no && lastPt === 'touch') { e.preventDefault(); e.stopPropagation(); } }, true);
   // dodir u kod: kapljica ispod kursora
   w.addEventListener('click', () => { if (lastPt === 'touch') setTimeout(() => { if (cm.hasFocus() && !cm.somethingSelected()) TS.show(cm, true); }, 0); });
   w.addEventListener('contextmenu', e => { if (lastPt === 'touch') { e.preventDefault(); e.stopPropagation(); } }, true);

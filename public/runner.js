@@ -17,7 +17,7 @@ importScripts('names.js');
 importScripts('files.js');
 importScripts('konst.js');
 importScripts('stat.js');
-importScripts('izn.js', 'oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js', 'zad.js', 'lis.js', 'mapr.js', 'upt.js', 'red.js', 'lam.js');
+importScripts('poruke.js', 'izn.js', 'oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js', 'zad.js', 'lis.js', 'mapr.js', 'upt.js', 'red.js', 'lam.js');
 // preopterećene funkcije dobivaju zasebne nazive samo tijekom izvođenja; poruke i koraci nose prave
 let OVB = null, UPV = false; const post0 = self.postMessage; self.postMessage = (m, ...r) => { if (m && m.t === 'trace' && m.steps && UPV) for (const s of m.steps) if (s.v) s.v = s.v.filter(x => !/^\*?_zu[nri]$/.test(x[0])); return post0.call(self, OVB && m && m.t !== 'out' ? OVB(m) : m, ...r); };
 let IZJ = false; // Java i C# s iznimkama: provjera indeksa polja
@@ -130,14 +130,29 @@ const encIds = (code, w) => (/\$@?"/.test(code) ? csInterp(code, (b, h) => '\u00
 const encHoles = (b, w) => { let r = '', d = 0, a = 0; for (let i = 0; i < b.length; i++) { const c = b[i]; if (!d) { if (c === '\\') { r += c + (b[++i] || ''); continue; } if (c === '{') { if (b[i + 1] === '{') { r += '{{'; i++; continue; } d = 1; a = i + 1; } r += c; continue; } if (c === '"' || c === "'") { let j = i + 1; while (j < b.length && b[j] !== c) j += b[j] === '\\' ? 2 : 1; i = j; } else if (c === '{') d++; else if (c === '}' && !--d) r += encIds(b.slice(a, i), w) + '}'; } return r; };
 const decIds = s => s.replace(/_u([0-9a-f]{2,4})_/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
 let ENC = false;
-const hrRun = (s, lang, code) => (lang === 'c' || lang === 'cpp' ? self.ZHint.msg(s, code, lang) : lang === 'js' ? s.replace(/Assignment to constant variable\./, 'Konstanta se ne može mijenjati.') : s);
+const hrRun = (s, lang, code) => { const r = hrRun0(s, lang, code); return self.ZUI ? self.ZPor.run(r, lang, self.ZUI) : r; };
+const hrRun0 = (s, lang, code) => (lang === 'c' || lang === 'cpp' ? self.ZHint.msg(s, code, lang) : lang === 'js' ? s.replace(/Assignment to constant variable\./, 'Konstanta se ne može mijenjati.') : s);
 // provjera sintakse programa s iznimkama: redak i stupac iz pripremljenog koda natrag u izvorni
 const izPos = (E, a, b) => { const A = a.split('\n'), B = b.split('\n'), out = [], had = new Set();
   for (const e of E) { const L = A[e.l - 1] || '', l = IZM && IZM[e.l] || e.l, O = B[l - 1] || '', t = L.slice(e.c, e.c2), r = { ...e, l };
     if (L !== O && t) { let k = 0, i = -1; for (let q = L.indexOf(t); q >= 0 && q < e.c; q = L.indexOf(t, q + 1)) k++; const P = []; for (let q = O.indexOf(t); q >= 0; q = O.indexOf(t, q + 1)) P.push(q); if (P.length) { i = P[Math.min(k, P.length - 1)]; r.c = i; r.c2 = i + t.length; } else { r.c = O.search(/\S|$/); r.c2 = Math.max(r.c + 1, O.trimEnd().length); } }
     const key = r.l + ':' + r.msg; if (!had.has(key)) { had.add(key); out.push(r); } }
   return out; };
+// pogreška u zapisu: umjesto sirove poruke parsera prikazuje se ona koju daje provjera koda (s retkom)
 onmessage = async e => {
+  const d = e.data; self.ZUI = d && d.ui || '';
+  if (!d || !d.ui || d.check || typeof d.code !== 'string') return handle(e);
+  const P = self.postMessage, post = m => P.call(self, m), hold = []; let syn = false;
+  const txt = m => (m.t === 'err' ? m.s : m.t === 'trace' ? m.err : null);
+  self.postMessage = m => { const s = m && txt(m); if (!syn && typeof s === 'string' && (self.ZPor.syn(s) || d.lang === 'js' && self.ZPor.js(s))) syn = true; if (syn) hold.push(m); else post(m); };
+  try { await handle(e); } finally { self.postMessage = P; }
+  if (!syn) return;
+  let g = null; self.postMessage = m => { if (m.t === 'check') g = m; };
+  try { await handle({ data: { check: true, id: 0, lang: d.lang, code: d.code } }); } catch { /* ostaje izvorna poruka */ } finally { self.postMessage = P; }
+  const x = g && (g.errs || []).filter(q => !q.w)[0];
+  for (const m of hold) { const s = txt(m); if (x && typeof s === 'string' && (self.ZPor.syn(s) || self.ZPor.js(s))) m[m.t === 'err' ? 's' : 'err'] = 'Redak ' + x.l + ': ' + x.msg; post(m); }
+};
+const handle = async e => {
   self.ENP = !!(e.data && e.data.en);
   let { code, input } = e.data;
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang;
@@ -2922,8 +2937,10 @@ function instrument(src, java) {
 
 // retci pomoćne funkcije rijec() (JavaScript, C#) koju dodaje prijevod
 function rijecLines(code) {
-  const m = code.match(/^[ \t]*let rijeci = \[\];[\s\S]*?return rijeci\.shift\(\);\s*\n[ \t]*\}(?:\s*function imaRijeci\(\)[\s\S]*?return true;\s*\n[ \t]*\})?/m) || code.match(/^[ \t]*static string\[\] rijeci\b[\s\S]*?return rijeci\[rp\+\+\];\s*\n[ \t]*\}(?:\s*static bool ImaRijeci\(\)[\s\S]*?return true;\s*\n[ \t]*\})?/m);
+  // imena mogu biti hrvatska ili engleska (rijeci / words, rijec / word, imaRijeci / hasWords)
+  const m = code.match(/^[ \t]*let (rijeci|words)_* = \[\];[\s\S]*?return \1_*\.shift\(\);\s*\n[ \t]*\}(?:\s*function (?:imaRijeci|hasWords)_*\(\)[\s\S]*?return true;\s*\n[ \t]*\})?/m) || code.match(/^[ \t]*(?:public )?static string\[\] (rijeci|words)_*\b[\s\S]*?return \1_*\[rp\+\+\];\s*\n[ \t]*\}(?:\s*(?:public )?static bool (?:ImaRijeci|HasWords)_*\(\)[\s\S]*?return true;\s*\n[ \t]*\})?/m);
   const h = new Set();
+  if (m) h.names = ['rp', ...[...m[0].matchAll(/(?:\blet|\bfunction|\bstring\[\]|\bstring|\bbool)\s+(\w+)\s*[=(]/g)].map(x => x[1]).filter(x => x !== 'r')];
   if (!m) return h;
   const a = code.slice(0, m.index).split('\n').length, b = a + m[0].split('\n').length - 1;
   for (let i = a; i <= b; i++) h.add(i);
@@ -2968,7 +2985,7 @@ function traceJs(lang, code, input, steps) {
   const nLines = code.split('\n').length;
   // pomoćna funkcija rijec() iz prijevoda (čitanje do razmaka): bez koraka i bez varijabli u tablici
   const hid = rijecLines(code);
-  const HN = new Set(hid.size ? ['rijeci', 'rp', 'rijec', 'Rijec', 'imaRijeci', 'ImaRijeci'] : []);
+  const HN = new Set(hid.size ? hid.names : []);
   const ipos = () => {
     if (!hid.size) return inPos;
     let w, rp;
@@ -3407,7 +3424,7 @@ function traceCpp0(code, input, steps, TP) {
 }
 
 const PYTRACE = `
-import sys, types, json, ast
+import sys, types, json, ast, re
 def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
     steps = []
     # datoteke: sadržaj nakon svakog koraka (popis promjena flog) i pročitani dio (frd)
@@ -3746,7 +3763,7 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
                 break
         return [k, r(v) + (' &' + nm if nm else ''), lab, 'p']
     def snap(frame):
-        vs = [[k, r(v), ''] for k, v in list(g.items()) if ok(k, v) and not (HID and k == 'rijeci') and not (ULZ and k == '_ulaz') and not (STR and k in ('_ulaz', '_poz'))]
+        vs = [[k, r(v), ''] for k, v in list(g.items()) if ok(k, v) and not (HID and k == HID) and not (ULZ and k == ULZ) and not (STR and k in STR)]
         for c in [x for x in list(g.values()) if isinstance(x, type) and x.__module__ == '__main__' and not hasattr(x, '__members__')]:
             vs += [[dem(c, k) if False else k.replace('_' + c.__name__.lstrip('_') + '__', '__'), r(v), c.__name__] for k, v in list(vars(c).items()) if not (k.startswith('__') and k.endswith('__')) and k != '_abc_impl' and not isinstance(v, skip + (property, staticmethod, classmethod)) and not callable(v)]
         chain = []
@@ -3787,23 +3804,24 @@ def __zb_run(src, maxsteps, edits_json='[]', seed=None, files=False):
     def L(x):
         return x - OFF if x is not None and x >= OFF else x
     # pomoćna funkcija rijec() iz prijevoda (čitanje do razmaka): bez koraka i bez varijable rijeci
-    HID = 'def rijec():' in src and 'rijeci = input().split()' in src
+    HID = 'rijeci' if 'def rijec():' in src and 'rijeci = input().split()' in src else (re.search(r'^def word_*\\(\\):[^\\0]*?\\b(words_*) = input\\(\\)\\.split\\(\\)', src, re.M) or [None, None])[1]
     # _ulaz = sys.stdin.read().split() iz prijevoda: popis svih riječi ulaza nije varijabla programa
-    ULZ = '_ulaz = sys.stdin.read().split()' in src
+    ULZ = (re.search(r'^(_ulaz|_input_*) = (?:iter\\()?sys\\.stdin\\.read\\(\\)\\.split\\(\\)', src, re.M) or [None, None])[1]
     # _ulaz, _poz = sys.stdin.read(), 0 iz prijevoda: vjerno čitanje (rijec, redak, znak, slovo, preskoci) bez koraka i varijabli
-    STR = '_ulaz, _poz = sys.stdin.read(), 0' in src
-    HFN = set(['rijec'] if HID else []) | (set(['rijec', 'redak', 'znak', 'slovo', 'preskoci']) if STR else set())
+    STR = re.search(r'^(_ulaz|_input_*), (_poz|_pos_*) = sys\\.stdin\\.read\\(\\), 0', src, re.M)
+    STR = STR and STR.groups()
+    HFN = set(re.findall(r'^def (rijec|word_*)\\(\\):', src, re.M) if HID else []) | (set(re.findall(r'^def ((?:rijec|redak|znak|slovo|preskoci|word|line|character|letter|skip)_*)\\([^\\n]*\\n    global (?:_poz|_pos)', src, re.M)) if STR else set())
     hl = set()
     if HFN and tree is not None:
         for nd in tree.body:
             if isinstance(nd, ast.FunctionDef) and nd.name in HFN:
                 hl.update(range(nd.lineno, (nd.end_lineno or nd.lineno) + 1))
-            elif isinstance(nd, ast.Assign) and len(nd.targets) == 1 and getattr(nd.targets[0], 'id', None) == 'rijeci':
+            elif isinstance(nd, ast.Assign) and len(nd.targets) == 1 and getattr(nd.targets[0], 'id', None) == HID and HID:
                 hl.add(nd.lineno)
     def ipos():
-        if STR and isinstance(g.get('_poz'), int):
-            return g.get('_poz')
-        w = g.get('rijeci') if HID else None
+        if STR and isinstance(g.get(STR[1]), int):
+            return g.get(STR[1])
+        w = g.get(HID) if HID else None
         return __zb_tokpos(len(w)) if isinstance(w, list) else __zb_inpos()
     # ugrađena funkcija (sorted, list.sort, map, max…) koja zove korisničku funkciju: cijeli poziv je jedan korak
     quiet = [0]
@@ -4167,6 +4185,20 @@ function hrAcorn(e, src) {
   if (/^Invalid number|^Identifier directly after number/.test(m)) return 'Neispravan broj.';
   if (/'return' outside of function/.test(m)) return Q('return') + ' izvan funkcije.';
   if (/^Unexpected end of input|^Unexpected EOF/.test(m)) return 'Kod je nepotpun (nešto nedostaje na kraju).';
+  if (/^Unsyntactic (break|continue)/.test(m)) return Q(m.match(/(break|continue)/)[1]) + ' izvan petlje.';
+  if (/^Duplicate constructor in the same class/.test(m)) return 'Klasa može imati samo jedan konstruktor.';
+  if (/^Deleting local variable in strict mode/.test(m)) return 'Naredba ' + Q('delete') + ' ne briše varijable, nego članove objekta.';
+  if (/^let is disallowed as a lexically bound name|^Binding (\S+) in strict mode|^Argument name clash/.test(m)) return /clash/.test(m) ? 'Dva parametra imaju isto ime.' : 'Riječ ' + Q(tk) + ' ne može biti ime varijable.';
+  if (/^Undefined label/.test(m)) return 'Oznaka ' + Q(tk) + ' ne postoji.';
+  if (/^Multiple default clauses/.test(m)) return Q('default') + ' smije biti samo jedan.';
+  if (/^Missing catch or finally clause/.test(m)) return 'Iza ' + Q('try') + ' treba ' + Q('catch') + ' ili ' + Q('finally') + '.';
+  if (/^(?:Complex binding patterns|Missing initializer)|const declaration/.test(m)) return 'Konstanta mora imati početnu vrijednost.';
+  if (/^Invalid regular expression/.test(m)) return 'Neispravan regularni izraz.';
+  if (/^Cannot use keyword 'await'|await/.test(m)) return Q('await') + ' se piše samo u funkciji s oznakom async.';
+  if (/^'?super'? |^super\(\)/.test(m)) return Q('super') + ' se piše samo u metodi izvedene klase.';
+  if (/^Private field '(.+?)' must be declared/.test(m)) return 'Privatni član ' + Q(/'(.+?)'/.exec(m)[1]) + ' nije deklariran u klasi.';
+  if (/^Comma is not permitted after the rest element/.test(m)) return 'Iza ... parametra ne može biti drugi.';
+  if (/^Expecting Unicode escape|^Bad character escape|^Invalid (?:Unicode|hexadecimal|escape)/i.test(m)) return 'Neispravna oznaka iza znaka ' + Q('\\') + '.';
   return 'Neispravan zapis.';
 }
 // poruka JSCPP-ova parsera: "line 6 (column 5): … Expected "!=", … but "c" found."
@@ -4217,7 +4249,21 @@ function hrPy(m) {
   if (/inconsistent use of tabs and spaces/.test(m)) return 'Uvlačenje miješa tabulatore i razmake.';
   if (/^'(\w+)' outside (function|loop)/.test(m)) { r = m.match(/^'(\w+)' outside (function|loop)/); return Q(r[1]) + ' izvan ' + (r[2] === 'loop' ? 'petlje' : 'funkcije') + '.'; }
   if (/^invalid syntax/.test(m)) return 'Neispravan zapis.';
-  return 'Neispravan zapis (' + m + ').';
+  if (/^leading zeros in decimal/.test(m)) return 'Cijeli broj ne može početi nulom.';
+  if (/^positional argument follows keyword argument/.test(m)) return 'Argumenti s imenom moraju biti iza običnih argumenata.';
+  if (/^(?:parameter without a default follows|non-default argument follows)/.test(m)) return 'Parametri sa zadanom vrijednošću moraju biti zadnji.';
+  if (/^duplicate argument '(.+?)'/.test(m)) return 'Parametar ' + Q(/'(.+?)'/.exec(m)[1]) + ' naveden je dvaput.';
+  if (/^cannot delete/.test(m)) return 'Naredba ' + Q('del') + ' ovdje nije dopuštena.';
+  if (/^'(\w+)' not properly in loop/.test(m)) return Q(/'(\w+)'/.exec(m)[1]) + ' izvan petlje.';
+  if (/^(?:name|variable) '(.+?)' is (?:used|assigned to) (?:prior to|before) (global|nonlocal) declaration/.test(m)) return Q(/(global|nonlocal)/.exec(m)[1]) + ' mora biti prije korištenja imena ' + Q(/'(.+?)'/.exec(m)[1]) + '.';
+  if (/^no binding for nonlocal '(.+?)' found/.test(m)) return 'Ime ' + Q(/'(.+?)'/.exec(m)[1]) + ' ne postoji u vanjskoj funkciji.';
+  if (/^f-string: (?:empty expression|valid expression required)/.test(m)) return 'U { } unutar f-teksta treba izraz.';
+  if (/^f-string/.test(m)) return 'Neispravan f-tekst: provjeri zagrade { }.';
+  if (/^unexpected character after line continuation/.test(m)) return 'Iza znaka ' + Q('\\') + ' ne smije biti ništa.';
+  if (/^expression cannot contain assignment/.test(m)) return 'U pozivu se ' + Q('=') + ' piše samo iza imena parametra.';
+  if (/^(?:expected 'except' or 'finally' block)/.test(m)) return 'Iza ' + Q('try') + ' treba ' + Q('except') + ' ili ' + Q('finally') + '.';
+  if (/^too many statically nested blocks/.test(m)) return 'Previše ugniježđenih blokova.';
+  return 'Neispravan zapis.';
 }
 async function checkPy(code) {
   await loadPy();
@@ -4308,6 +4354,7 @@ async function checkSyn(lang, code) {
     if (l > lines.length) return [];
     const tk = (jl[l - 1] || '').slice(c).match(/^([\p{L}\p{N}_$]+|\S)/u), src = lines[l - 1] || '';
     let sc = tk ? src.indexOf(tk[0]) : -1; if (sc < 0) sc = src.search(/\S/); if (sc < 0) sc = 0;
+    { const u = /^Identifier '(.+)' has already been declared/.exec(String(e.message)); if (u) return [fix({ l, c: sc, msg: 'Ime ' + Q(u[1]) + ' je već deklarirano.' })]; }
     return [fix({ l, c: sc, msg: tk ? 'Neočekivano ' + Q(tk[0]) + '.' : 'Neispravan zapis.' })];
   }
   return [];

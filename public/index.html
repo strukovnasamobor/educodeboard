@@ -724,6 +724,7 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 <script src="upt.js"></script>
 <script src="red.js"></script>
 <script src="lam.js"></script>
+<script src="pomoc.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
 <script src="flow.js"></script>
@@ -766,7 +767,13 @@ const MENU = [['ps'], ['dijag'], ['c'], ['cpp'], ['cs'], ['java'], ['js'], ['py'
 // izvan ovih omotača pseudokod je uvijek u jeziku korisnika; prevoditelj, dijagram i radnik rade s hrvatskim zapisom
 {
   const T = ZTranslate.translate; let inT = false; const ps = l => l === 'ps' || l === 'pseudo';
-  ZTranslate.translate = function (c, a, b, ...r) { if (inT || !ZDvoj.on || !ps(a) && !ps(b)) return T.call(ZTranslate, c, a, b, ...r); inT = true; try { const x = T.call(ZTranslate, ps(a) ? ZDvoj.hr(c) : c, a, b, ...r); return ps(b) ? ZDvoj.en(x) : x; } finally { inT = false; } };
+  ZTranslate.translate = function (c, a, b, ...r) {
+    if (inT) return T.call(ZTranslate, c, a, b, ...r); inT = true;
+    try { let k = c; try { k = ZPom.hr(c, a); } catch { /* bez prepoznavanja pomoćnih funkcija */ }
+      const x = T.call(ZTranslate, ps(a) && ZDvoj.on ? ZDvoj.hr(k) : k, a, b, ...r); if (!ZDvoj.on || typeof x !== 'string') return x;
+      const y = ps(b) ? ZDvoj.en(x) : x; try { return ZPom.en(y, c, b); } catch { return y; }
+    } finally { inT = false; }
+  };
   const F = ZFlow.fromPseudo, P = ZFlow.toPseudo; ZFlow.fromPseudo = c => F(ZDvoj.S(c)); ZFlow.toPseudo = f => ZDvoj.U(P(f));
 }
 const psS = (lang, c) => (lang === 'ps' ? ZDvoj.S(c) : c);
@@ -1830,7 +1837,7 @@ function runInline(el, focus) {
   runs.set(el, r); inlineOn(el, true);
   let raf = 0;
   const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawInline(el); }); };
-  const fixLine = s => shift ? s.replace(/^(\d+):(\d+)/, (m, a, b) => Math.max(1, a - shift) + ':' + b).replace(/(line |redak |Line )(\d+)/g, (m, a, b) => a + Math.max(1, b - shift)) : s;
+  const fixLine = s => shift ? s.replace(/^(\d+):(\d+)/, (m, a, b) => Math.max(1, a - shift) + ':' + b).replace(/(line |redak |Line |Redak )(\d+)/g, (m, a, b) => a + Math.max(1, b - shift)) : s;
   w.onmessage = e => {
     const m = e.data;
     if (m.t === 'loading') { S.msg = 'Učitavam Python…'; redraw(); }
@@ -1902,21 +1909,22 @@ const runs = new Map();
 const TRV = () => (window.ZTranslate && ZTranslate.version) || '';
 // radnik: engleski pseudokod šalje se kao hrvatski, a poruke i stupci pogrešaka vraćaju se u jeziku korisnika
 function newWorker() {
-  const w = new Worker(new URL('runner.js', location.href)), maps = new Map(), H = new Map();
+  const w = new Worker(new URL('runner.js', location.href)), maps = new Map(), H = new Map(); let psQ = null;
   const back = e => {
     const m = e.data; if (!m || !ZJezik.en) return e; const T = ZJezik.t, q = m.t === 'check' && maps.get(m.id); if (m.t === 'check') maps.delete(m.id);
     let d = m;
     // hrvatska riječ iz poruke koje nema u retku: ona koju je korisnik napisao
-    const word = (s, x) => (q ? s.replace(/([„“])([\p{L}_]+)”/gu, (a, l, v) => { const L = q.src[x.l - 1] || ''; if (new RegExp('(?<![\\p{L}\\p{N}_])' + v + '(?![\\p{L}\\p{N}_])', 'u').test(L)) return a; const y = v === 'je' ? (/\b(?:while|if)\b/i.exec(L) || ['if'])[0] : ZDvoj.U(v); return l + y + '”'; }) : s);
-    if (m.t === 'check') d = { ...m, errs: (m.errs || []).map(x => ({ ...x, msg: word(T(x.msg), x), ...(q && x.l && /„je”/.test(x.msg) && /\b(?:while|if)\b/i.test(q.src[x.l - 1] || '') ? (r => ({ c: r.index, c2: r.index + r[0].length }))(/\b(?:while|if)\b/i.exec(q.src[x.l - 1])) : q && x.l ? { c: q.at(x.l - 1, x.c || 0), ...(x.c2 ? { c2: q.at(x.l - 1, x.c2) } : {}) } : {}) })) };
-    else if (m.t === 'err') d = { ...m, s: T(m.s) };
-    else if (m.t === 'trace') d = { ...m, err: m.err && T(m.err), ...(m.ee ? { ee: { ...m.ee, msg: T(m.ee.msg) } } : {}) };
+    const word = (s, x, q) => (q ? s.replace(/([„“])([\p{L}_]+)”/gu, (a, l, v) => { const L = q.src[x.l - 1] || ''; if (new RegExp('(?<![\\p{L}\\p{N}_])' + v + '(?![\\p{L}\\p{N}_])', 'u').test(L)) return a; const y = v === 'je' ? (/\b(?:while|if)\b/i.exec(L) || ['if'])[0] : (w => (w === v + '_' ? v : w))(ZDvoj.U(v)); return l + y + '”'; }) : s);
+    const E = s => { const r = T(s), l = /^Line (\d+): /.exec(r); return psQ && l ? word(r, { l: +l[1] }, psQ) : r; };
+    if (m.t === 'check') d = { ...m, errs: (m.errs || []).map(x => ({ ...x, msg: word(T(x.msg), x, q), ...(q && x.l && /„je”/.test(x.msg) && /\b(?:while|if)\b/i.test(q.src[x.l - 1] || '') ? (r => ({ c: r.index, c2: r.index + r[0].length }))(/\b(?:while|if)\b/i.exec(q.src[x.l - 1])) : q && x.l ? { c: q.at(x.l - 1, x.c || 0), ...(x.c2 ? { c2: q.at(x.l - 1, x.c2) } : {}) } : {}) })) };
+    else if (m.t === 'err') d = { ...m, s: E(m.s) };
+    else if (m.t === 'trace') d = { ...m, err: m.err && E(m.err), ...(m.ee ? { ee: { ...m.ee, msg: T(m.ee.msg) } } : {}) };
     return d === m ? e : { data: d };
   };
   const wrap = f => { if (!H.has(f)) H.set(f, e => f(back(e))); return H.get(f); };
   let on = null, bad = null;
   return {
-    postMessage(m) { if (m.lang === 'ps' && ZDvoj.on) { const p = ZDvoj.map(m.code); if (m.check) maps.set(m.id, { at: p.at, src: m.code.split('\n') }); m = { ...m, code: p.s, en: true }; } w.postMessage(m); },
+    postMessage(m) { m = { ...m, ui: ZJezik.en ? 'en' : 'hr' }; psQ = null; if (m.lang === 'ps' && ZDvoj.on) { const p = ZDvoj.map(m.code); const Z = { at: p.at, src: m.code.split('\n') }; if (m.check) maps.set(m.id, Z); else psQ = Z; m = { ...m, code: p.s, en: true }; } w.postMessage(m); },
     terminate: () => w.terminate(), addEventListener: (t, f) => w.addEventListener(t, wrap(f)),
     get onmessage() { return on; }, set onmessage(f) { on = f; w.onmessage = f && wrap(f); }, get onerror() { return bad; }, set onerror(f) { bad = f; w.onerror = f; }
   };

@@ -521,6 +521,8 @@ self.ZRj = {
   "Ime ¤ nije uvezeno: dodaj import ¤.": "The name ¤ is not imported: add import ¤.",
   "Modul ¤ nije pronađen.": "The module ¤ was not found.",
   "Nepoznata riječ ¤.": "Unknown word ¤.",
+  "Promijeni jezik (hrvatski / engleski)": "Change language (Croatian / English)",
+  "Promijeni jezik": "Change language",
   "blok iza ¤ nije zatvoren": "the block after ¤ is not closed",
   "iza ¤ očekuje se {": "{ is expected after ¤",
   "iza bloka ¤ nedostaje ¤": "¤2 is missing after the block ¤1",

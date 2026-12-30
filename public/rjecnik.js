@@ -1540,5 +1540,8 @@ self.ZRj = {
   "pokazivač na blok trodimenzionalnog polja ne prevodi se": "a pointer to a block of a three-dimensional array cannot be translated",
   "ovakav pokazivač na redak matrice ne prevodi se (¤)": "this kind of pointer to a matrix row cannot be translated (¤)",
   "pokazivač ¤ pokazuje na retke različitih matrica pa se ne prevodi u ovaj jezik": "pointer ¤ points to rows of different matrices, so it cannot be translated into this language",
-  "pokazivač ¤ ne pokazuje ni na jednu matricu": "pointer ¤ does not point to any matrix"
+  "pokazivač ¤ ne pokazuje ni na jednu matricu": "pointer ¤ does not point to any matrix",
+  "usporedba pokazivača ¤ na retke različitih matrica ne prevodi se u ovaj jezik": "comparing the pointer ¤ to rows of different matrices is not translated into this language",
+  "više pokazivača na retke u istoj deklaraciji ne prevodi se u ovaj jezik": "several row pointers in one declaration are not translated into this language",
+  "polje pokazivača na retke matrice ne prevodi se": "an array of pointers to matrix rows is not translated"
 };

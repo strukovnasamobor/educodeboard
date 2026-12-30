@@ -655,6 +655,7 @@ function join(a, b) {
   if (!a) return b; if (!b || a === b) return a;
   if (isTup(a) && isTup(b)) { const x = tupEls(a), y = tupEls(b); return x.length === y.length ? mkTup(x.map((e, i) => join(e, y[i]))) : a; }
   if (isTup(a)) return a; if (isTup(b)) return b;
+  if (/^(?:arr:)+(?:int|double)$/.test(a) && /^(?:arr:)+(?:int|double)$/.test(b) && a.length - a.lastIndexOf(':') !== b.length - b.lastIndexOf(':') && a.slice(0, a.lastIndexOf(':')) === b.slice(0, b.lastIndexOf(':'))) return a.endsWith('double') ? a : b;
   if (a.startsWith('arr:') || b.startsWith('arr:')) return a.startsWith('arr:') ? a : b;
   if (/^(ptr|ref):/.test(a)) return a; if (/^(ptr|ref):/.test(b)) return b;
   if (a === 'string' || b === 'string') return 'string';
@@ -1924,8 +1925,8 @@ function emitProgram(src, ast, fe, to) {
   for (let k = 0; k < 4; k++) {
     let ch = false;
     for (const f of funcs) {
-      const dp = (fe.fparams && fe.fparams[f.id.name]) || []; if (fe.rets && fe.rets[f.id.name] || dp.some(Boolean) || !/^(int|double)$/.test(seed.get('fn:' + f.id.name) || '')) continue;
-      const le = withLocal(seed, f.id.name); let any = false; f.params.forEach(p => { const t = ptypes[f.id.name + ':' + p.name]; if (/^(double|string)$/.test(t || '')) { le.set(p.name, t); any = true; } }); if (!any) continue;
+      const dp = (fe.fparams && fe.fparams[f.id.name]) || []; if (fe.rets && fe.rets[f.id.name] || dp.some(x => x && !/:$/.test(x)) || !/^(int|double)$/.test(seed.get('fn:' + f.id.name) || '')) continue;
+      const le = new Map(withLocal(seed, f.id.name)); let any = false; f.params.forEach(p => { const t = ptypes[f.id.name + ':' + p.name]; if (/^(?:arr:)*(double|string)$/.test(t || '')) { le.set(p.name, t); any = true; } }); if (!any) continue;
       const fs = scope(normalize(f.body.body), le, f.params.map(p => p.name)); let rt; walk(f.body, n => { if (n !== f && isFn(n)) return false; if (n.type === 'ReturnStatement' && n.argument) rt = join(rt, typeOf(n.argument, fs.env) || 'int'); });
       if (/^(double|string)$/.test(rt || '') && rt !== seed.get('fn:' + f.id.name)) { seed.set('fn:' + f.id.name, rt); ch = true; }
     }
@@ -3576,7 +3577,7 @@ function emitProgram(src, ast, fe, to) {
           else if (st.init) {
             const a = st.init.type === 'VariableDeclaration' ? { left: st.init.declarations[0].id, right: st.init.declarations[0].init } : st.init;
             const v = a.left && a.left.name;
-            const decl = v && curFO.has(v) ? (JS ? 'let ' : T.typeName(env.get(v) || 'int') + ' ') : '';
+            const pt = v && (C || CPP) && /^(?:ptr|arr):(int|double|float|bool|char|T)$/.exec(env.get(v) || ''), decl = v && curFO.has(v) ? (JS ? 'let ' : pt ? T.typeName(pt[1]) + ' *' : T.typeName(env.get(v) || 'int') + ' ') : '';
             init = decl + (a.left ? ex(a.left, env).s + ' = ' + ex(a.right, env).s : ex(st.init, env).s);
           }
           const u = canonAssign(st.update, env), ul = u && u.type === 'AssignmentExpression' && /^[-+]=$/.test(u.operator) && bare(u.right).type === 'Literal' && typeof bare(u.right).value === 'number' ? (u.operator === '+=' ? 1 : -1) * bare(u.right).value : null;
@@ -5412,5 +5413,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-01c' };
+self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-01d' };
 })();

@@ -746,6 +746,16 @@ const nonNeg = e => { const b = bare(e); return b.type === 'Literal' && typeof b
 const intPow = (n, env) => /^(int|char)$/.test(typeOf(n.left, env) || 'int') && /^(int|char)$/.test(typeOf(n.right, env) || 'int') && nonNeg(n.right);
 // znak u jednostrukim navodnicima kao član n-torke ostaje znak
 const chArg = q => q.type === 'Literal' && typeof q.value === 'string' && q.value.length === 1 && (q.zbCh || /^'/.test(q.raw || '')) && /^(?:cpp|c|java|cs|pseudo)$/.test(SRCL);
+// C i C++: (a + b) / 2, f(a) / 2 s cijelim operandima je cjelobrojno dijeljenje
+function cInt(n, env) {
+  n = bare(n); if (!n) return false;
+  if (n.type === 'BinaryExpression') return /^[-+*/%]$/.test(n.operator) && cInt(n.left, env) && cInt(n.right, env);
+  if (n.type === 'ConditionalExpression') return cInt(n.consequent, env) && cInt(n.alternate, env);
+  if (n.type === 'UnaryExpression') return /^[-+]$/.test(n.operator) && cInt(n.argument, env);
+  if (n.type === 'CallExpression' && /^(?:floor|ceil|round|rint|pow|sqrt|fabs|cbrt)$/.test(callName(n) || calleeName(n) || '')) return false;
+  return /^(?:int|char)$/.test(typeOf(n, env) || '');
+}
+const cDiv = (n, env) => !n.real && /^(?:c|cpp)$/.test(SRCL) && cInt(n.left, env) && cInt(n.right, env);
 function typeOf(n, env) {
   if (!n) return undefined;
   switch (n.type) {
@@ -765,7 +775,7 @@ function typeOf(n, env) {
       const a = typeOf(n.left, env) || 'int', b = typeOf(n.right, env) || 'int';
       if (op === '*' && (a === 'string' || b === 'string')) return 'string';
       if (op === '+' && (a === 'string' || b === 'string')) return 'string';
-      if (op === '/') return 'double';
+      if (op === '/') return cDiv(n, env) ? 'int' : 'double';
       if (op === '**' && !intPow(n, env)) return 'double';
       return join(a === 'char' ? 'int' : a, b === 'char' ? 'int' : b);
     }
@@ -2272,11 +2282,12 @@ function emitProgram(src, ast, fe, to) {
         let op = n.operator;
         if (op === '%') { const md = isMod(n); if (md) return modEx(md, env); }
         if (op === '/') {
+          if (cDiv(n, env)) return ex({ type: 'CallExpression', callee: { type: 'Identifier', name: '__div', start: n.start, end: n.start }, arguments: [n.left, n.right], start: n.start, end: n.end }, env);
           const rn = isRound(n); if (rn) return roundEx(rn, env);
           // (double)a / b iz C-a: u Pythonu, JS-u i pseudokodu / je ionako pravo dijeljenje
           if (PY || JS || PS) {
             const L = unNum(n.left), R = unNum(n.right), it = x => /^(int|char)$/.test(typeOf(x, env) || 'int');
-            if ((L !== bare(n.left) && it(L)) || (R !== bare(n.right) && it(R))) return ex({ ...n, left: it(L) ? L : n.left, right: it(R) ? R : n.right }, env);
+            if ((L !== bare(n.left) && it(L)) || (R !== bare(n.right) && it(R))) return ex({ ...n, real: true, left: it(L) ? L : n.left, right: it(R) ? R : n.right }, env);
           }
         }
         if (op === '===') op = '=='; if (op === '!==') op = '!=';
@@ -2533,18 +2544,18 @@ function emitProgram(src, ast, fe, to) {
           const ints = /^(int|char)$/.test(typeOf(d[0], env) || 'int') && /^(int|char)$/.test(typeOf(d[1], env) || 'int');
           if (d[2] === 'f') { // floor(a / b)
             if (PY) return { s: wrap(a, 14) + ' // ' + wrap(b, 15), p: 14 };
-            if (JS) return { s: 'Math.floor(' + a.s + ' / ' + wrap(b, 15) + ')', p: 20 };
+            if (JS) return { s: 'Math.floor(' + wrap(a, 14) + ' / ' + wrap(b, 15) + ')', p: 20 };
             if (PS) return { s: wrap(a, 14) + ' // ' + wrap(b, 15), p: 14 };
-            if (JAVA) return ints ? { s: 'Math.floorDiv(' + a.s + ', ' + b.s + ')', p: 20 } : { s: 'Math.floor(' + a.s + ' / ' + wrap(b, 15) + ')', p: 20 };
-            if (CS) return ints ? { s: '(int)Math.Floor((double)' + wrap(a, 16) + ' / ' + wrap(b, 15) + ')', p: 16 } : { s: 'Math.Floor(' + a.s + ' / ' + wrap(b, 15) + ')', p: 20 };
+            if (JAVA) return ints ? { s: 'Math.floorDiv(' + a.s + ', ' + b.s + ')', p: 20 } : { s: 'Math.floor(' + wrap(a, 14) + ' / ' + wrap(b, 15) + ')', p: 20 };
+            if (CS) return ints ? { s: '(int)Math.Floor((double)' + wrap(a, 16) + ' / ' + wrap(b, 15) + ')', p: 16 } : { s: 'Math.Floor(' + wrap(a, 14) + ' / ' + wrap(b, 15) + ')', p: 20 };
             need.add('math');
-            return ints ? { s: '(int)floor((double)' + wrap(a, 16) + ' / ' + wrap(b, 15) + ')', p: 16 } : { s: 'floor(' + a.s + ' / ' + wrap(b, 15) + ')', p: 20 };
+            return ints ? { s: '(int)floor((double)' + wrap(a, 16) + ' / ' + wrap(b, 15) + ')', p: 16 } : { s: 'floor(' + wrap(a, 14) + ' / ' + wrap(b, 15) + ')', p: 20 };
           }
-          if (PY) return { s: 'int(' + a.s + ' / ' + wrap(b, 15) + ')', p: 20 };
+          if (PY) return { s: 'int(' + wrap(a, 14) + ' / ' + wrap(b, 15) + ')', p: 20 };
           if (PS) return { s: wrap(a, 14) + ' DIV ' + wrap(b, 15), p: 14 };
-          if (JS) return { s: 'Math.trunc(' + a.s + ' / ' + wrap(b, 15) + ')', p: 20 };
+          if (JS) return { s: 'Math.trunc(' + wrap(a, 14) + ' / ' + wrap(b, 15) + ')', p: 20 };
           if (ints) return { s: wrap(a, 14) + ' / ' + wrap(b, 15), p: 14 };
-          return { s: (JAVA ? '(int) (' : '(int)(') + a.s + ' / ' + wrap(b, 15) + ')', p: 16 };
+          return { s: (JAVA ? '(int) (' : '(int)(') + wrap(a, 14) + ' / ' + wrap(b, 15) + ')', p: 16 };
         }
         const h = inputHint(n);
         if (h !== null) {
@@ -5079,5 +5090,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31x' };
+self.ZTranslate = { translate: self.ZTip ? self.ZTip.wrap(translate) : translate, toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2026-12-31y' };
 })();

@@ -208,14 +208,15 @@
       if (n.t === 'for' || n.t === 'while') {
         const d = diamond(n.t === 'for' ? (EN() ? 'for ' : 'za ') + V('for', n.x) : V('while', n.x), h0), b = seq(n.body);
         const offL = Math.max(d.dw, b.R + u * 0.8), back = u * 0.8;
-        const hIn = d.dh + b.h + back, h = Math.max(hIn, 2 * d.dh) + u * 1.2;
+        const top = u * 1.8, hIn = d.dh + b.h + back, h0r = Math.max(hIn, 2 * d.dh) + u * 1.2, h = h0r + top; // top: mjesto za povratnu strelicu iznad uvjeta
         return { L: offL + b.L + back, R: d.dw + u * 1.2, h, draw(cx, y, o) {
+          line([[cx, y], [cx, y + top]], o, true); y += top;
           d.draw(cx, y, o);
-          const ym = y + d.dh, bx = cx - offL, yb = ym + b.h, xl = bx - b.L - back, xr = cx + d.dw + u * 1.2, yE = y + h;
+          const ym = y + d.dh, bx = cx - offL, yb = ym + b.h, xl = bx - b.L - back, xr = cx + d.dw + u * 1.2, yE = y + h0r;
           line([[cx - d.dw, ym], [bx, ym]], o); label(cx - d.dw - u * 0.3, ym - u * 0.4, YES, o, 'end');
           b.draw(bx, ym, o);
           // povratak na uvjet
-          line([[bx, yb], [bx, yb + back * 0.6], [xl, yb + back * 0.6], [xl, y - u * 0.6], [cx, y - u * 0.6]], o, true);
+          line([[bx, yb], [bx, yb + back * 0.6], [xl, yb + back * 0.6], [xl, y - u * 1.3], [cx, y - u * 1.3]], o, true);
           line([[cx + d.dw, ym], [xr, ym], [xr, yE], [cx, yE]], o); label(cx + d.dw + u * 0.3, ym - u * 0.4, NO, o, 'start');
         } };
       }
@@ -262,24 +263,24 @@
     const kix = new Map((fl.structs || []).map((t, i) => [isK(t) ? kName(t) : '', i])), inh = (fl.structs || []).flatMap((t, i) => (isK(t) ? kBase(t).replace(/\s*<[\s\S]*>/, '').split(/\s*,\s*/).map(b => [i, kix.get(b)]) : [])).filter(e => e[1] !== undefined && e[1] !== e[0]);
     const lanes = [...new Set(inh.map(e => e[1]))], gm = lanes.length ? u * (1.6 + 0.7 * lanes.length) : 0, gp = [];
     const M = u * 1.2, SP = u * 3, top = M + u * 0.8;
-    const W = Math.max(mc.L + mc.R, u * 10, ...fcs.map(c => c.L + c.R), ...gls.map(c => c.L + c.R + 2 * gm)), o = [];
+    // početak i kraj svih funkcija i glavnog programa na istoj su okomitoj osi
+    const AL = Math.max(mc.L, u * 5, ...fcs.map(c => c.L), ...gls.map(c => c.L + gm)), AR = Math.max(mc.R, u * 5, ...fcs.map(c => c.R), ...gls.map(c => c.R + gm)), W = AL + AR, AX = M + AL, o = [];
     let y = top;
     if (gls.length) {
       label(M, y + u * 0.2, TR('izvan funkcija'), o, 'start'); y += u * 1.2;
-      for (const c of gls) { gp.push([M + (W - (c.L + c.R)) / 2, y]); c.draw(M + (W - (c.L + c.R)) / 2 + c.L, y, o); y += c.h + u * 0.9; }
+      for (const c of gls) { gp.push([AX - c.L, y]); c.draw(AX, y, o); y += c.h + u * 0.9; }
       if (inh.length) { const x0 = Math.min(...gp.map(p => p[0]));
         for (const [a, b] of inh) { const X = x0 - u * (1.5 + 0.7 * lanes.indexOf(b)), [xa, ya] = gp[a], [xb, yb] = gp[b], tr = u * 0.75; o.push('<path class="fln finh" d="M' + xa.toFixed(1) + ' ' + (ya + H / 2).toFixed(1) + 'H' + X.toFixed(1) + 'V' + (yb + H / 2).toFixed(1) + 'H' + (xb - tr).toFixed(1) + '"/><path class="fsh finh" d="M' + (xb - tr).toFixed(1) + ' ' + (yb + H / 2 - tr * 0.6).toFixed(1) + 'L' + xb.toFixed(1) + ' ' + (yb + H / 2).toFixed(1) + 'L' + (xb - tr).toFixed(1) + ' ' + (yb + H / 2 + tr * 0.6).toFixed(1) + 'z"/>'); } }
       y += SP - u * 0.9;
       o.push('<line class="fsep" x1="' + M + '" x2="' + (M + W) + '" y1="' + (y - SP / 2) + '" y2="' + (y - SP / 2) + '"/>');
     }
     for (const c of fcs) {
-      c.draw(M + (W - (c.L + c.R)) / 2 + c.L, y, o); y += c.h + SP;
+      c.draw(AX, y, o); y += c.h + SP;
       o.push('<line class="fsep" x1="' + M + '" x2="' + (M + W) + '" y1="' + (y - SP / 2) + '" y2="' + (y - SP / 2) + '"/>');
     }
     const y0 = y;
-    // glavni program: os na sredini (pomaknuta ako je lijevo ili desno šire)
-    mc.draw(M + (W - (mc.L + mc.R)) / 2 + mc.L, y0, o);
-    return { svg: o.join(''), w: W + 2 * M, h: y0 + mc.h + M, hs };
+    mc.draw(AX, y0, o);
+    return { svg: o.join(''), ax: AX, w: W + 2 * M, h: y0 + mc.h + M, hs };
   }
 
   /* ---------- klase ----------
@@ -485,8 +486,16 @@
     svg.setAttribute('width', Math.ceil(r.w)); svg.setAttribute('height', Math.ceil(r.h));
     svg.setAttribute('viewBox', '0 0 ' + Math.ceil(r.w) + ' ' + Math.ceil(r.h));
     svg.style.fontSize = u + 'px';
-    svg.innerHTML = '<defs><marker id="zfa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fah"/></marker></defs>' + r.svg;
+    svg.innerHTML = '<defs><marker id="zfa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" class="fah"/></marker></defs>' + r.svg;
+    el._fax = [r.ax, Math.ceil(r.w)]; axis(el);
     if (el._hl !== undefined && el._hl !== null) highlight(el, el._hl, true);
+  }
+  // os dijagrama u sredini okvira koliko širina dopušta; širi dijagram se pri otvaranju pomakne tako da se os vidi u sredini
+  function axis(el) {
+    const v = el._fv, a = el._fax; if (!v || !a || !v.clientWidth) return;
+    const cs = getComputedStyle(v), pl = parseFloat(cs.paddingLeft) || 0, aw = v.clientWidth - pl - (parseFloat(cs.paddingRight) || 0), svg = v.querySelector('svg.zfs');
+    svg.style.marginLeft = Math.max(0, Math.min(aw / 2 - a[0], aw - a[1])).toFixed(1) + 'px';
+    if (!v._ctr) { v._ctr = true; v.scrollLeft = a[0] + pl - v.clientWidth / 2; }
   }
   // korak po korak: lik retka L (0 = kraj programa) je istaknut i vidljiv
   function highlight(el, L, quiet, part) {
@@ -741,7 +750,7 @@
         globMenu(el, e.clientX, e.clientY);
       });
     }
-    el._fv = v;
+    el._fv = v; if (!v._ro && typeof ResizeObserver === 'function') { v._ro = new ResizeObserver(() => axis(el)); v._ro.observe(v); }
     render(el); syncCode(el);
     return el;
   }

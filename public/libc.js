@@ -92,9 +92,11 @@ if (typeof importScripts === 'function') (function () {
         if (!T[k] || !T[k].v) { tk = null; return NUL(rt); } const s = k; while (T[k] && T[k].v && !isD(T[k].v)) k++; const e = !T[k] || !T[k].v; if (T[k]) T[k].v = 0; const p = at(rt, tk.a, s); tk = e ? null : { a: tk.a, k: k + 1 }; return p;
       }, C);
       // mem…: broj bajtova → broj elemenata
+      // matrica: redci su polja unutar polja, a u memoriji stoje jedan iza drugoga
+      const flat = (x, w) => { const v = chp(rt, x, w), row = c => c && c.t && c.t.ptrType === 'array' && c.v && Array.isArray(c.v.target); if (!row(v.target[0])) return x; const T = [], go = c => { if (row(c)) c.v.target.forEach(go); else T.push(c); }; v.target.slice(v.position || 0).forEach(go); return { v: { target: T, position: 0 } }; };
       const cnt = (x, n, w) => { const T = chp(rt, x, w).target, k = x.v.position || 0; if (!T[k]) return 0; if (T[k].t.type !== 'primitive') return Math.round(n.v / 8); const z = Math.round(n.v / rt.getSizeByType(T[k].t)); if (k + z > T.length) rt.raiseException(w + ': izlaz izvan polja duljine ' + T.length); return z; };
-      def(rt, 'memset', (r, _, a, c, n) => { const z = cnt(a, n, 'memset'), T = a.v.target, k = a.v.position || 0, b = c.v & 255; for (let i = k; i < k + z; i++) { const t = T[i].t; if (t.type !== 'primitive') { if (b) rt.raiseException('memset: samo vrijednost 0'); T[i].v = rt.nullPointerValue || T[i].v; continue; } const s = rt.getSizeByType(t); T[i].v = rt.isFloatType(t) ? (b ? NaN : 0) : s === 1 ? (b > 127 && !/unsigned|bool/.test(t.name) ? b - 256 : b) : s === 4 ? (b * 0x01010101) | 0 : b === 255 ? -1 : b * 0x01010101; } return a; }, V);
-      const cp = w => (r, _, a, b, n) => { const z = cnt(b, n, w); cnt(a, n, w); const vs = b.v.target.slice(b.v.position || 0, (b.v.position || 0) + z).map(x => x.v); vs.forEach((x, i) => { a.v.target[(a.v.position || 0) + i].v = x; }); return a; };
+      def(rt, 'memset', (r, _, a0, c, n) => { const a = flat(a0, 'memset'), z = cnt(a, n, 'memset'), T = a.v.target, k = a.v.position || 0, b = c.v & 255; for (let i = k; i < k + z; i++) { const t = T[i].t; if (t.type !== 'primitive') { if (b) rt.raiseException('memset: samo vrijednost 0'); T[i].v = rt.nullPointerValue || T[i].v; continue; } const s = rt.getSizeByType(t); T[i].v = rt.isFloatType(t) ? (b ? NaN : 0) : s === 1 ? (b > 127 && !/unsigned|bool/.test(t.name) ? b - 256 : b) : s === 4 ? (b * 0x01010101) | 0 : b === 255 ? -1 : b * 0x01010101; } return a0; }, V);
+      const cp = w => (r, _, a0, b0, n) => { const a = flat(a0, w), b = flat(b0, w), z = cnt(b, n, w); cnt(a, n, w); const vs = b.v.target.slice(b.v.position || 0, (b.v.position || 0) + z).map(x => x.v); vs.forEach((x, i) => { a.v.target[(a.v.position || 0) + i].v = x; }); return a0; };
       def(rt, 'memcpy', cp('memcpy'), V); def(rt, 'memmove', cp('memmove'), V);
       def(rt, 'memcmp', (r, _, a, b, n) => { const z = cnt(a, n, 'memcmp'); for (let i = 0; i < z; i++) { const x = a.v.target[(a.v.position || 0) + i].v, y = (b.v.target[(b.v.position || 0) + i] || {}).v; if (x !== y) return rt.val(I, x < y ? -1 : 1); } return rt.val(I, 0); }, I);
     },
@@ -108,6 +110,7 @@ if (typeof importScripts === 'function') (function () {
       def(rt, '__zblm', (r, _, x) => rt.val(rt.longTypeLiteral, x.v ? -9223372036854775808 : 9223372036854775807), rt.longTypeLiteral);
       // snprintf(s, n, "%d", x): kao sprintf, ali najviše n - 1 znakova
       def(rt, 'snprintf', (r, _, s, n, ...a) => {
+        if (!n.v && (!s.v || !Array.isArray(s.v.target))) return rt.val(rt.intTypeLiteral, rt.getStringFromCharArray(self.__zbFmtC(...a)).length); // snprintf(NULL, 0, …): samo duljina
         const T = chp(rt, s, 'snprintf').target, k = s.v.position || 0, b = self.__zbFmtC(...a);
         const t = rt.getStringFromCharArray(b), z = t.slice(0, Math.max(0, n.v - 1)); if (n.v > 0) { if (k + z.length >= T.length) rt.raiseException('snprintf: tekst ne stane u polje od ' + T.length + ' znakova'); [...z].forEach((c, i) => { T[k + i].v = c.charCodeAt(0); }); T[k + z.length].v = 0; }
         return rt.val(rt.intTypeLiteral, t.length);

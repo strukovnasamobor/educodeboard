@@ -1523,5 +1523,18 @@ self.ZRj = {
   "Ime ¤ nije definirano.": "The name ¤ is not defined.",
   "get nad vrijednosti koja nije pair ili tuple": "get on a value that is not a pair or tuple",
   "vrijednost u vitičastim zagradama najprije spremi u varijablu": "store the value in braces in a variable first",
-  "funkcija ¤ prima matrice s različitim brojem stupaca, a u C-u i C++-u je broj stupaca parametra stalan": "function ¤ receives matrices with different numbers of columns, but in C and C++ the number of columns of a parameter is fixed"
+  "funkcija ¤ prima matrice s različitim brojem stupaca, a u C-u i C++-u je broj stupaca parametra stalan": "function ¤ receives matrices with different numbers of columns, but in C and C++ the number of columns of a parameter is fixed",
+  "clamp s funkcijom usporedbe": "clamp with a comparison function",
+  "inner_product s vlastitim funkcijama": "inner_product with custom functions",
+  "is_permutation s funkcijom usporedbe": "is_permutation with a comparison function",
+  "clamp s funkcijom usporedbe se ne prevodi": "clamp with a comparison function is not translated",
+  "inner_product s vlastitim funkcijama se ne prevodi": "inner_product with custom functions is not translated",
+  "is_permutation s funkcijom usporedbe se ne prevodi": "is_permutation with a comparison function is not translated",
+  "inserter se prevodi samo na kraj vectora ili u skup": "inserter is translated only at the end of a vector or into a set",
+  "ovakav erase nad tekstom se ne prevodi": "this kind of erase on text is not translated",
+  "¤ dvaju skupova u vector se ne prevodi: rezultat spremi u set": "¤ of two sets into a vector is not translated: store the result in a set",
+  "poravnaj traži vrijednost i širinu": "align needs a value and a width",
+  "poravnaj: znak popune mora biti zadan u navodnicima": "align: the fill character must be given in quotes",
+  "setfill prima samo jedan znak": "setfill takes only one character",
+  "vrijednost, širina": "value, width"
 };

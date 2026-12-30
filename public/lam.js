@@ -105,7 +105,26 @@ function retOf(code, l, PT, lim) {
 }
 
 /* ---------- priprema ---------- */
+// dva iteratora odjednom i imena ugrađenih funkcija kao argumenti:
+//   auto p = minmax_element(a, b);  → auto p_first = min_element(a, b); auto p_second = __zbmaxl(a, b);   (p.first → p_first)
+//   transform(…, ::toupper) → transform(…, [](char zc) { return (char)toupper(zc); })
+function stl(code) {
+  if (!/\b(?:minmax_element|equal_range|toupper|tolower|is(?:digit|alpha|alnum|space|upper|lower|punct))\b/.test(code)) return code;
+  let m = mask(code); const put = (a, b, t) => { code = code.slice(0, a) + t + code.slice(b); m = mask(code); };
+  for (let g = 0; g < 60; g++) {
+    const x = /\b(?:const\s+)?(?:auto|pair\s*<[^;=(){}]*>)\s*&?\s*(?:(\w+)|\[\s*(\w+)\s*,\s*(\w+)\s*\])\s*=\s*(?:std\s*::\s*)?(minmax_element|equal_range)\s*\(/.exec(m); if (!x) break;
+    const o = x.index + x[0].length - 1, z = endOf(m, o), A = code.slice(o, z + 1), F = x[4] === 'equal_range' ? ['lower_bound', 'upper_bound'] : ['min_element', '__zbmaxl'], n1 = x[2] || x[1] + '_first', n2 = x[3] || x[1] + '_second', e = scopeEnd(m, z + 1);
+    if (x[1]) { const B = code.slice(z + 1, e), M = mask(B); let r = '', k = 0; for (const y of M.matchAll(new RegExp('(?<![\\w.])' + x[1] + '\\s*\\.\\s*(first|second)\\b', 'g'))) { r += B.slice(k, y.index) + x[1] + '_' + y[1]; k = y.index + y[0].length; } code = code.slice(0, z + 1) + r + B.slice(k) + code.slice(e); m = mask(code); }
+    put(x.index, z + 1, 'auto ' + n1 + ' = ' + F[0] + A + '; auto ' + n2 + ' = ' + F[1] + A.replace(/\s*\n\s*/g, ' '));
+  }
+  for (const x of [...m.matchAll(/([,(]\s*)(?:\(\s*int\s*\(\s*\*\s*\)\s*\(\s*int\s*\)\s*\)\s*)?(?:(?:std)?\s*::\s*)?(toupper|tolower|is(?:digit|alpha|alnum|space|upper|lower|punct))(?=\s*[,)])/g)].reverse()) {
+    if (sig(m, x[2]) || !/\b(?:transform|count_if|find_if|find_if_not|all_of|any_of|none_of|remove_if|replace_if|copy_if|partition|stable_partition|for_each)\s*\($/.test(m.slice(0, startOf(m + ' ', x.index) || 0).replace(/[\s\S]*(?=\b\w+\s*\($)/, '')) && !/\b(?:transform|\w+_if|\w+_of|find_if_not|partition|stable_partition)\s*\([^;]*$/.test(m.slice(0, x.index + 1))) continue;
+    put(x.index, x.index + x[0].length, x[1] + (x[2][0] === 't' ? '[](char zc) { return (char)' + x[2] + '(zc); }' : '[](char zc) { return ' + x[2] + '(zc) != 0; }'));
+  }
+  return code;
+}
 function prep(code, run) {
+  code = stl(code);
   if (!need(code)) return code; let m = mask(code); const put = (a, b, t) => { code = code.slice(0, a) + t + code.slice(b); m = mask(code); };
   // int (*f)(int) → function<int(int)> f
   for (let g = 0; g < 60; g++) {
@@ -141,7 +160,7 @@ function prep(code, run) {
 const topOf = (m, i) => { let d = 0, t = 0; for (let k = 0; k < i; k++) { const c = m[k]; if (c === '#' && !d) { while (k < i && m[k] !== '\n') k++; t = k + 1; continue; } if (OP[c]) d++; else if (CL[c]) { d--; if (!d && c === '}') t = k + 1; } else if (c === ';' && !d) t = k + 1; } while (t < i && /\s/.test(m[t])) t++; return t; };
 
 /* ---------- svođenje na obične funkcije ---------- */
-const ALG = /^(?:sort|stable_sort|partial_sort|nth_element|min_element|max_element|minmax_element|count_if|find_if|find_if_not|accumulate|copy_if|remove_if|replace_if|for_each|all_of|any_of|none_of|transform|partition|stable_partition|generate|is_sorted|lower_bound|upper_bound|binary_search|unique|merge|inner_product|partial_sum|adjacent_find|adjacent_difference|max|min|qsort|equal)$/;
+const ALG = /^(?:sort|stable_sort|partial_sort|nth_element|min_element|max_element|minmax_element|count_if|find_if|find_if_not|accumulate|copy_if|remove_if|replace_if|for_each|all_of|any_of|none_of|transform|partition|stable_partition|generate|is_sorted|lower_bound|upper_bound|binary_search|unique|merge|inner_product|partial_sum|adjacent_find|adjacent_difference|max|min|qsort|equal|set_union|set_intersection|set_difference|set_symmetric_difference|includes|is_permutation|__zbmaxl)$/;
 function lower(code) {
   code = prep(code); if (!hasL(code) && !/\bfunction\s*</.test(code)) return code;
   let m = mask(code); const put = (a, b, t) => { code = code.slice(0, a) + t + code.slice(b); m = mask(code); };
@@ -266,7 +285,7 @@ const split = (m, a, z) => { const A = []; let d = 0, s = a; for (let k = a; k <
 if (self.ZTranslate && self.ZTranslate.translate) {
   const t0 = self.ZTranslate.translate, MEM = new Map(), nrm = s => String(s).replace(/\s+$/, ''), L0 = l => (l === 'ps' ? 'pseudo' : l), KL = self.ZKlase; if (KL && KL.forget) { const f = KL.forget; KL.forget = () => { f(); MEM.clear(); }; }
   self.ZTranslate.translate = Object.assign(function (code, F, G, ...r) {
-    const a = L0(F), b = L0(G); if (a === b) return t0(code, F, G, ...r); const c = String(code), p = a === 'cpp' && (need(c) || CV.test(c)) ? low(c) : c;
+    const a = L0(F), b = L0(G); if (a === b) return t0(code, F, G, ...r); const c = String(code), cs = a === 'cpp' ? stl(c) : c, p = a === 'cpp' && (need(cs) || CV.test(cs)) ? low(cs) : cs;
     const src = a === 'cpp' ? (p !== c || hasL(c) ? c : undefined) : MEM.get(a + '\u0001' + nrm(c)); if (src === undefined && !(a === 'cpp' && b === 'c' && /\bclass\b|\bstruct\b/.test(c) && hasL(c))) return t0(code, F, G, ...r); if (b === 'cpp') return src;
     let t = a === 'cpp' ? t0(p, 'cpp', G, ...r) : t0(code, F, G, ...r); if (b === 'c') { const u = adr(t); if (src === undefined && u === t) return t; t = u; } if (src === undefined) { MEM.set(b + '\u0001' + nrm(t), c); return t; } if (MEM.size > 200) MEM.clear(); MEM.set(b + '\u0001' + nrm(t), src); return t;
   }, t0);

@@ -73,6 +73,29 @@ function down(src, b) {
   const blockEnd = i => { let d = 0; for (let k = i; k < m.length; k++) { if (OPN[m[k]]) d++; else if (CLS[m[k]] && --d < 0) return k; } return m.length; }, OPN = { '(': 1, '[': 1, '{': 1 }, CLS = { ')': 1, ']': 1, '}': 1 };
   const stmtEnd = i => { let d = 0; for (let k = i; k < m.length; k++) { if (OPN[m[k]]) d++; else if (CLS[m[k]]) { if (--d < 0) return k; } else if (m[k] === ';' && !d) return k; } return m.length; };
   const indAt = i => (code.slice(code.lastIndexOf('\n', i - 1) + 1).match(/^[ \t]*/) || [''])[0];
+  // set<int> a = {1, 2}, b = {3}; → svaka varijabla u svojoj naredbi
+  for (let g = 0, at = 0; g < 300; g++) {
+    const re = RX('(?<=(?:^|[;{}])\\s*)(' + ALT + ')\\s+(?=' + ID + '[\\p{L}_])', 'gmu'); re.lastIndex = at; const x = re.exec(m); if (!x) break; at = x.index + x[0].length; const e = stmtEnd(at), S = code.slice(at, e), M = m.slice(at, e); if (m[e] !== ';' || !/[=({]/.test(M)) continue;
+    let d = 0; const C = []; for (let k = 0; k < M.length; k++) { if (/[({[]/.test(M[k])) d++; else if (/[)}\]]/.test(M[k])) d--; else if (M[k] === ',' && !d) C.push(k); } if (!C.length) continue;
+    const P = [...C, S.length].map((k, i) => S.slice(i ? C[i - 1] + 1 : 0, k).trim()); cut(at, e, P.join(';\n' + indAt(x.index) + x[1] + ' ')); }
+  // cijela mapa ili skup kao raspon: vector<T> w(s.begin(), s.end()), copy(s.begin(), s.end(), back_inserter(w)), set_union(a.begin(), a.end(), …) → petlja
+  for (let g = 0; g < 200; g++) {
+    const full = q => { const y = /^\s*([\w.\[\]>-]+?)\s*(\.|->)\s*c?begin\s*\(\s*\)\s*,\s*\1\s*\2\s*c?end\s*\(\s*\)/.exec(q); return y; };
+    let did = false;
+    for (const x of m.matchAll(/(?<![\w.>:])(?:(vector\s*<[^;{}()=]*>)\s+(\w+)|(?:std\s*::\s*)?(copy|set_union|set_intersection|set_difference|set_symmetric_difference))\s*\(/g)) {
+      const o = x.index + x[0].length - 1, z = endOf(m, o), af = m.slice(z + 1).match(/^\s*;/), y = full(code.slice(o + 1, z)); if (!af || !y) continue; const at = o + 1 + y.index + y[0].search(/\S/), k1 = ty(y[1], at), rest = code.slice(o + 1 + y[0].length, z); if (!k1) continue;
+      const d = DS.get(k1), v = (b => { let r = b, k = 2; while (new RegExp('\\b' + r + '\\b').test(m)) r = b + k++; return r; })(d.mp ? 'p' : 'x'), el = d.mp ? '{' + v + '.first, ' + v + '.second}' : v, ind = indAt(x.index); let L;
+      if (x[1]) { if (rest.trim()) continue; L = [x[1] + ' ' + x[2] + ';', 'for (auto ' + v + ' : ' + y[1] + ') ' + x[2] + '.push_back(' + el + ');']; }
+      else {
+        const y2 = x[3] === 'copy' ? null : full(rest.replace(/^\s*,/, '')), ds = (y2 ? rest.replace(/^\s*,/, '').slice(y2[0].length) : rest), t = /^\s*,\s*(?:(back_inserter)\s*\(\s*([\w.\[\]]+)\s*\)|inserter\s*\(\s*([\w.\[\]]+)\s*,[^,]*\))\s*$/.exec(ds); if (!t || x[3] !== 'copy' && (!y2 || d.mp || !ty(y2[1], at))) continue;
+        const w = t[2] || t[3], S = !!ty(w, at), add = S ? w + '.insert(' + el + ');' : w + '.push_back(' + el + ');', lp = (s, c) => 'for (auto ' + v + ' : ' + s + ') ' + (c ? 'if (' + c + ') ' : '') + add, B = y2 && y2[1], has = q => q + '.count(' + v + ') > 0', no = q => q + '.count(' + v + ') == 0';
+        if (/^set_(?:union|sym)/.test(x[3]) && !S) fail(x.index, x[3] + ' dvaju skupova u vector se ne prevodi: rezultat spremi u set');
+        L = x[3] === 'copy' || x[3] === 'set_union' ? [lp(y[1]), ...(B ? [lp(B)] : [])] : x[3] === 'set_intersection' ? [lp(y[1], has(B))] : x[3] === 'set_difference' ? [lp(y[1], no(B))] : [lp(y[1], no(B)), lp(B, no(y[1]))];
+      }
+      cut(x.index, z + 1 + af[0].length, L.join('\n' + ind)); did = true; break;
+    }
+    if (!did) break;
+  }
   // iterator iz find(): it->second je m[k]
   for (let g = 0; g < 500; g++) {
     const x = [...m.matchAll(/\b(?:const\s+)?auto\s*(?:const\s*)?&?\s*(\w+)\s*=\s*([^;=]*?)(\.|->)\s*find\s*\(/g)].find(x => { const p = x.index + x[0].indexOf(x[2], x[0].indexOf('=')); return ty(x[2], p); }); if (!x) break;
@@ -278,6 +301,8 @@ function up(code, l, DS, NM0) {
   if (CS) { const I = ['System.Collections.Generic', ...(use.has('Linq') || /\.(?:ToList|First|Last)\(\)/.test(code) ? ['System.Linq'] : [])].filter(n => !code.includes('using ' + n + ';')); if (I.length) code = /^using System;\n/m.test(code) ? code.replace(/^using System;\n(?:using System\.[^\n]*\n)*/m, w => w + I.map(n => 'using ' + n + ';\n').join('')) : I.map(n => 'using ' + n + ';\n').join('') + code; }
   if (PY) { if (/\bcopy\./.test(code)) { if (!/^import copy$/m.test(code)) code = 'import copy\n' + code; } else code = code.replace(/^import copy\n+/m, ''); }
   if (CP) { const I = [...new Set(L.map(d => d.kind))].filter(k => !new RegExp('#\\s*include\\s*<' + k + '>').test(code)), x = [...code.matchAll(/^#\s*include[^\n]*\n/gm)].pop(); if (x) code = code.slice(0, x.index + x[0].length) + I.map(k => '#include <' + k + '>\n').join('') + code.slice(x.index + x[0].length); if (!/\bvector\s*</.test(code)) code = code.replace(/^#\s*include\s*<vector>\n/m, ''); }
+  // metode pomoćnih klasa ispisane izvan klase (kad program ima prototipove funkcija)
+  if (CP) code = code.replace(/^[^\n;{}=]*::zb[a-z]+_\d+\([^\n]*\n\{\n(?:[ \t][^\n]*\n|\n)*\}\n\n?/gm, '');
   if (/zb[a-z]+_\d+\(/.test(code)) fail('dio programa s mapom se ne prevodi u ' + LN[l]);
   return code.replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '');
 }

@@ -15,13 +15,14 @@ self.ZPom = {};
   // pomoćne funkcije za tekst (C++ i pseudokod; u C-u s oznakom _string_)
   const TXT = new Map(P(`velika_slova=upper_case mala_slova=lower_case dio=part_of nadji=text_find bez_razmaka=trim_spaces zamijeni=text_replace broj_pojava=count_text pocinje_s=begins_with zavrsava_s=finishes_with
     obrnuto=reversed_text podijeli=split_text rijeci=split_words spoji=join_text samo_znamenke=only_digits samo_slova=only_letters veliko_slovo=upper_letter malo_slovo=lower_letter decimale=with_decimals
-    dopuni=pad_text tekst=to_text postaviZnak=setChar obrezi=trim_text naziv=name_of`));
+    dopuni=pad_text tekst=to_text postaviZnak=setChar obrezi=trim_text naziv=name_of dio_teksta=text_part bez_znakova=without_chars bez_ponavljanja=without_repeats`));
   const CTX = new Map(P('zbroj=concat cijeli=integer decimalni=decimal ponovi=repeat decimale=with_decimals znak=character'));
   // funkcije koje zamjenjuju naredbe iz <algorithm> i spremnike: pri povratku su obične funkcije, pa se prevode samo u jednom smjeru
   const ALG = new Map(P(`binarno_trazi=binary_find dio=part_of donja_granica=lower_limit gornja_granica=upper_limit izbaci_ako=remove_matching izbaci_jednake=remove_equal izbaci_ponovljene=remove_repeated manji_red=less_in_order
     mjesto_najmanjeg=index_of_min mjesto_najveceg=index_of_max nijedan=none_match obrnuta_kopija=reversed_copy okreni=reverse_part podijeli=split_part postoji=any_match prebroji=count_equal prebroji_ako=count_matching
     prethodna_permutacija=previous_order pronadi=find_value pronadi_ako=find_matching pronadi_ako_nije=find_not_matching rotiraj=rotate_part sljedeca_permutacija=next_order sortiraj_umetanjem=insertion_sort sortirano=is_ordered
-    susjedni_jednaki=equal_neighbours svi=all_match zbroji=sum_of jednaki=are_equal brojSKljucem=countWithKey dodajPoKljucu=addByKey izaKljuca=afterKey izbrisiKljuc=eraseKey nadiKljuc=findKey prviSKljucem=firstWithKey dodajPoPrioritetu=addByPriority dodajPoRedu=addInOrder`));
+    susjedni_jednaki=equal_neighbours svi=all_match zbroji=sum_of jednaki=are_equal brojSKljucem=countWithKey dodajPoKljucu=addByKey izaKljuca=afterKey izbrisiKljuc=eraseKey nadiKljuc=findKey prviSKljucem=firstWithKey dodajPoPrioritetu=addByPriority dodajPoRedu=addInOrder
+    nzd=greatest_divisor nzv=least_multiple skalarni_umnozak=dot_product isti_elementi=same_elements sadrzi_sve=contains_all mjesto_zadnjeg_najveceg=index_of_last_max`));
   const LOC = new Map(P('naziv=name vrijednost=value preskoci=skip ima=has od=start ispred=before kap=cap novo=fresh novi=fresh rez=result pom=temp uneseno=entered'));
   const VEC = new Map(P('dodaj=add umetni_sve=insert_all umetni=insert izbaci_raspon=remove_range izbaci=remove velicina=resize oslobodi=free od=from novi=new kopija=copy pridruzi=assign preseli=move unisti=destroy kopiraj=copy_from preuzmi=take_over uzmi=take isprazni=clear rezerviraj=reserve makni=pop prazan=empty popis=list'));
   const MAP = new Map(P('velicina=size ima=has citaj=get dohvati=at element=element postavi=set dodaj=add izbaci=remove isprazni=clear kljuc=key vrijednost_ref=value_ref vrijednost=value promijeni=change prvi=first zadnji=last mjesto=index'));

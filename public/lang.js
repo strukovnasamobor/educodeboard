@@ -489,6 +489,8 @@ const PFN = {
   sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, atan2: Math.atan2,
   exp: Math.exp, log: Math.log, log10: Math.log10, log2: Math.log2, sqr: x => x * x,
   // min(a), max(a): i nad cijelim poljem
+  // poravnaj(x, 6): razmaci ispred do širine 6; -6: razmaci iza; treći argument je znak popune
+  poravnaj: (x, n, c = ' ') => { const s = typeof x === 'boolean' ? (x ? 'istina' : 'laž') : String(x); return n < 0 ? s.padEnd(-n, c) : s.padStart(n, c); },
   // decimale(x, 2): tekst broja s točno 2 decimale
   decimale: (x, n = 2) => Number(x).toFixed(n),
   // kod_znaka("A"): 65; obrnuto je znak(65)

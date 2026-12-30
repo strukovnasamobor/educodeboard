@@ -2987,7 +2987,7 @@ function varTypes(lang, code) {
   let c = code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, m => '"' + ' '.repeat(Math.max(0, m.length - 2)) + '"');
   c = lang === 'py' ? c.replace(/#.*$/gm, m => ' '.repeat(m.length)) : c.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '));
   // int (*p)[3], T (&m)[R][S]: tip se piše kao u C++-u, bez imena
-  if (lang === 'c' || lang === 'cpp') c = c.replace(/(?<![\w)\]>.])((?:const\s+)?(?:(?:unsigned|signed|long|short)\s+)*[A-Za-z_]\w*)(\s*)\((\s*)([*&])(\s*)(\w+)(\s*)\)(\s*)((?:\[[^\[\]]*\]\s*)+)/g, (w, t, a, b, s, d, n, e, g, r) => { if (/^(return|else|case|sizeof|if|while|for|switch|do|and|or|not)$/.test(t)) return w; ROW.set(n, t.replace(/^const\s+/, '').replace(/\s+/g, ' ') + ' (' + s + ')' + r.replace(/\s+/g, '')); return t + a + ' ' + b + s + d + n + e + ' ' + g + r; });
+  if (lang === 'c' || lang === 'cpp') c = c.replace(/(?<![\w)\]>.])((?:const\s+)?(?:(?:unsigned|signed|long|short)\s+)*[A-Za-z_]\w*)(\s*)\((\s*)([*&])(\s*)(\w+)(\s*(?:\[[^\[\]]*\]\s*)?)\)(\s*)((?:\[[^\[\]]*\]\s*)+)/g, (w, t, a, b, s, d, n, e, g, r) => { if (/^(return|else|case|sizeof|if|while|for|switch|do|and|or|not)$/.test(t)) return w; ROW.set(n, t.replace(/^const\s+/, '').replace(/\s+/g, ' ') + ' (' + s + e.trim() + ')' + r.replace(/\s+/g, '')); return e.trim() && !/\n/.test(e + g) ? t + a + '  ' + ' '.repeat((e + g).length - e.trim().length) + b + s + d + n + e.trim() + r : t + a + ' ' + b + s + d + n + e + ' ' + g + r; });
   if (lang === 'ps') c = c.replace(/(?<![\p{L}\p{N}_])(?:(?:pozitivni|mali|veliki)[ \t]+)+(?:cijeli|znak)(?![\p{L}\p{N}_])/gu, w => w.replace(/[ \t]+/g, '_'));
   const MAIN = /^(main|Main)$/;
   // konstante: const int, final int, konstanta cijeli

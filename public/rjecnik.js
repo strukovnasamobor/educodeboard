@@ -1543,5 +1543,9 @@ self.ZRj = {
   "pokazivač ¤ ne pokazuje ni na jednu matricu": "pointer ¤ does not point to any matrix",
   "usporedba pokazivača ¤ na retke različitih matrica ne prevodi se u ovaj jezik": "comparing the pointer ¤ to rows of different matrices is not translated into this language",
   "više pokazivača na retke u istoj deklaraciji ne prevodi se u ovaj jezik": "several row pointers in one declaration are not translated into this language",
-  "polje pokazivača na retke matrice ne prevodi se": "an array of pointers to matrix rows is not translated"
+  "polje pokazivača na retke matrice ne prevodi se": "an array of pointers to matrix rows is not translated",
+  "ovakva usporedba pokazivača ¤ ne prevodi se u ovaj jezik": "this kind of comparison of the pointer ¤ is not translated into this language",
+  "petlja po polju pokazivača na retke ne prevodi se": "a loop over an array of row pointers is not translated",
+  "promjena varijable unutar indeksa polja pokazivača ¤ ne prevodi se": "changing a variable inside the index of the pointer array ¤ is not translated",
+  "ovakav argument za polje pokazivača ¤ ne prevodi se": "this kind of argument for the pointer array ¤ is not translated"
 };

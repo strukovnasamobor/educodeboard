@@ -476,11 +476,13 @@ function py2js(src) {
     const strs = [];
     let e = expr.replace(/([fF]?)("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g, (m, f, str) => {
       if (f) {
-        const body = str.slice(1, -1).replace(/`/g, '\\`').replace(/\{((?:[^{}:[\]]|\[[^\]]*\])+)(?::((?:[^{}]|\{[^{}]*\})*))?\}/g, (x, v, sp) => '${' + pyPrec(E(v), sp) + '}');
+        const body = str.slice(1, -1).replace(/`/g, '\\`').replace(/\{((?:[^{}:[\]]|\[(?:[^[\]]|\[(?:[^[\]]|\[[^[\]]*\])*\])*\])+)(?::((?:[^{}]|\{[^{}]*\})*))?\}/g, (x, v, sp) => '${' + pyPrec(E(v), sp) + '}');
         strs.push('`' + body + '`');
       } else strs.push(str);
       return '\u0001' + (strs.length - 1) + '\u0001';
     });
+    // c is a, c is not a
+    e = e.replace(/(?<=[\w)\]\u0001]\s+)is\s+not(?=\s+[\w(\[\u0001-])/g, '!=').replace(/(?<=[\w)\]\u0001]\s+)is(?=\s+[\w(\[\u0001-])/g, '==');
     // "%.2f" % x, "{:.2f}".format(x), format(x, ".2f") → predložak s .toFixed(2)
     const un = x => x.replace(/\u0001(\d+)\u0001/g, (y, i) => strs[i]), tpl = parts => { strs.push('`' + parts.join('') + '`'); return '\u0001' + (strs.length - 1) + '\u0001'; };
     const raw = i => (/^`/.test(strs[i]) ? null : strs[i].slice(1, -1).replace(/`/g, '\\`').replace(/\$\{/g, '\\${')), P1 = '\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\)';
@@ -5413,5 +5415,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-01d' };
+self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-01e' };
 })();

@@ -1775,6 +1775,13 @@ function cppPre(code) {
     && !/\b(?:swap|min|max)\s*\([^()]*\)\s*\{/.test(code);
   const m = maskC(code); let r = code, eds = self.__zbLibPre(code, m);
   // string(…) kao izraz
+  // int(x), char('0' + n), double(a) / b: pretvorba zapisana kao poziv funkcije → (int)(x)
+  for (const x of m.matchAll(/(?<![\w.:])(int|double|float|char|bool|long|short|unsigned)(\s*)\((?!\s*[*&]*\s*\w*\s*\)\s*\(|\s*\*)/g)) {
+    const p = m.slice(Math.max(0, x.index - 30), x.index).replace(/\s+$/, '');
+    if (!/(?:[=(,+*\/%?:!|&^~\[]|[^-]>|<<|<=|\W-|[^-]-|\breturn|\bcase|\w\s*<)$/.test(p) || /(?:function|\w)\s*<$/.test(p) && !/\s<$/.test(p) || /(?:unsigned|signed|long|short|const)$/.test(p)) continue;
+    if (x[1] === 'bool') { let d = 0, c = x.index + x[0].length - 1; for (; c < m.length; c++) { if (m[c] === '(') d++; else if (m[c] === ')' && --d === 0) break; } if (c < m.length) eds.push([x.index, x.index + x[0].length, '(0 != ('], [c, c + 1, '))']); continue; }
+    eds.push([x.index, x.index + x[0].length, '(' + x[1] + ')(' + (/^\s*\)/.test(m.slice(x.index + x[0].length)) ? '0' : '')]);
+  }
   for (const x of m.matchAll(/\bstring(?=\s*\()/g)) if (!/(?:^|[^<])<\s*$|<[\w\s]*,\s*$|::\s*$/.test(m.slice(Math.max(0, x.index - 40), x.index))) eds.push([x.index, x.index + 6, '__zbstr']);
   // main(void) → main()
   for (const x of m.matchAll(/(\b\w+\s*\(\s*)(void)(?=\s*\)\s*[;{])/g)) { const p = x.index + x[1].length; eds.push([p, p + 4, '    ']); }
@@ -2499,7 +2506,7 @@ function jChars(js, code) {
       case 'Literal': return typeof n.value === 'string' ? (n.raw[0] === "'" && n.value.length === 1 ? 'char' : 'str') : typeof n.value === 'number' ? 'num' : '';
       case 'TemplateLiteral': return 'str';
       case 'Identifier': return vt[n.name] || '';
-      case 'MemberExpression': { if (n.computed) { const o = ty(n.object); return o === 'str' ? 'char' : o.endsWith('[]') ? o.slice(0, -2) : ''; } return /^(length|Count)$/.test(n.property.name) ? 'num' : vt[n.property.name] || ''; }
+      case 'MemberExpression': { if (n.computed) { const o = ty(n.object); return o === 'str' ? 'char' : o === '?' ? '?' : o.endsWith('[]') ? o.slice(0, -2) : ''; } return /^(length|Count)$/.test(n.property.name) ? 'num' : vt[n.property.name] || ''; }
       case 'CallExpression': {
         const c = n.callee; if (c.type === 'Identifier') return /^(__int|__ord)$/.test(c.name) ? 'num' : vt[c.name] || '';
         if (c.type !== 'MemberExpression' || c.computed) return '';
@@ -2529,8 +2536,8 @@ function jChars(js, code) {
       if (/^[-*\/%]$/.test(p)) { if (cq(a)) o(a); if (cq(b)) o(b); } else if (cq(a) && cq(b) && !(ch(a) && ch(b)) && /[<>=]/.test(p)) { o(a); o(b); } else if (p === '+' && (ch(a) && (num(b) || ch(b)) || ch(b) && num(a)) || /^([<>]=?|[!=]==?)$/.test(p) && (ch(a) && num(b) || ch(b) && num(a))) { if (ch(a)) o(a); if (ch(b)) o(b); }
     } else if (n.type === 'MemberExpression' && n.computed && ch(n.property)) o(n.property);
     else if (n.type === 'CallExpression' && (n.callee.type === 'Identifier' && n.callee.name === '__int' || n.callee.type === 'MemberExpression' && n.callee.property.name === 'fromCharCode')) { if (n.arguments[0] && ch(n.arguments[0])) o(n.arguments[0]); }
-    else if (n.type === 'VariableDeclarator' && n.init && n.id.type === 'Identifier' && vt[n.id.name] === 'num' && ch(n.init)) o(n.init);
-    else if (n.type === 'AssignmentExpression' && ty(n.left) === 'num' && ch(n.right)) o(n.right);
+    else if (n.type === 'VariableDeclarator' && n.init && n.id.type === 'Identifier' && vt[n.id.name] === 'num' && cq(n.init)) o(n.init);
+    else if (n.type === 'AssignmentExpression' && ty(n.left) === 'num' && cq(n.right)) o(n.right);
     else if (n.type === 'AssignmentExpression' && /^[-+]=$/.test(n.operator) && ch(n.left)) return '(' + gen(n.left) + ' = String.fromCharCode(__ord(' + gen(n.left) + ') ' + n.operator[0] + ' ' + (ch(n.right) ? '__ord(' + gen(n.right) + ')' : '(' + gen(n.right) + ')') + '))';
     else if (n.type === 'UpdateExpression' && ch(n.argument)) { const a = gen(n.argument), k = n.operator[0]; const u = '(' + a + ' = String.fromCharCode(__ord(' + a + ') ' + k + ' 1))'; return n.prefix || n.__st ? u : 'String.fromCharCode(__ord' + u + ' ' + (k === '+' ? '-' : '+') + ' 1)'; }
     else if (n.type === 'ExpressionStatement') n.expression.__st = 1; else if (n.type === 'ForStatement' && n.update) n.update.__st = 1;
@@ -4431,7 +4438,8 @@ function cppStructs(code) {
     // član bez ; na kraju: definicija ostaje pa prevoditelj javlja grešku na pravom mjestu
     if (bm.slice(bm.lastIndexOf(';') + 1).trim()) continue;
     for (const st of bm.split(';')) {
-      const f = st.trim().match(/^(?:const\s+)?(?:struct\s+)?((?:(?:unsigned|signed|long|short)\s+)*(?:std\s*::\s*)?\w+)\s+(.+)$/s); if (!f) continue;
+      // Cvor* s je isto što i Cvor *s
+      const f = st.trim().replace(/(\w)(\*)/, '$1 $2').match(/^(?:const\s+)?(?:struct\s+)?((?:(?:unsigned|signed|long|short)\s+)*(?:std\s*::\s*)?\w+)\s+(.+)$/s); if (!f) continue;
       for (const dcl of f[2].split(',')) {
         const v = dcl.trim().match(/^((?:\*\s*)*)(\w+)\s*((?:\[\s*\w+\s*\])*)$/); if (!v) continue;
         fields.push({ name: v[2], stars: (v[1].match(/\*/g) || []).length, type: f[1].replace(/\bstd\s*::\s*/, '').replace(/\s+/g, ' '), ptr: /\*/.test(v[1]), dims: [...v[3].matchAll(/\[\s*(\w+)\s*\]/g)].map(z => +z[1] || +(new RegExp('(?:\\bconst\\s+[\\w ]+?\\b' + z[1] + '\\s*=|#\\s*define\\s+' + z[1] + ')\\s*(\\d+)').exec(maskC(code)) || [])[1] || 1) });

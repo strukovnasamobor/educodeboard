@@ -6,8 +6,10 @@ function castCall(s, types, fn) {
   let out = '', i = 0, m;
   while ((m = re.exec(s))) {
     const st = re.lastIndex; let j = st;
+    // predznak i druga pretvorba ispred operanda: (int)-x, (double)!a, (int)(double)x
+    { const q = /^(?:(?:-(?!-)|\+(?!\+)|[!~]|\(\s*(?:unsigned\s+)?(?:int|long|short|byte|char|double|float|decimal|bool|boolean)\s*\))\s*)+(?=[\w(\u0001'"])/.exec(s.slice(j, j + 80)); if (q && /[\w(\u0001'"]/.test(s[j + q[0].length])) j += q[0].length; }
     if (s[j] === '(') { const e = close(j); if (e < 0) continue; j = e; }
-    else { const w = s.slice(j).match(/^[\w.]+/); if (!w) continue; j += w[0].length; }
+    else { const w = s.slice(j, j + 400).match(/^(?:\u0001\d+\u0001|'(?:[^'\\\n]|\\.)+'|"(?:[^"\\\n]|\\.)*"|[\w.]+)/); if (!w) continue; j += w[0].length; }
     { // (int)(p).x: članovi i indeksi vežu jače od pretvorbe
       for (;;) { if (s[j] === '(' || s[j] === '[') { const e = close(j); if (e < 0) break; j = e; continue; } const q = /^\.\w+/.exec(s.slice(j, j + 60)); if (!q) break; j += q[0].length; }
     }
@@ -75,6 +77,8 @@ function maskStrings(src) {
   };
   return { s: go(src), strs };
 }
+// Java: Math.rint zaokružuje polovice na parni broj
+if (!Math.rint) Math.rint = x => (Math.abs(x % 1) === 0.5 ? 2 * Math.round(x / 2) : Math.round(x));
 function java2js(src) {
   if (/\.\s*BYTES\b/.test(src)) src = src.replace(/"(?:[^"\\\n]|\\.)*"|\b(Integer|Short|Long|Double|Float|Character|Byte)\s*\.\s*BYTES\b/g, (w, t) => (t ? 'sizeof("' + ({ Integer: 'int', Character: 'char' }[t] || t.toLowerCase()) + '")' : w));
   const MS = maskStrings(stripComments(src));
@@ -130,8 +134,10 @@ function intDivs(js, ints, FT) {
         if (/^(size|nextInt|nextLong|parseInt|parseLong|compareTo|indexOf|lastIndexOf|__count|frequency)$/.test(m)) return true;
         return /^(get|getFirst|getLast|First|Last|Sum|getOrDefault|GetValueOrDefault|getValue)$/.test(m) ? isI(c.object) : ints.has(m);
       }
-      case 'BinaryExpression': return /^[-+*%\/]$/.test(n.operator) && isI(n.left) && isI(n.right);
-      case 'UnaryExpression': return /^[-+]$/.test(n.operator) && isI(n.argument);
+      case 'BinaryExpression': return (/^[-+*%\/]$/.test(n.operator) && isI(n.left) || /^(?:[&|^]|<<|>>>?)$/.test(n.operator) && isI(n.left)) && isI(n.right);
+      case 'AssignmentExpression': return isI(n.left);
+      case 'ParenthesizedExpression': return isI(n.expression);
+      case 'UnaryExpression': return /^[-+~]$/.test(n.operator) && isI(n.argument);
       case 'UpdateExpression': return isI(n.argument);
       case 'ConditionalExpression': return isI(n.consequent) && isI(n.alternate);
     }
@@ -464,7 +470,7 @@ function java2jsMasked(s) {
        .replace(/\(String\)\s*/g, '');
   s = s.replace(/\.length\s*\(\s*\)/g, '.length');
   // integer division
-  s = s.replace(new RegExp('\\b(\\w+)\\s*\\/=\\s*([^;]+);', 'g'), (m, v, e) => (ints.has(v) && !dbls.has(v) ? v + ' = Math.trunc(' + v + ' / (' + e + '));' : m));
+  s = s.replace(new RegExp('\\b(\\w+)\\s*\\/=\\s*((?:[^;()]|\\((?:[^;()]|\\([^;()]*\\))*\\))+)(?=[;)])', 'g'), (m, v, e) => (ints.has(v) && !dbls.has(v) ? v + ' = Math.trunc(' + v + ' / (' + e + '))' : m));
   self.__zbInts = { ints };
   // Java: split, replaceAll i matches primaju regularni izraz, a replace mijenja sva pojavljivanja
   if (typeof jTry === 'function' && XL === 'java') s = s.replace(/\.\s*(split|replaceAll|replaceFirst|replace)\s*\(/g, (m, f) => '.__j' + f + '(');
@@ -485,6 +491,8 @@ const PFN = {
   // min(a), max(a): i nad cijelim poljem
   // decimale(x, 2): tekst broja s točno 2 decimale
   decimale: (x, n = 2) => Number(x).toFixed(n),
+  // kod_znaka("A"): 65; obrnuto je znak(65)
+  kod_znaka: v => (typeof v === 'number' ? v : String(v ?? '').length ? String(v).charCodeAt(0) : 0),
   // duljina(a): broj elemenata polja ili znakova teksta
   duljina: v => (v == null ? 0 : v.length),
   // veličinaod(x): veličina u bajtovima kao u C-u (cijeli 4, decimalni 8, znak 1, logički 1, znakovi: broj znakova + 1);
@@ -684,8 +692,8 @@ function pyMul(e) {
     const c = e[k];
     if (OPEN.includes(c)) d++; else if (CLOSE.includes(c)) d--;
     let bound = false;
-    if (d === 0 && /[+\-,<>=!&|?:;]/.test(c)) {
-      const unary = (c === '-' || c === '+') && (!prev || /[+\-*/%,<>=!&|?:;(\[{]/.test(prev) || (/[eE]/.test(prev) && /\d$/.test(cur.trimEnd().slice(0, -1))));
+    if (d === 0 && /[+\-,<>=!&|?:;^]/.test(c)) {
+      const unary = (c === '-' || c === '+') && (!prev || /[+\-*/%,<>=!&|?:;(\[{^~]/.test(prev) || (/[eE]/.test(prev) && /\d$/.test(cur.trimEnd().slice(0, -1))));
       if (!unary && !(c === '!' && /[\w)\]]/.test(e[k + 1] || '') && !/[=]/.test(e[k + 1]))) bound = true;
       if (c === '!' && e[k + 1] !== '=') bound = false;
     }
@@ -892,10 +900,10 @@ function pStBrace(init, name, defs) {
 function pseudoStructs(src) { return new Map(pStructPre(src).defs.map(d => [d.name, { fields: d.fields }])); }
 function pParams(list) {
   return pSplitT(list).map(p => p.trim()).filter(Boolean).map(p => {
-    const m = p.match(new RegExp('^(?:(' + PTYW + ')\\s*)?(\\*\\s*)?(' + ID + ')\\s*(\\[\\s*\\])?$', 'iu'));
+    const m = p.match(new RegExp('^(?:(' + PTYW + ')\\s*)?(\\*\\s*)?(' + ID + ')\\s*((?:\\[[^\\[\\]]*\\]\\s*)+)?$', 'iu'));
     if (!m) return { name: p, type: null, arr: false };
     const bt = m[1] ? ptype(m[1]) : null;
-    return { name: m[3], type: bt && m[2] ? 'ptr:' + bt : bt, arr: !!m[4] };
+    return { name: m[3], type: bt && m[2] ? 'ptr:' + bt : bt, arr: !!m[4], k: m[4] ? m[4].split('[').length - 1 : 0 };
   });
 }
 // funkcije u pseudokodu: { ime: { ret: 'int' | 'void' | ..., params: [{ name, type }] } }
@@ -1132,6 +1140,9 @@ function pseudo2js(src) {
       else if (sa && isSt(sa[1]) && sa[3].trim().startsWith('{') && !sa[2] && /^st:/.test(types[sa[1]])) r = sa[1] + ' = ' + (pStBrace(sa[3], types[sa[1]].slice(3), defs) || '__new(' + JSON.stringify(types[sa[1]].slice(3)) + ')') + ';';
       // a[1] = {…}, u.t = {…}, p->t = {…}: tip određuje put do polja
       if (sa && sa[2] && sa[3].trim().startsWith('{')) { let y = types[sa[1]] || ''; for (const p of sa[2].match(/\[[^\[\]]*\]|(?:\.|->)\s*[\p{L}\p{N}_]+/gu) || []) { if (p[0] === '[') y = /^(?:arr|ptr):/.test(y) ? y.slice(4) : ''; else { const D = defs.find(d => 'st:' + d.name === y.replace(/^ptr:/, '')), f = D && D.fields.find(f => f.n === p.replace(/^(?:\.|->)\s*/, '')); y = f ? f.t : ''; } } const v = /^st:/.test(y) && pStBrace(sa[3], y.slice(3), defs); if (v) r = pExpr(sa[1] + sa[2]) + ' = ' + v + ';'; }
+      // znak u tekstu: s[i] = "x" (tekst se sastavlja iznova)
+      const ch1 = ia && ia[2] && ia[3] !== '/=' && (types[ia[1]] === 'string' || !types[ia[1]]) && /^\[((?:[^\[\]]|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*)\]$/.exec(ia[2].trim());
+      if (ch1 && !self.__zbTrP) { const v = ia[1], x = pExpr(ch1[1]); r = 'if (typeof ' + v + " === 'string') " + v + ' = ' + v + '.slice(0, ' + x + ') + (' + pExpr(ia[4]) + ') + ' + v + '.slice((' + x + ') + 1); else ' + r; }
       if (ia && (types[ia[1]] === 'int' && !ia[2] || types[ia[1]] === 'arr:int' && ia[2])) {
         const lhs = pExpr(ia[1] + (ia[2] || ''));
         r = ia[3] === '/=' ? lhs + ' = __ci(' + lhs + ' / (' + pExpr(ia[4]) + '));' : lhs + ' = __ci(' + pExpr(ia[4]) + ');';
@@ -1311,7 +1322,9 @@ function csTuples(s) {
       if (/\b(for|foreach|while|if|switch|catch|using|lock)$/.test(before)) continue;
       const c = bal(m, i); if (c < 0) continue;
       if (/^\s*=>/.test(m.slice(c + 1))) continue;
-      const ps = parts(m, i + 1, c); if (ps.length < 2) continue;
+      // a < b i a > b nisu zagrade tipa (samo List<int, int>( … ))
+      const mg = m.replace(/<(?=[^<>()]*(?:<[^<>()]*>[^<>()]*)*>\s*[([{])|>(?=\s*[([{])|[<>]/g, (x, k) => (x === '<' && /^<[\w\s,.<>\[\]?]*>\s*[([{]/.test(m.slice(k, k + 200)) || x === '>' && /<[\w\s,.<>\[\]?]*$/.test(m.slice(Math.max(0, k - 200), k)) && /^>+\s*[([{]/.test(m.slice(k, k + 40)) ? x : ' '));
+      const ps = parts(mg, i + 1, c); if (ps.length < 2) continue;
       const lab = ps.map(([a, b]) => /^\s*(\w+)\s*:(?!:)/.exec(m.slice(a, b)));
       let rep;
       if (lab.every(Boolean)) rep = '__tupn([' + lab.map(l => JSON.stringify(l[1])).join(', ') + '], ' + ps.map(([a, b], k) => s.slice(a + lab[k][0].length, b).trim()).join(', ') + ')';

@@ -1522,5 +1522,6 @@ self.ZRj = {
   "Funkcija ¤ nije definirana.": "The function ¤ is not defined.",
   "Ime ¤ nije definirano.": "The name ¤ is not defined.",
   "get nad vrijednosti koja nije pair ili tuple": "get on a value that is not a pair or tuple",
-  "vrijednost u vitičastim zagradama najprije spremi u varijablu": "store the value in braces in a variable first"
+  "vrijednost u vitičastim zagradama najprije spremi u varijablu": "store the value in braces in a variable first",
+  "funkcija ¤ prima matrice s različitim brojem stupaca, a u C-u i C++-u je broj stupaca parametra stalan": "function ¤ receives matrices with different numbers of columns, but in C and C++ the number of columns of a parameter is fixed"
 };

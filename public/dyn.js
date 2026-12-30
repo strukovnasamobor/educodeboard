@@ -219,7 +219,7 @@ function sfPrep(src, to, run) {
   if (!obj && to !== 'cpp') {
     const q = src.replace(/"(?:[^"\\\n]|\\.)*"/g, '""'), need = new Set(); if (/\.\s*substr\s*\(/.test(q) || /\bstring\b/.test(q) && [...q.matchAll(/(\w*)\s*\.\s*(?:pop_back|insert|erase)\s*\(/g)].some(x => !x[1] || !new RegExp('\\bvector\\s*<[^;=()]*>\\s*&?\\s*' + x[1] + '\\b').test(q))) need.add('dio'); if (/\.\s*find\s*\(/.test(q)) need.add('nadji');
     if (to === 'pseudo') { if (/\btoupper\s*\(/.test(q)) need.add('veliko_slovo'); if (/\btolower\s*\(/.test(q)) need.add('malo_slovo'); }
-    if (need.size) { const L = []; const add = n => { (SF[n][2] || []).forEach(add); if (!L.includes(n)) L.push(n); }; need.forEach(add); const M = L.filter(n => !on.has('=' + n)); M.forEach(n => on.add('+' + n)); const i = /using\s+namespace\s+std\s*;/.exec(src), at = i ? i.index + i[0].length : 0; src = src.slice(0, at) + ' ' + M.map(n => SF[n][1].replace(/\s*\n\s*/g, ' ')).join(' ') + src.slice(at); }
+    if (need.size) { const L = []; const add = n => { (SF[n][2] || []).forEach(add); if (!L.includes(n)) L.push(n); }; need.forEach(add); const M = L.filter(n => !on.has('=' + n)); M.forEach(n => on.add('+' + n)); const i = /using\s+namespace\s+std\s*;/.exec(src), at = i ? i.index + i[0].length : /^(?:[ \t]*(?:#[^\n]*)?\r?\n)*/.exec(src)[0].length; src = src.slice(0, at) + ' ' + M.map(n => SF[n][1].replace(/\s*\n\s*/g, ' ')).join(' ') + src.slice(at); }
   }
   return { src, on };
 }
@@ -365,7 +365,7 @@ function parse(src, lang, run, to) {
   const expr = () => { const e = asg(); if (is(',')) bad('operator zarez se ne prevodi', tk().line); return e; };
   const asg = () => {
     const a = cond(), o = tk();
-    if (o.k === 'op' && /^(=|\+=|-=|\*=|\/=|%=|&=|\|=|\^=|<<=|>>=)$/.test(o.s)) { i++; let b = is('{') ? initList() : asg(); retype(strip(b), a.ty); if (a.ty.it !== undefined && o.s === '=') { const q = toIt(b, o.line), r = strip(a); if (!a.ty.it) a.ty.it = q.c; else if (kE(a.ty.it) !== kE(q.c)) bad('iterator ' + (r.s ? r.s.name + ' ' : '') + 'prelazi na drugo polje, to se ne prevodi', o.line); if (r.t === 'id') r.s.type.it = a.ty.it; b = strip(b).t === 'vm' ? strip(b) : q.i; } else if (b.ty.it !== undefined && isPtr(a.ty)) bad('rezultat algoritma spremi u novu varijablu: auto p = …', o.line); return { t: 'asg', op: o.s, a, b, ty: a.ty, line: o.line }; }
+    if (o.k === 'op' && /^(=|\+=|-=|\*=|\/=|%=|&=|\|=|\^=|<<=|>>=)$/.test(o.s)) { i++; let b = is('{') ? initList() : asg(); if (o.s === '+=' && a.ty.k === 'string' && !isPtr(a.ty) && !isArr(a.ty) && strip(b).ty && strip(b).ty.k === 'int' && !isPtr(strip(b).ty)) b = { t: 'cast', e: b, ty: CHR, line: o.line }; retype(strip(b), a.ty); if (a.ty.it !== undefined && o.s === '=') { const q = toIt(b, o.line), r = strip(a); if (!a.ty.it) a.ty.it = q.c; else if (kE(a.ty.it) !== kE(q.c)) bad('iterator ' + (r.s ? r.s.name + ' ' : '') + 'prelazi na drugo polje, to se ne prevodi', o.line); if (r.t === 'id') r.s.type.it = a.ty.it; b = strip(b).t === 'vm' ? strip(b) : q.i; } else if (b.ty.it !== undefined && isPtr(a.ty)) bad('rezultat algoritma spremi u novu varijablu: auto p = …', o.line); return { t: 'asg', op: o.s, a, b, ty: a.ty, line: o.line }; }
     return a;
   };
   // min, max: tekstovi se uspoređuju (b < a ? b : a)
@@ -395,6 +395,13 @@ function parse(src, lang, run, to) {
       else if (a.ty.lg || b.ty.lg) t = { ...INT, lg: true };
       a = { t: 'bin', op: o.s, a, b, ty: t, line: o.line };
     }
+  };
+  // int m[2][3] = {1, 2, 3, 4} i int m[3][3] = {0}: unutarnje vitice se smiju izostaviti
+  const brElide = (q, d) => {
+    if (d.length < 2 || q.t !== 'init' || !q.v.length) return q;
+    const x = strip(d[1]), n = x && (x.t === 'num' ? x.v : x.t === 'id' && x.s ? x.s.cv : null), v = [];
+    for (let k = 0; k < q.v.length;) { const y = q.v[k]; if (y.t === 'init' || strip(y).t === 'str') { v.push(brElide(y, d.slice(1))); k++; continue; } if (q.v.length === 1 && d.length === 2) { v.push({ ...q }); break; } const m = d.slice(1).reduce((a, z) => { z = strip(z); return a * (z && z.t === 'num' ? z.v : z && z.t === 'id' && z.s && z.s.cv || NaN); }, 1); if (!(m > 0) || typeof n !== 'number') return q; v.push(brElide({ ...q, v: q.v.slice(k, k + m) }, d.slice(1))); k += m; }
+    return { ...q, v };
   };
   const initList = () => { const l = tk().line; need('{'); const v = []; while (!is('}')) { v.push(is('{') ? initList() : asg()); if (!eat(',')) break; } need('}'); return { t: 'init', v, ty: VOID, line: l }; };
   const un = () => {
@@ -879,6 +886,8 @@ function parse(src, lang, run, to) {
       if (!run && init && init.ty && (init.ty.it !== undefined || t.it !== undefined)) { const q = toIt(init, l); if (strip(init).t === 'vm') { s = t.k === 'auto' ? declare(name, IT(q.c)) : s; if (t.k !== 'auto') s.type = IT(q.c); return { t: 'many', b: [{ t: 'expr', e: strip(init), line: l }, { t: 'decl', items: [{ s, init: strip(init).k }], line: l }], line: l }; } const nt = IT(q.c, init.ty.rev ? { rev: true } : {}); if (t.k !== 'auto') s.type = nt; init = { ...q.i, ty: nt }; }
       if (t.k === 'auto') { s = declare(name, { ...init.ty, cn: false, lit: false }); if (run && AU && init.ty.k !== 'unk' && init.ty.k !== 'vec' && init.ty.k !== 'lam' && init.ty.p >= t.p && !isArr(init.ty) && !(init.ty.lit && !t.p) && !/^(stream|void|null)$/.test(init.ty.k)) note(AU.pos, AU.end, clean({ ...init.ty, p: init.ty.p - t.p })); }
       if (init) retype(strip(init), t);
+      if (init && s && t.k === 'int' && !isPtr(t) && !isArr(t)) { const q = strip(init); if (q.t === 'num') s.cv = q.v; }
+      if (init && init.t === 'init' && isArr(t) && t.d.length > 1 && t.k !== 'char') init = brElide(init, t.d);
       if (isArr(t) && t.d[0] === null) { const n = init && init.t === 'init' ? init.v.length : init && init.t === 'str' ? JSON.parse(cStr(init.s)).length + 1 : bad('polje ' + name + ' nema veličinu', l); s.type = { ...t, d: [{ t: 'num', v: n, s: String(n), ty: INT }, ...t.d.slice(1)] }; s.auto = true; }
       items.push({ s, init });
     } while (eat(','));
@@ -1072,8 +1081,8 @@ function parse(src, lang, run, to) {
         // prototip bez imena parametra
         const s0 = stars(pb); if (is(',') || is(')') || is('&') && (is(',', 1) || is(')', 1))) { if (eat('&')) s0.ref = true; q = { name: 'p' + ps.length, t: s0 }; }
         else if (is('(')) { q = strPtr(s0) || bad('ovakav parametar se ne prevodi', l); }
-        else { const r = eat('&'); const n = ident(), d = []; while (eat('[')) { d.push(is(']') ? null : expr()); need(']'); } let pt = { ...s0 }; if (r) pt.ref = true; if (d.length) { if (pt.k === 'vec' && !pt.p && OBJT && d.length === 1) pt = { k: 'vec', p: 0, el: clean(pt), ref: true }; else if (d.length === 1) pt.p++; else bad('parametar s više dimenzija se ne prevodi', l); } if (lang === 'c' && /^_string_/.test(n) && pt.k === 'char' && pt.p === 1) { P.uses.add('string'); pt = { ...STR, ref: !pt.cn }; } q = { name: n, t: pt }; }
-        if (isArr(q.t)) { if (q.t.ref) q.t = { ...elem(q.t), p: elem(q.t).p + 1 }; else bad('array kao parametar po vrijednosti se ne prevodi', l); }
+        else { const r = eat('&'); const n = ident(), d = []; while (eat('[')) { d.push(is(']') ? null : expr()); need(']'); } let pt = { ...s0 }; if (r) pt.ref = true; if (d.length) { if (pt.k === 'vec' && !pt.p && OBJT && d.length === 1) pt = { k: 'vec', p: 0, el: clean(pt), ref: true }; else if (d.length === 1) pt.p++; else pt = { ...pt, d, pd: true }; } if (lang === 'c' && /^_string_/.test(n) && pt.k === 'char' && pt.p === 1) { P.uses.add('string'); pt = { ...STR, ref: !pt.cn }; } q = { name: n, t: pt }; }
+        if (isArr(q.t) && !q.t.pd) { if (q.t.ref) q.t = { ...elem(q.t), p: elem(q.t).p + 1 }; else bad('array kao parametar po vrijednosti se ne prevodi', l); }
         if (q.t.ref && q.t.cn) { q.t.ref = false; if (isV(q.t)) q.t.ro = true; }
         if (eat('=')) bad('podrazumijevani argumenti se ne prevode', l);
         ps.push(declare(q.name, q.t, { param: true })); if (!eat(',')) break;
@@ -1086,7 +1095,7 @@ function parse(src, lang, run, to) {
       P.items.push({ t: 'fn', f, com, blank }); return;
     }
     i = i0; const items = [];
-    do { const { name, t: q } = declr(b); let init = null; const s = declare(name, q, { glob: true }); if (eat('=')) init = is('{') ? initList() : asg(); else if (is('{')) init = initList(); else if (isV(q) && eat('(')) init = vecC(q, args(), l); if (init) retype(strip(init), q); if (isArr(q) && q.k === 'vec' && OBJT) { let z = { ...q, d: null }; for (const n of q.d.slice().reverse()) { init = { t: 'vfill', n, b: init, ty: { k: 'vec', p: 0, el: clean(z) }, line: l }; z = { k: 'vec', p: 0, el: clean(z) }; } s.type = z; } if (isArr(q) && !q.d[0]) { s.type = { ...q, d: [{ t: 'num', v: init.v.length, s: String(init.v.length), ty: INT }] }; } items.push({ s, init }); } while (eat(','));
+    do { const { name, t: q } = declr(b); let init = null; const s = declare(name, q, { glob: true }); if (eat('=')) init = is('{') ? initList() : asg(); else if (is('{')) init = initList(); if (init && q.k === 'int' && !isPtr(q) && !isArr(q) && strip(init).t === 'num') s.cv = strip(init).v; if (init && init.t === 'init' && isArr(q) && q.d.length > 1 && q.k !== 'char') init = brElide(init, q.d); if (init); else if (isV(q) && eat('(')) init = vecC(q, args(), l); if (init) retype(strip(init), q); if (isArr(q) && q.k === 'vec' && OBJT) { let z = { ...q, d: null }; for (const n of q.d.slice().reverse()) { init = { t: 'vfill', n, b: init, ty: { k: 'vec', p: 0, el: clean(z) }, line: l }; z = { k: 'vec', p: 0, el: clean(z) }; } s.type = z; } if (isArr(q) && !q.d[0]) { s.type = { ...q, d: [{ t: 'num', v: init.v.length, s: String(init.v.length), ty: INT }] }; } items.push({ s, init }); } while (eat(','));
     need(';'); P.items.push({ t: 'glob', d: { t: 'decl', items, line: l }, com, blank, trail: T[i - 1].trail });
   };
   while (tk().k !== 'eof') top();
@@ -1215,6 +1224,12 @@ function rawChars(P) {
   { const all = new Map(), el = new Map(), as = new Set(), inc = (m, f) => m.set(f, (m.get(f) || 0) + 1), top = e => { let k = 0; e = strip(e); while (e && e.t === 'idx') { k++; e = strip(e.a); } return e && e.t === 'mem' && e.f && e.f.type.k === 'char' && !e.f.type.p && isArr(e.f.type) && k === e.f.type.d.length ? e.f : null; };
     for (const it of P.items) if (it.t === 'fn') walkS(it.f.body, () => {}, e => { if (e.t === 'mem' && e.f) inc(all, e.f); if (e.t === 'idx') { const f = top(e); if (f) inc(el, f); } if (e.t === 'asg') { const f = top(e.a); if (f) as.add(f); } if (e.t === 'addr') { const f = top(e.e); if (f) as.delete(f), inc(all, f); } });
     for (const f of as) if (all.get(f) === el.get(f)) f.type.raw = true; }
+  // isto za lokalna i globalna polja bez početne vrijednosti: char stog[50] nad kojim se radi samo stog[v]
+  { const dc = new Set(), all = new Map(), el = new Map(), as = new Set(), inc = (m, f) => m.set(f, (m.get(f) || 0) + 1), top = e => { e = strip(e); const q = e && e.t === 'idx' ? strip(e.a) : null; return q && q.t === 'id' && q.s.type.k === 'char' && !q.s.type.p && isArr(q.s.type) && q.s.type.d.length === 1 ? q.s : null; };
+    const D = s => { if (s.t === 'decl') s.items.forEach(q => { if (!q.init && q.s.type.k === 'char' && !q.s.type.p && isArr(q.s.type) && q.s.type.d.length === 1) dc.add(q.s); }); };
+    const S = new Set(), E = e => { if (S.has(e)) return; S.add(e); if (e.t === 'id' && e.s && e.s.type) inc(all, e.s); if (e.t === 'idx') { const f = top(e); if (f) inc(el, f); } if (e.t === 'asg') { const f = top(e.a), b = strip(e.b); if (f) { as.add(f); if (b.t === 'chr' && /^'\\0'$/.test(b.s) || b.t === 'num') inc(all, f); } } if (e.t === 'addr') { const f = top(e.e); if (f) inc(all, f); } };
+    for (const it of P.items) { if (it.t === 'fn') walkS(it.f.body, D, E); if (it.t === 'glob') walkS([it.d], D, E); }
+    for (const f of as) if (dc.has(f) && all.get(f) === el.get(f)) f.type.raw = true; }
   for (const it of P.items) if (it.t === 'fn') {
     const nw = new Map(), no = new Set(), id = e => { e = strip(e); return e && e.t === 'id' ? e.s : null; };
     const src = (s, e) => { const q = strip(e); if (s && s.type.k === 'char' && s.type.p === 1 && !isArr(s.type)) { if (q && q.t === 'new' && !q.init) nw.set(s, [...(nw.get(s) || []), q]); else if (q && q.t !== 'null') no.add(s); } };
@@ -1319,7 +1334,7 @@ function emit(P, to, from) {
   if (!C) for (const S of new Set(P.structs.values())) (S.fields || []).forEach(f => { f.name = f.name.replace(/^_string_/, ''); });
   // pseudokod: znak *s = novi znak[n] kad se s puni znak po znak, a ne koristi kao tekst
   if (PS) rawChars(P);
-  const isTxt = t => !t.raw && (t.k === 'string' && !isPtr(t) && !isArr(t)) || (HL && t.k === 'char' && ((isPtr(t) && t.p === 1 && !isArr(t)) || (isArr(t) && t.d.length === 1 && !isPtr(t))));
+  const isTxt = t => !t.raw && (t.k === 'string' && !isPtr(t) && !isArr(t)) || (HL && !t.raw && t.k === 'char' && ((isPtr(t) && t.p === 1 && !isArr(t)) || (isArr(t) && t.d.length === 1 && !isPtr(t))));
   // tip teksta u razini 0; niz tekstova: char **, char a[3][20]
   const chT = t => HL && !t.raw && t.k === 'char' && (t.p + (isArr(t) ? t.d.length : 0)) >= 1;
   const isRefPar = s => s.type.ref;
@@ -1395,6 +1410,8 @@ function emit(P, to, from) {
   };
   const num = e => ({ t: 'num', v: e, s: String(e), ty: INT });
   const cnum = e => { e = strip(e); return e && e.t === 'num' ? e.v : null; };
+  // veličina polja zadana konstantom: const int N = 5; int a[N] = {…}
+  const cnumK = e => { e = strip(e); return e && e.t === 'id' && e.s && typeof e.s.cv === 'number' && !asgd.has(e.s) ? e.s.cv : cnum(e); };
   /* ----- izrazi: { s, p } ----- */
   const W = (r, p) => (r.p < p ? '(' + r.s + ')' : r.s);
   const R = (s, p = 15) => ({ s, p });
@@ -1415,9 +1432,10 @@ function emit(P, to, from) {
   // novo polje od n elemenata (viši jezici)
   const helpers = new Map();
   const arrNew = (el, n, o, d, init, zero) => {
+    const zr = q => (q.t === 'init' ? q.v.every(zr) : (q = strip(q), q.t === 'num' && q.v === 0 || q.t === 'bool' && !q.v)); if (init && init.v.length && /^(int|double|bool)$/.test(el.k) && !isPtr(el) && zr(init) && (cnumK(n) > 1)) init = null;
     const ns = ex(n), dv = def(el, o, d + 1), plain = !isArr(el) && (el.k === 'struct' && !isPtr(el) && OOC && OOC.get(el.s) || isPtr(el) && !chT(el) || (!isTxt(el) && el.k !== 'struct'));
     if (init) {
-      const N = cnum(n), L = init.v.map(x => val(x, el, o, d + 1));
+      const N = cnumK(n), L = init.v.map(x => val(x, el, o, d + 1));
       if (N === null || N > 200) bad('polje s početnim vrijednostima mora imati poznatu veličinu', init.line);
       while (L.length < N) L.push(dv);
       return PY ? '[' + L.join(', ') + ']' : JS ? '[' + L.join(', ') + ']' : 'new ' + jarr(el, o, d + 1) + ' { ' + L.join(', ') + ' }';
@@ -1433,7 +1451,8 @@ function emit(P, to, from) {
   // pomoćna funkcija: polje čiji su elementi objekti ili tekstovi
   const hlp = (et, ns, dv) => {
     const name = 'novoPolje' + (et.replace(/_struct_/g, '').replace(/\[\]/g, 'Polje').replace(/^./, c => c.toUpperCase()));
-    helpers.set(name + dv, { name, et, dv }); return name + '(' + ns.s + ')';
+    // matrice s različitim brojem stupaca trebaju svaka svoju pomoćnu funkciju
+    const k = name + dv; if (!helpers.has(k)) { const n = [...helpers.values()].filter(h => h.name0 === name).length; helpers.set(k, { name: n ? name + (n + 1) : name, name0: name, et, dv }); } return helpers.get(k).name + '(' + ns.s + ')';
   };
   const stNew = (t, init) => {
     const S = P.structs.get(t.s), L = init ? init.v : [];
@@ -1475,7 +1494,7 @@ function emit(P, to, from) {
     const q = strip(e);
     if (t.k === 'int') {
       if (f.k === 'double') return PS ? R('cijeli(' + x.s + ')') : PY ? R('int(' + x.s + ')') : JS ? R('Math.trunc(' + x.s + ')') : R('(int) ' + W(x, 13), 13);
-      if (f.k === 'char') return q.t === 'chr' ? R(String(chv(q.s).charCodeAt(0))) : PY ? R('ord(' + x.s + ')') : JS ? R(W(x, 14) + '.charCodeAt(0)') : PS ? R('cijeli(' + x.s + ')') : x;
+      if (f.k === 'char') return q.t === 'chr' ? R(String(chv(q.s).charCodeAt(0))) : PY ? R('ord(' + x.s + ')') : JS ? R(W(x, 14) + '.charCodeAt(0)') : PS ? R('kod_znaka(' + x.s + ')') : x;
       if (f.k === 'bool') return PY ? R('int(' + x.s + ')') : JS ? R('Number(' + x.s + ')') : PS ? R('cijeli(' + x.s + ')') : R(W(x, 3) + ' ? 1 : 0', 2);
     }
     if (t.k === 'double') { if (q.t === 'num' && t.fl && (JV || CS)) return x; if (f.k === 'char' && (PY || JS || PS)) return conv(e, INT); if (f.k === 'bool') return conv(e, INT); return x; }
@@ -1487,6 +1506,8 @@ function emit(P, to, from) {
     return x;
   };
   // uvjet
+  // kraj teksta u C-u: s[i] != '\0' → i < duljina(s); u ostalim jezicima iza zadnjeg znaka nema ničega
+  const endC = (e, on) => { const q = strip(e); if (!HL || q.t !== 'idx' || !isTxt(strip(q.a).ty)) return null; return R(W(ex(q.i), 10) + (on ? ' < ' : ' >= ') + W(ex({ t: 'len', e: q.a, ty: INT, line: q.line }), 10), PY || PS ? 8 : 9); };
   const cnd = e => {
     const q = strip(e), t = q.ty;
     if (q.t === 'bin' && /^(&&|\|\|)$/.test(q.op) || q.t === 'un' && q.op === '!') return ex(q);
@@ -1494,6 +1515,7 @@ function emit(P, to, from) {
     if (isPtr(t) && !isTxt(t)) { const x = ex(q); return PY ? R(W(x, 9) + ' is not None', 8) : R(W(x, 9) + ' != ' + nul, 8); }
     if (t.k === 'bool' || isPtr(t) || t.k === 'string') { if (isTxt(t)) return R(W(ex(q), 9) + ' != ' + nul, 8); return ex(q); }
     if (q.t === 'num') return R(PY ? (q.v ? 'True' : 'False') : PS ? (q.v ? 'istina' : 'laž') : String(!!q.v));
+    if (t.k === 'char') { const z = endC(q, true); if (z) return z; }
     if (t.k === 'char') return PY || JS ? R(W(ex(q), 9) + ' != ""', 8) : R(W(ex(q), 9) + " != '\\0'", 8);
     return R(W(ex(q), 9) + ' != 0', 8);
   };
@@ -1584,6 +1606,7 @@ function emit(P, to, from) {
         if (C || CPP) return R('(' + bt(e.ty) + ')' + W(ex(e.e), 13), 13);
         const f = strip(e.e).ty; if (f.k === e.ty.k) return ex(e.e);
         if (e.ty.k === 'double' && (JV || CS)) return R('(double) ' + W(ex(e.e), 13), 13);
+        if (e.ty.k === 'int' && f.k === 'char' && (JV || CS) && !isPtr(f)) return R('(int) ' + W(ex(e.e), 13), 13);
         if (e.ty.k === 'double' && PS) return R('decimalni(' + ex(e.e).s + ')'); return conv(e.e, e.ty);
       }
       case 'un':
@@ -1867,6 +1890,7 @@ function emit(P, to, from) {
       return cmpStr(op, a, b);
     }
     if (op === '+' && (e.ty.k === 'string')) { if (C) { use.add('string.h'); use.add('spoji2'); const g = x => (strip(x).ty.k === 'char' && !isPtr(strip(x).ty) && !isArr(strip(x).ty) ? (use.add('ponovi'), '_string_ponovi(' + ex(x).s + ', 1)') : ex(x).s); const ga = g(a), gb = g(b), cp = (x, y) => (/^[\p{L}_][\p{L}\p{N}_]*\(/u.test(x) && !/^_string_(?:zbroj|ponovi|cijeli|decimalni)\(/.test(x) && /[\p{L}\p{N}_]\(/u.test(y) ? '_string_zbroj(' + x + ', "")' : x); return R('_string_zbroj(' + cp(ga, gb) + ', ' + cp(gb, ga) + ')'); } const s = (x, l) => (strip(x).ty.k === 'char' && !isPtr(strip(x).ty) && l && (JV || CS) ? '"" + ' + W(ex(x), 12) : W(ex(x), 11)); return R(s(a, true) + ' + ' + W(ex(b), 12), 11); }
+    if (cmp && HL && /^[!=]=$/.test(op)) { const nz = q => { q = strip(q); return q.t === 'chr' && /^'\\0+'$/.test(q.s) || q.t === 'num' && q.v === 0; }, z = nz(b) && endC(a, op === '!=') || nz(a) && endC(b, op === '!='); if (z) return z; }
     if (cmp) {
       const ca = A.ty.k === 'char', cb = B.ty.k === 'char', boolc = A.ty.k === 'bool' || B.ty.k === 'bool';
       const x = bxd(a) && bxd(b) ? R('(' + bt(A.ty) + ') ' + W(ex(a), 13), 13) : ca !== cb && HL || boolc && HL && A.ty.k !== B.ty.k ? conv(a, INT) : ex(a), y = ca !== cb && HL || boolc && HL && A.ty.k !== B.ty.k ? conv(b, INT) : ex(b);
@@ -1875,7 +1899,6 @@ function emit(P, to, from) {
     const x = ari(a), y = ari(b), I = isInt(A.ty) && isInt(B.ty);
     if (op === '/' && I) { if (PY) return R('int(' + W(x, 12) + ' / ' + W(y, 13) + ')'); if (JS) return R('Math.trunc(' + W(x, 12) + ' / ' + W(y, 13) + ')'); if (PS) return R(W(x, 12) + ' DIV ' + W(y, 13), 12); }
     if (op === '%') { if (PY) { use.add('math'); return R('int(math.fmod(' + x.s + ', ' + y.s + '))'); } if (PS) return R(W(x, 12) + ' MOD ' + W(y, 13), 12); }
-    if (PS && /^(<<|>>|&|\||\^)$/.test(op)) bad('operator ' + op + ' se ne prevodi u pseudokod', e.line);
     const bit = /^(<<|>>|&|\||\^)$/.test(op);
     return R(W(x, bit ? 13 : p) + ' ' + op + ' ' + W(y, bit ? 13 : p + 1), bit ? 5 : p);
   };
@@ -2308,7 +2331,10 @@ function emit(P, to, from) {
     let n = b, k = 2; while (pomN.has(n)) n = b + k++; pomN.add(n); return n;
   };
   const swapS = (e, ind) => {
-    const [a, b] = e.a, t = strip(a).ty; if ((PY || JS) && !isSt(t)) return null;
+    const [a, b] = e.a, t = strip(a).ty, sch = q => { q = strip(q); if (q.t !== 'idx') return false; const z = strip(q.a).ty; return z.k === 'string' && !isPtr(z) && !isArr(z); };
+    // zamjena znakova u tekstu: s[i] se u ovim jezicima mijenja novim tekstom
+    if (!C && !CPP && (sch(a) || sch(b))) { const s = { name: fresh('pom'), type: { ...CHR, cn: false } }, q = { t: 'id', s, ty: { ...CHR, cn: false } }; return sm([(PY ? '' : JS ? 'const ' : oT(CHR, s) + ' ').replace(/^.*/, PS ? 'znak ' : '$&') + nm(s) + ' = ' + ex(a).s, ...asgS({ t: 'asg', op: '=', a, b, ty: CHR, line: e.line }), ...asgS({ t: 'asg', op: '=', a: b, b: q, ty: CHR, line: e.line })], ind); }
+    if ((PY || JS) && !isSt(t)) return null;
     if (C && t.k === 'string' && !isPtr(t)) { use.add('string.h'); const n = nm({ name: fresh('pom'), type: { ...STR } }), x = ex(a).s, y = ex(b).s; return sm(['char ' + n + '[100]', 'strcpy(' + n + ', ' + x + ')', 'strcpy(' + x + ', ' + y + ')', 'strcpy(' + y + ', ' + n + ')'], ind); }
     const n = fresh('pom');
     const o = strip(a).t === 'id' ? strip(a).s : strip(a), x = ex(a).s, y = ex(b).s, sv = isSt(t) && OBJ && [a, b].some(q => { const z = root(q); return z && (taken.has(z) || isRefPar(z)); });
@@ -2482,7 +2508,8 @@ function emit(P, to, from) {
     return [ind + (JV ? 'static ' : '') + 'class ' + N + (JV ? ' {' : ''), ...(JV ? [] : [ind + '{']), ...L, ind + '}'];
   };
   const parS = p => {
-    const t = p.type, n = nm(p); if (isV(t) && PTRL) return CPP && t.ro ? 'const ' + bt(t) + ' &' + n : bt(t) + ' ' + (isRefPar(p) ? (C ? '*' : '&') : '') + n;
+    const t = p.type; let n = nm(p); if (t.pd && (C || CPP || PS)) n += t.d.map(x => '[' + (x ? ex(x).s : '') + ']').join('');
+    if (isV(t) && PTRL) return CPP && t.ro ? 'const ' + bt(t) + ' &' + n : bt(t) + ' ' + (isRefPar(p) ? (C ? '*' : '&') : '') + n;
     if (C || CPP) { if (C && t.k === 'string' && t.p === 1 && !t.ref) return 'char (*' + n + ')[100]'; if (C && t.k === 'string' && !isPtr(t)) return (t.ref ? '' : 'const ') + 'char *' + n + (!t.ref && fnCur && fnCur.params.includes(p) && chgPar(fnCur, p) ? '0' : ''); return (t.cn && (isPtr(t)) ? 'const ' : '') + bt({ ...t, p: 0 }) + ' ' + '*'.repeat(t.p + (C && t.ref ? 1 : 0)) + (CPP && t.ref ? '&' : '') + n; }
     if (PY || JS) return n;
     if (PS) return (chT(t) ? 'znakovi ' + '*'.repeat(t.p - 1 + (t.ref ? 1 : 0)) : bt({ ...t, p: 0 }) + ' ' + '*'.repeat(t.p + (t.ref ? 1 : 0))) + n;
@@ -2644,8 +2671,17 @@ function ps2cpp(src) {
   }).join('\n');
   const W = (w, r, f = 'gu') => { s = s.replace(new RegExp('(?<![\\p{L}\\p{N}_])(?:' + w + ')(?![\\p{L}\\p{N}_])', f), r); };
   const TY = [['cijeli', 'int'], ['decimalni', 'double'], ['realni', 'float'], ['znakovi', 'string'], ['znak', 'char'], ['logički|logicki', 'bool']];
+  // "a" uz znak je znak: s[0] == "a", z = "x", kod_znaka("A")
+  {
+    const one = n => { const q = /^"([^"\\]|\\.)"$/.exec(strs[n]); if (q) strs[n] = "'" + (q[1] === "'" ? "\\'" : q[1] === '\\"' ? '"' : q[1]) + "'"; };
+    const nm = (w, a) => { const y = new Set(), n = new Set(); for (const x of s.matchAll(new RegExp('(?<![\\p{L}\\p{N}_])(' + w + ')\\s+(' + ID + '\\s*(?:\\[[^\\]\\n]*\\])?(?:\\s*=[^,;\\n()]*)?(?:,\\s*(?!(?:cijeli|decimalni|realni|znakovi|znak|logički)\\s)' + ID + '\\s*(?:\\[[^\\]\\n]*\\])?(?:\\s*=[^,;\\n()]*)?)*)', 'gu'))) for (const p of x[2].split(',')) { const q = new RegExp('^\\s*(' + ID + ')\\s*(\\[)?', 'u').exec(p); if (q) (!!q[2] === a ? y : n).add(q[1]); } return [...y].filter(x => !n.has(x)); };
+    const S = nm('znakovi', false), Z = nm('znak', false), op = [...(S.length ? ['(?<![\\p{L}\\p{N}_.\\]])(?:' + S.join('|') + ')\\s*\\[(?:[^\\[\\]\\n]|\\[[^\\[\\]\\n]*\\])*\\]'] : []), ...(Z.length ? ['(?<![\\p{L}\\p{N}_.\\]])(?:' + Z.join('|') + ')(?![\\p{L}\\p{N}_\\[(])'] : [])].join('|');
+    for (const x of s.matchAll(/(?<![\p{L}\p{N}_])kod_znaka\s*\(\s*\u0002(\d+)\u0002\s*\)/gu)) one(x[1]);
+    if (op) { for (const x of s.matchAll(new RegExp('(?:' + op + ')\\s*(?:=|:=|←|[=!<>]=|<|>)\\s*\\u0002(\\d+)\\u0002(?!\\s*\\+)', 'gu'))) one(x[1]); for (const x of s.matchAll(new RegExp('(?<!\\+\\s*)\\u0002(\\d+)\\u0002\\s*(?:[=!<>]=|<|>)\\s*(?:' + op + ')', 'gu'))) one(x[1]); }
+  }
   const struct = [...s.matchAll(new RegExp('^\\s*struktura\\s+(' + ID + ')', 'gmu'))].map(m => m[1]);
   W('vektor', 'vector'); W('struktura', 'struct'); W('novi', 'new'); W('obriši|obrisi', '\u0004'); W('istina', 'true'); W('laž|laz', 'false'); W('ILI|ili', '||'); W('I', '&&'); W('NE|ne', '!'); W('DIV|div', '/'); W('MOD|mod', '%'); for (const [a, b] of [['duljina', 'strlen'], ['korijen', 'sqrt'], ['pot', 'pow'], ['pod', 'floor'], ['strop', 'ceil'], ['promijeni', '__realloc']]) s = s.replace(new RegExp('(?<![\\p{L}\\p{N}_])' + a + '(?=\\s*\\()', 'gu'), b);
+  s = s.replace(/(?<![\p{L}\p{N}_])kod_znaka(?=\s*\()/gu, '(int)');
   s = s.replace(/strlen\(((?:[^()]|\([^()]*\))*)\)/g, (m, x) => (/^[\p{L}\p{N}_.\[\]]+$/u.test(x.trim()) ? x.trim() : '(' + x + ')') + (/(?<![\p{L}\p{N}_])vector\s*</u.test(s) ? '.size()' : '.length()'));
   if (self.ZTip) s = s.replace(new RegExp(self.ZTip.ADJ, 'gu'), (w, a, t) => (/pozitivni/.test(a) ? 'unsigned ' : '') + (t === 'znak' ? 'char' : (/mali/.test(a) ? 'short ' : /veliki/.test(a) ? 'long long ' : '') + 'int'));
   for (const [a, b] of TY) W(a, b);
@@ -2839,7 +2875,7 @@ self.ZDyn = {
   // treba li programu ovaj prevoditelj
   uses(code, from) {
     if (this.force) return true; const m = mask(code);
-    if (from === 'pseudo') return /(?<![\p{L}\p{N}_])znakovi\s*\*[\s\S]*\(\*[\p{L}_][\p{L}\p{N}_]*\)\[[^\]\n]*\]\s*=(?!=)/u.test(m) || /(?<![\p{L}\p{N}_])(?:vektor\s*<|novi\s+[\p{L}_]|(?:obriši|obrisi)\s+[\p{L}_*(]|NULL(?![\p{L}\p{N}_])|promijeni\s*\()/u.test(m) || [...m.matchAll(/^\s*struktura\b[^{}]*\{([^{}]*)\}/gm)].some(x => /\*/.test(x[1]));
+    if (from === 'pseudo') return /(?<![\p{L}\p{N}_])kod_znaka\s*\(/u.test(m) || /(?<![\p{L}\p{N}_])znakovi\s*\*[\s\S]*\(\*[\p{L}_][\p{L}\p{N}_]*\)\[[^\]\n]*\]\s*=(?!=)/u.test(m) || /(?<![\p{L}\p{N}_])(?:vektor\s*<|novi\s+[\p{L}_]|(?:obriši|obrisi)\s+[\p{L}_*(]|NULL(?![\p{L}\p{N}_])|promijeni\s*\()/u.test(m) || [...m.matchAll(/^\s*struktura\b[^{}]*\{([^{}]*)\}/gm)].some(x => /\*/.test(x[1]));
     if (from !== 'c' && from !== 'cpp') return false;
     if (/\bvector\s*</.test(m)) return true;
     // string &s kojemu funkcija mijenja znak: s[i] = z
@@ -2872,6 +2908,12 @@ self.ZDyn = {
     if (from === 'cpp' && this.algs(m)) return true;
     // radnje s tekstom koje stari prevoditelj ne prevodi: s.substr(1, 2), s.find("a") …
     if (from === 'cpp' && /\bstring\b/.test(m) && /\.\s*(?:substr|find|at|back|front|empty|push_back|pop_back|clear|append|insert|erase)\s*\(/.test(m)) return true;
+    // polje s veličinom kao parametar (int a[5], int m[5][5]), petlja while (cin >> x) bez vitica oko if ili for
+    if (/[\w>\]]\s+[*&]*\s*\w+\s*\([^(){};=]*\b(?:int|double|float|char|bool|string|long|short|[A-Z]\w*)\s+\w+\s*(?:\[\s*\w+\s*\]|(?:\[\s*\w*\s*\]\s*){2})[^(){};]*\)\s*\{/.test(m) || /\bwhile\s*\(\s*cin\s*>>[^(){};]*\)\s*(?:if|for|while|do)\b/.test(m)) return true;
+    // isto ime s različitim tipovima u raznim funkcijama (string a, int a[])
+    if (this.clash(m)) return true;
+    // računanje sa znakovima: c - 'a', char('0' + n), c++, s[i] + 1 (Python i JavaScript trebaju ord i charCodeAt)
+    if (this.chars(code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, x => (x[0] === '"' ? '""' : x[0] === "'" ? "'_'" : ' ')))) return true;
     // referenca na element, člana ili strukturu (int &r = a[i]; U &x = u[1];)
     const ref = [...m.matchAll(/(?:^|[;{}(])\s*(?:const\s+)?([A-Za-z_]\w*)\s*&\s*\w+\s*=\s*([^;=][^;]*);/gm)].some(x => /[.\[]|->/.test(x[2]) || !/^(int|double|float|char|bool|string|long|short|unsigned|auto|return)$/.test(x[1]) && x[1] !== 'return');
     if (from === 'cpp' && ref) return true;
@@ -2879,6 +2921,20 @@ self.ZDyn = {
   },
   // algoritmi nad običnim poljima (sort, max_element i min_element od prije zna i stari prevoditelj)
   algs: m => /\bstd::array\b|\barray\s*<|\bswap\s*\([^;()]*\[|\b(?:max|min)_element\s*\([^;]*\)\s*-|\b(?:stable_sort|partial_sort|reverse|count|count_if|find|find_if|find_if_not|accumulate|unique|remove|remove_if|binary_search|lower_bound|upper_bound|next_permutation|prev_permutation|all_of|any_of|none_of|is_sorted|adjacent_find|partition|for_each|fill|fill_n|iota|copy|copy_if|copy_n|transform|replace|replace_if|partial_sum|merge|rotate|generate)\s*\([^;]*,/.test(m) && /#\s*include\s*<(?:algorithm|numeric|array|bits\/stdc\+\+\.h|vector|iostream)>/.test(m) && !/\b(?:tuple|map|set|queue|stack|deque)\s*</.test(m),
+  clash(m) {
+    const T = new Map();
+    for (const x of m.matchAll(/(?<![\w<,]\s*)\b(?:const\s+)?(int|double|float|char|bool|string|long\s+long|long|short)\s+([^;(){}]*?)(?=[;)]|\{|\()|(?<=[(,]\s*(?:const\s+)?)(int|double|float|char|bool|string|long\s+long)\s*&?\s+(\w+\s*(?:\[[^\]]*\])*)(?=\s*[,)])/g)) {
+      const t = (x[1] || x[3]).replace(/^float$/, 'double').replace(/^(?:long|short).*/, 'int');
+      for (const d of (x[2] || x[4]).replace(/\{[^{}]*\}/g, '').split(',')) { const q = /^\s*(\*?)\s*(\w+)\s*((?:\[[^\]]*\]\s*)*)(=|$)/.exec(d); if (!q || /^\d/.test(q[2])) continue; const k = t + (q[1] || q[3] ? '[]' : ''), o = T.get(q[2]); if (o === undefined) T.set(q[2], k); else if (o !== k && (/string|\[\]/.test(o + k) || o !== 'double' && k !== 'double')) return true; }
+    }
+    return false;
+  },
+  chars(m) {
+    if (/'[^'\n]*'\s*[-+*%](?!=)|(?<!\+)[-+]=?\s*'|\(\s*char\s*\)|(?<![\w<,(]\s*|\w\s)\bchar\s*\(/.test(m.replace(/\(\s*char\s*\)\s*(?=\w+\s*(?:\+\+|--))/g, '(char)'))) return true;
+    const V = [...m.matchAll(/\bchar\s+(\w+)\s*(?=[=;,)])((?:[^;(){}]*,\s*\w+\s*(?=[=;,]))*)/g)].flatMap(x => [x[1], ...[...x[2].matchAll(/,\s*(\w+)/g)].map(y => y[1])]);
+    const S = [...m.matchAll(/\b(?:string|char)\b\s*&?\s*(\w+)/g)].map(x => x[1]), av = (L, x) => L.length && new RegExp(x.replace(/N/g, '\\b(?:' + [...new Set(L)].join('|') + ')')).test(m);
+    return av(V, 'N\\s*(?:\\+\\+|--|[-+*/%&|^]=?(?![-+&|])|<<=|>>=)|(?:\\+\\+|--)\\s*N\\b|[-+*/%]\\s*N\\b(?!\\s*[\\[(])') || av(S, 'N\\s*\\[[^\\]\\n]*\\]\\s*(?:\\+\\+|--|[-+*/%]=?(?!\\s*["\\u0001]))|[-*/%]\\s*N\\s*\\[|\\bint\\s*\\)\\s*N\\s*\\[|\\bint\\s*(?:\\w+\\s*=\\s*|\\(\\s*)N\\s*\\[[^\\]\\n]*\\]\\s*[;)]');
+  },
   range: m => /\bfor\s*\([^;(){}?]*[^:;(){}?]:[^:;{}][^;{}]*\)/.test(m),
   // treba li pripremu za izvođenje
   needRun(code) { const m = mask(code); return this.range(m) || /\bauto\s*\*/.test(m) || /\btemplate\s*</.test(m) && (/\btemplate\s*<[^{};]*>\s*struct\b/.test(m) || /\bnew\b/.test(m)); },

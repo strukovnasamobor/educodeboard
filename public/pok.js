@@ -85,7 +85,11 @@ function each(b, n, d) {
 /* ---------- int (*p)[3] ---------- */
 const E0 = '([^()\\[\\];]+?)';
 const norm = (s, p) => { const K = []; return norm0(s.replace(DECL, (m, t) => (NOT.test(t) ? m : (K.push(m), '\u0004' + (K.length - 1) + '\u0004'))), p).replace(/\u0004(\d+)\u0004/g, (m, k) => K[k]); };
+const PM = { '99993': ['', '++'], '99994': ['', '--'], '99995': ['++', ''], '99996': ['--', ''] };
 const norm0 = (s, p) => s
+  // (*p++)[1] → p[99993][1]; oznaka se kasnije vraća, odnosno postaje a[p++][1]
+  .replace(new RegExp('\\(\\s*\\*\\s*(?:\\(\\s*)?(\\+\\+|--|)\\s*' + p + '\\s*(\\+\\+|--|)\\s*(\\)\\s*)?\\)(?=\\s*\\[)', 'g'), (m, a, b, c, i, w) => (!a === !b || w.slice(i, i + m.length).split('(').length !== m.split(')').length ? m : p + '[' + Object.keys(PM).find(k => PM[k][0] === a && PM[k][1] === b) + ']'))
+  .replace(new RegExp('\\*\\s*\\*\\s*(\\+\\+|--|)' + p + '\\b\\s*(\\+\\+|--|)(?!\\s*\\[)', 'g'), (m, a, b) => (!a === !b ? m : p + '[' + Object.keys(PM).find(k => PM[k][0] === a && PM[k][1] === b) + '][0]'))
   .replace(new RegExp('\\*\\s*\\(\\s*\\*\\s*\\(\\s*' + p + '\\s*\\+\\s*' + E0 + '\\s*\\)\\s*\\+\\s*' + E0 + '\\s*\\)', 'g'), p + '[$1][$2]')
   .replace(new RegExp('\\*\\s*\\(\\s*' + p + '\\s*\\[' + E0 + '\\]\\s*\\+\\s*' + E0 + '\\s*\\)', 'g'), p + '[$1][$2]')
   .replace(new RegExp('\\*\\s*\\(\\s*\\*\\s*' + p + '\\s*\\+\\s*' + E0 + '\\s*\\)', 'g'), p + '[0][$1]')
@@ -109,16 +113,21 @@ function parse(x) {
 const NEW = /^new\s+([\w\s]+?)\s*\[([^\[\]]+)\]\s*\[([^\[\]]+)\]\s*(?:\(\s*\)|\{\s*\})?$/, MAL = /^(?:\(\s*[\w\s]+\(\s*\*\s*\)\s*\[[^\]]*\]\s*\)\s*)?malloc\s*\(\s*([\s\S]+?)\s*\*\s*sizeof\s*(?:\(\s*([\w\s]+?)\s*\[\s*(\w+)\s*\]\s*\)|\(?\s*\*\s*\w+\s*\)?)\s*\)$/;
 function rows(s, mode, flat) {
   const CL = !flat && /^(c|cpp)$/.test(mode), V = [];
-  for (const x of s.matchAll(DECL)) { if (x[2] !== '*' || NOT.test(x[1]) || CH(x)) continue; const f = funs(s).find(q => x.index >= q.p0 && x.index < q.b1), par = !!f && x.index < f.p1, d = dimsOf(x[4]); if (d.length !== 1) fail('pokazivač na blok trodimenzionalnog polja ne prevodi se'); V.push({ n: x[3], ty: x[1], S: d[0], par, fn: f ? f.name : '', at: x.index }); }
+  // dva pokazivača istog imena u istoj funkciji (različiti blokovi): drugi dobiva novo ime
+  if (!CL) for (let g = 0; g < 30; g++) { const K = new Set(); let y = null, f = null; for (const x of [...s.matchAll(DECL), ...s.matchAll(DECA)].sort((a, b) => a.index - b.index)) { const n = x[2] === '*' ? x[3] : /^\w+$/.test(x[2]) ? x[2] : ''; if (!n || NOT.test(x[1])) continue; f = funs(s).find(q => x.index >= q.p0 && x.index < q.b1); if (!f) continue; const k = f.name + ' ' + n; if (K.has(k)) { y = [x.index, n]; break; } K.add(k); } if (!y) break;
+    let d = 0, o = y[0]; for (; o > f.b0; o--) { if (s[o] === '}') d++; else if (s[o] === '{' && d-- <= 0) break; } const fr = /\bfor\s*\(\s*$/.exec(s.slice(0, y[0])), e = fr ? stEnd(s, fr.index) : close(s, o); let n = y[1]; for (let k = 2; new RegExp('\\b' + n + '\\b').test(s); k++) n = y[1] + k; s = s.slice(0, y[0]) + s.slice(y[0], e).replace(new RegExp('(?<![\\w.])' + y[1] + '\\b', 'g'), n) + s.slice(e); }
+  for (const x of s.matchAll(DECL)) { if (x[2] !== '*' || NOT.test(x[1]) || CH(x)) continue; const f = funs(s).find(q => x.index >= q.p0 && x.index < q.b1), par = !!f && x.index < f.p1, d = dimsOf(x[4]); V.push({ n: x[3], ty: x[1], S: d.join(']['), par, fn: f ? f.name : '', at: x.index }); }
   const inF = (fn, g) => { const f = fn ? funs(s).find(q => q.name === fn) : null; if (!f) { s = g(s); return; } s = s.slice(0, f.p0) + g(s.slice(f.p0, f.b1)) + s.slice(f.b1); };
   // i obični parametri int m[][3] mogu dobiti a + 1
-  if (!CL) for (const f of funs(s)) split(s.slice(f.p0, f.p1)).forEach((p, i) => { const x = /^\s*([\w\s:]+?)\s+(\w+)\s*\[[^\]]*\]\s*\[([^\]]*)\]\s*$/.exec(p); if (x) V.push({ n: x[2], ty: x[1], S: x[3], par: true, fn: f.name, old: true }); });
+  if (!CL) for (const f of funs(s)) split(s.slice(f.p0, f.p1)).forEach((p, i) => { const x = /^\s*([\w\s:]+?)\s+(\w+)\s*\[[^\]]*\]((?:\s*\[[^\]]*\])+)\s*$/.exec(p); if (x) V.push({ n: x[2], ty: x[1], S: dimsOf(x[3]).join(']['), par: true, fn: f.name, old: true }); });
   // polje pokazivača na retke: p[k] se dalje obrađuje kao zasebno ime, a na kraju se vraća
+  for (const x of [...s.matchAll(DECA)]) if (!NOT.test(x[1])) { const re = new RegExp('(?<![\\w)\\]]\\s*)\\(\\s*(?=' + x[2] + '\\s*\\[)', 'g'); for (let m; (m = re.exec(s));) { const q = close(s, m.index), b = s.indexOf('[', m.index), c = close(s, b); if (q > 0 && !s.slice(c + 1, q).trim() && /^\s*\[/.test(s.slice(q + 1))) s = s.slice(0, m.index) + s.slice(m.index + m[0].length, c + 1) + s.slice(q + 1); } }
+  if (!CL) { const N = [...s.matchAll(DECA)].filter(x => !NOT.test(x[1])).map(x => x[2]); s = sfx(s, N); const Z = [...N, ...V.filter(v => !v.old).map(v => v.n)].join('|'), re = Z && new RegExp('(?<=[;{})]\\s*|\\belse\\s+)((?:' + Z + ')(?:\\s*\\[[^\\[\\]]*\\])?)\\s*=(?!=)\\s*((?:' + Z + ')(?:\\s*\\[[^\\[\\]]*\\])?)\\s*=(?!=)\\s*([^;]+);', 'g'); if (re) for (let g = 0; g < 5; g++) s = s.replace(re, (m, a, b, c, i, w) => { const k = /[;{}]\s*$/.test(w.slice(0, i)), x = b + ' = ' + c + '; ' + a + ' = ' + b + ';'; return k ? x : '{ ' + x + ' }'; }); }
   const AT = [], AV = []; s = arrp(s, CL, V, AT, AV); const dec = t => { for (let g = 0; g < 4 && /__ix\d/.test(t); g++) t = t.replace(/\b(\w+?)__ix(\d+)_mat\b/g, (m, n, k) => n + '_mat[' + AT[k] + ']').replace(/\b(\w+?)__ix(\d+)\b/g, (m, n, k) => n + '[' + AT[k] + ']'); return t; };
   if (!V.length) return s;
-  const D = (ty, n) => ty.replace(/([.*+?^$|()[\]])/g, '\\$1').replace(/\s+/g, '\\s+') + '\\s*\\(\\s*\\*\\s*(?:const\\s+)?' + n + '\\s*\\)\\s*\\[[^\\[\\]]*\\]';
+  const D = (ty, n) => ty.replace(/([.*+?^$|()[\]])/g, '\\$1').replace(/\s+/g, '\\s+') + '\\s*\\(\\s*\\*\\s*(?:const\\s+)?' + n + '\\s*\\)(?:\\s*\\[[^\\[\\]]*\\])+';
   if (CL) { // pokazivač ostaje: prevoditelj ga vidi kao int *p, a p[i][j] kao p[__e(i, j)]
-    const X = [];
+    const X = []; for (let k = V.length - 1; k > 0; k--) if (V.findIndex(v => v.n === V[k].n && v.fn === V[k].fn && v.S === V[k].S && v.ty === V[k].ty) < k) V.splice(k, 1);
     for (const v of V) if (!v.par) inF(v.fn, t => { // new T[n][S] → T p[n][S]; nakon prijevoda vraća se new, odnosno malloc
       const x = new RegExp(D(v.ty, v.n) + '\\s*=\\s*([^;]+);').exec(t), q = x && x[1].trim(), m = q && (NEW.exec(q) || MAL.exec(q)); if (!m) return t; v.dyn = (NEW.test(q) ? m[2] : m[1]).trim().replace(/^\(([^()]*)\)$/, '$1');
       return norm(t.replace(x[0], v.ty + ' ' + v.n + '[' + v.dyn + '][' + v.S + '];'), v.n).replace(new RegExp('(?:delete\\s*\\[\\s*\\]\\s*' + v.n + '|free\\s*\\(\\s*' + v.n + '\\s*\\))\\s*;', 'g'), '__bri(' + v.n + ');');
@@ -153,7 +162,7 @@ function rows(s, mode, flat) {
   const own = (fn, n) => W.find(v => v.n === n && v.fn === fn) || loc.find(v => v.n === n && !v.fn);
   const bodyOf = fn => { const f = funs(s).find(q => q.name === fn); return f ? s.slice(f.b0, f.b1) : ''; };
   // korijen lokalnog pokazivača
-  const val = (fn, x) => { const p = parse(x); if (!p) return null; const o = own(fn, p[0]); return p[0] === '' ? ['', '-1'] : o ? [o.par ? o.n : o.root || '?' + o.n, add(o.x ? o.i : '0', p[1])] : p; };
+  const val = (fn, x) => { x = x.replace(/\u0003/g, ''); const b3 = /^\s*(&\s*)?([A-Za-z_]\w*)\s*\[([^\[\]]*)\]\s*(?:\[([^\[\]]*)\]\s*|([+-][^\[\]]+))?$/.exec(x), o3 = b3 && own(fn, b3[2]), z3 = b3 && (!!b3[1] === (b3[4] !== undefined)) && (o3 ? (o3.S.includes('][') ? 1 : 0) : (sizes(s, b3[2], ((funs(s).find(q => q.name === fn) || {}).b1 || 1e9) - 1) || []).length === 3); if (z3) { const k = b3[4] !== undefined ? b3[4].trim() : b3[5] ? b3[5].replace(/^\+/, '').replace(/\s+/g, '') : '0'; return [(o3 ? (o3.par ? o3.n : o3.root || '?' + o3.n) : b3[2]) + '[' + (o3 ? add(o3.x ? o3.i : '0', b3[3].trim()) : b3[3].trim()) + ']', k]; } const p = parse(x); if (!p) return null; const o = own(fn, p[0]); return p[0] === '' ? ['', '-1'] : o ? [o.par ? o.n : o.root || '?' + o.n, add(o.x ? o.i : '0', p[1])] : p; };
   const setsIn = (v, t) => { const r = []; for (const m of t.matchAll(new RegExp('(?:' + D(v.ty, v.n) + '|(?<![\\w.\\])])' + v.n + ')\\s*=(?!=)\\s*([^;,)]+(?:\\([^()]*\\))?)', 'g'))) r.push(m[1]); for (const m of t.matchAll(/\bswap\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)/g)) { if (m[1] === v.n) r.push(m[2]); if (m[2] === v.n) r.push(m[1]); } return r; };
   // [vrijednost, funkcija]: globalni pokazivač mijenja se i u drugim funkcijama
   const glb = () => { let t = '', a = 0; for (const f of funs(s)) { t += s.slice(a, f.p0) + ';'; a = f.b1; } return t + s.slice(a); }, sees = v => funs(s).map(f => f.name).filter(n => own(n, v.n) === v);
@@ -162,8 +171,8 @@ function rows(s, mode, flat) {
   // pokazivač na retke različitih matrica: uz redni broj retka pamti se i matrica (p_mat)
   const mats = v => v.mat || (() => { let n = v.n + '_mat'; for (let k = 2; new RegExp('\\b' + n + '\\b').test(s); k++) n = v.n + '_mat' + k; return n; })();
   for (const v of loc) inF(v.fn, t => tern(t, v, D));
-  for (let g = 0; g < 4; g++) for (const v of loc) { const R0 = new Set(); for (const [x, cf] of sets(v)) { const p = val(cf, x); if (!p) fail('ovakav pokazivač na redak matrice ne prevodi se (' + v.n + ')'); if (p[0] && p[0][0] !== '?') R0.add(p[0]); } v.R = R0; if (v.tok) v.root = v.mat; else if (R0.size > 1 || [...R0].some(r => loc.some(q => q.mat === r))) v.mat = v.root = mats(v); else v.root = [...R0][0]; }
-  for (const v of loc) if (!v.root) fail('pokazivač ' + v.n + ' ne pokazuje ni na jednu matricu');
+  for (let g = 0; g < 4; g++) for (const v of loc) { const R0 = new Set(); for (const [x, cf] of sets(v)) { const p = val(cf, x); if (!p) fail('ovakav pokazivač na redak matrice ne prevodi se (' + v.n + ')'); if (p[0] && p[0][0] !== '?') R0.add(p[0]); } v.R = R0; if (v.tok) v.root = v.mat; else if (R0.size > 1 || [...R0].some(r => /\[/.test(r)) || [...R0].some(r => loc.some(q => q.mat === r))) v.mat = v.root = mats(v); else v.root = [...R0][0]; }
+  for (const v of loc) if (!v.root) if (!new RegExp('(?<![\\w.])' + v.n + '\\s*\\[|\\*\\s*' + v.n + '\\b(?!\\s*\\))').test(bodyOf(v.fn))) v.root = '_'; else fail('pokazivač ' + v.n + ' ne pokazuje ni na jednu matricu');
   // parametar dobiva početni redak samo ako treba
   for (const v of par) if (new RegExp('(?<![\\w.])' + v.n + '\\s*(?:\\+\\+|--|[-+]?=(?!=))|(?:\\+\\+|--|[<>=]=?)\\s*' + v.n + '\\b(?!\\s*\\[)|(?<![\\w.])' + v.n + '\\s*(?:[<>]=?|[=!]=)').test(bodyOf(v.fn))) v.x = true;
   const pix = v => { const f = funs(s).find(q => q.name === v.fn); return f ? split(s.slice(f.p0, f.p1)).findIndex(p => new RegExp('\\b' + v.n + '\\s*\\[').test(p)) : -1; };
@@ -176,7 +185,7 @@ function rows(s, mode, flat) {
     // p == a → p_mat == a && p == 0
     { const N = '(?<![\\w.\\u0003])' + v.n + '\\b(?!\\s*\\[)', X = '(&\\s*\\w+\\s*\\[[^\\[\\]]*\\]|[A-Za-z_]\\w*(?!\\s*[\\[(])(?:\\s*[+-]\\s*[\\w.]+)*)', cmp = (m, o, b) => { const p = val(cf, b); if (!p) fail('ovakva usporedba pokazivača ' + v.n + ' ne prevodi se u ovaj jezik'); if (!p[0]) return m; const mk = x => x.replace(/\b([A-Za-z_]\w*)\b/g, '\u0003$1'); CMPM.add(v.mat); return '(\u0003' + v.mat + ' ' + o + ' \u0003' + p[0] + (o === '==' ? ' && ' : ' || ') + '\u0003' + v.i + ' ' + o + ' ' + mk(p[1]) + ')'; };
       t = t.replace(new RegExp(N + '\\s*([!=]=)\\s*' + X, 'g'), cmp).replace(new RegExp(X + '\\s*([!=]=)\\s*' + N, 'g'), (m, b, o) => cmp(m, o, b)).replace(/\(\((\u0003[^()]*)\)\)/g, '($1)'); }
-    const Q = v.R ? [...v.R].map(r => sizes(s, r, ((funs(s).find(q => q.name === v.fn) || {}).b1 || 1e9) - 1)).filter(Boolean) : [], d = (Q[0] || ['1'])[0], n = v.n, one = x => { const p = val(cf, x); if (!p) fail('ovakav pokazivač na redak matrice ne prevodi se (' + n + ')'); return p[0] && p[0] !== v.mat ? '\u0003' + v.mat + ' = \u0003' + p[0] + ';' : ''; };
+    const Q = v.R ? [...v.R].map(r => { const z = sizes(s, r.replace(/\[.*/, ''), ((funs(s).find(q => q.name === v.fn) || {}).b1 || 1e9) - 1); return z && /\[/.test(r) ? z.slice(1) : z; }).filter(Boolean) : [], d = (Q[0] || ['1'])[0], n = v.n, one = x => { const p = val(cf, x); if (!p) fail('ovakav pokazivač na redak matrice ne prevodi se (' + n + ')'); return p[0] && p[0] !== v.mat ? '\u0003' + v.mat + ' = \u0003' + p[0] + ';' : ''; };
     const f = funs(t), z = f.length ? f[0].b0 : 0; let H = ''; if (v.par) { const q = t.indexOf('{', close('(' + t, 0) - 1); H = t.slice(0, q); t = t.slice(q); } void z;
     if (!v.par && !v.tok) MAT.add(v.mat);
     const dc = v.ty + ' \u0003' + v.mat + '[' + (d || '1') + '][' + v.S + '];', bef = (at, a) => { let k = at; while (/\s/.test(t[k - 1] || '')) k--; return !a || !t[k - 1] || /[;{}\u0002]/.test(t[k - 1]); };
@@ -199,13 +208,14 @@ function rows(s, mode, flat) {
     const off = x => { const p = val(cf, x); return p && (mlt || p[0] === root || p[0] === '') ? p[1].replace(/\b(\w+)\b/g, m => (own(cf, m) || m === v.i ? '\u0003' + m : m)) : x; };
     eachF(v, (t, c0) => {
       cf = c0; const h = v.par && funs(s).find(q => q.name === v.fn); let H = '';
-      if (h) { const w = h.p1 - h.p0; H = t.slice(0, w).replace(new RegExp('(\\b' + n + '\\s*\\[[^\\]]*\\]\\s*\\[[^\\]]*\\])'), '$1, int ' + v.i); t = t.slice(w); }
+      if (h) { const w = h.p1 - h.p0; H = t.slice(0, w).replace(new RegExp('(\\b' + n + '\\s*\\[[^\\]]*\\](?:\\s*\\[[^\\]]*\\])+)'), '$1, int ' + v.i); t = t.slice(w); }
       if (!v.par) t = t.replace(new RegExp(D(v.ty, n) + '(\\s*=\\s*([^;,]+))?', 'g'), (m, a, b) => 'int \u0003' + n + ' = ' + (a ? off(b) : '0'));
       t = t.replace(new RegExp(B + '\\s*=(?!=)\\s*([^;,)]+)', 'g'), (m, b) => '\u0003' + v.i + ' = ' + off(b));
       t = t.replace(new RegExp(B + '\\s*(<=|>=|==|!=|<|>)\\s*' + X, 'g'), (m, o, b) => '\u0003' + v.i + ' ' + o + ' ' + off(b));
       t = t.replace(new RegExp(X + '\\s*(<=|>=|==|!=|<|>)\\s*' + B + '(?!\\s*\\[)', 'g'), (m, b, o) => off(b) + ' ' + o + ' \u0003' + v.i);
       t = t.replace(new RegExp(B + '\\s*-\\s*' + root + '\\b(?!\\s*\\[)', 'g'), '\u0003' + v.i);
-      t = idx(t, n, (i, j) => '\u0003' + root + '[\u0003' + (i === '0' ? v.i : v.i + (/^-/.test(i) ? ' - ' + i.slice(1).trim() : ' + ' + i)) + ']' + (j === null ? '' : '[' + j + ']'));
+      if (mlt) t = t.replace(new RegExp(B + '\\s*-\\s*([A-Za-z_]\\w*)\\b(?!\\s*[\\[(])', 'g'), (m, q) => (!own(cf, q) && (sizes(s, q, ((funs(s).find(f => f.name === cf) || {}).b1 || 1e9) - 1) || []).length === 2 ? '\u0003' + v.i : m));
+      t = idx(t, n, (i, j) => '\u0003' + root + '[\u0003' + (PM[i] ? PM[i][0] + v.i + PM[i][1] : i === '0' ? v.i : v.i + (/^-/.test(i) ? ' - ' + i.slice(1).trim() : ' + ' + i)) + ']' + (j === null ? '' : '[' + j + ']'));
       return H + t.replace(new RegExp(B, 'g'), '\u0003' + v.i);
     });
   }
@@ -216,8 +226,68 @@ function tern(t, v, D) {
   t = t.replace(new RegExp('(' + D(v.ty, v.n) + ')\\s*=\\s*([^;?]*\\?[^;]*);', 'g'), (m, a, b) => a + '; ' + v.n + ' = ' + b + ';');
   return t.replace(new RegExp('(?<![\\w.*\\]]\\s*)\\b' + v.n + '\\s*=(?!=)\\s*([^;?]+)\\?([^;:?]+):([^;:?]+);', 'g'), (m, c, a, b) => 'if (' + c.trim().replace(/^\(([^()]*)\)$/, '$1') + ') ' + v.n + ' = ' + a.trim() + '; else ' + v.n + ' = ' + b.trim() + ';');
 }
+// ---------- promjena varijable unutar indeksa: p[i++] = a; → p[i] = a; i++; ----------
+const EFF = /\+\+|--|(?<![=!<>])=(?!=)/;
+// mjesto prvog vanjskog operatora op u izrazu
+function topOp(e, op) { for (let d = 0, k = 0; k < e.length; k++) { if (/[(\[{]/.test(e[k])) d++; else if (/[)\]}]/.test(e[k])) d--; else if (!d && e.startsWith(op, k)) return k; } return -1; }
+const strip = e => { e = e.trim(); while (e[0] === '(' && close(e, 0) === e.length - 1) e = e.slice(1, -1).trim(); return e; };
+const inv = e => { e = strip(e); if (e[0] === '!' && /^!\s*(?:\w+|\(.*\))$/s.test(e) && (e[1] !== '(' || close(e, 1) === e.length - 1)) return strip(e.slice(1)); if (topOp(e, '&&') < 0 && topOp(e, '||') < 0) for (const [a, b] of [['==', '!='], ['!=', '=='], ['<=', '>'], ['>=', '<'], ['<', '>='], ['>', '<=']]) { const k = topOp(e, a); if (k > 0) return e.slice(0, k) + b + e.slice(k + a.length); } return /^\w+$/.test(e) ? '!' + e : '!(' + e + ')'; };
+function sfx(s, names) {
+  if (!names.length) return s; const RE = new RegExp('(?<![\\w.])(?:' + [...new Set(names)].join('|') + ')\\s*\\[', 'g');
+  const hit = t => { RE.lastIndex = 0; for (let m; (m = RE.exec(t));) { const o = m.index + m[0].length - 1, q = close(t, o); if (q > 0 && EFF.test(t.slice(o + 1, q))) return { a: m.index, o, q, k: t.slice(o + 1, q).trim() }; } return null; };
+  const bad = () => fail('promjena varijable unutar indeksa polja pokazivača ' + names[0] + ' ne prevodi se');
+  // continue koji pripada ovoj petlji dobiva naredbe koje se u njoj izvode na kraju
+  const cont = (b, x) => { let o = '', a = 0; const re = /\b(for|while|do|continue)\b/g; for (let m; (m = re.exec(b));) { if (m[1] === 'continue') { const e = b.indexOf(';', m.index) + 1; o += b.slice(a, m.index) + '{ ' + x + ' continue; }'; a = re.lastIndex = e; } else re.lastIndex = m[1] === 'do' ? stEnd(b, stEnd(b, m.index + 2)) : stEnd(b, m.index); } return o + b.slice(a); };
+  const inr = b => { b = b.trim(); return b[0] === '{' ? b.slice(1, -1).trim() : b === ';' ? '' : b; };
+  for (let g = 0; g < 300; g++) {
+    let F = funs(s), f = null, h = null; for (const q of F) if ((h = hit(s.slice(q.b0, q.b1)))) { f = q; break; } if (!f) break;
+    const t = s.slice(f.b0, f.b1), put = (a, e, x) => { s = s.slice(0, f.b0) + t.slice(0, a) + x + t.slice(e) + s.slice(f.b1); };
+    // tijelo do bez zagrada
+    const used = new Set(), nm = b => { let n = b; for (let k = 2; used.has(n) || new RegExp('\\b' + n + '\\b').test(t); k++) n = b + k; used.add(n); return n; };
+    // početak naredbe
+    let i = h.a, st = 0; const fr = [...t.matchAll(/\bfor\s*\(/g)].filter(x => x.index < i && close(t, x.index + x[0].length - 1) > i).pop(); if (fr) st = fr.index; else for (let k = i - 1; k >= 0; k--) { const c = t[k]; if (c === ')' || c === ']' || c === '}' && /^\s*[,;]/.test(t.slice(k + 1)) && /=\s*$/.test(t.slice(0, t.lastIndexOf('{', k)))) { const o = { ')': '(', ']': '[', '}': '{' }[c]; let d = 0, z = k; for (; z >= 0; z--) { if (t[z] === c) d++; else if (t[z] === o && !--d) break; } if (c === ')' && /\b(?:if|for|while|switch)\s*$/.test(t.slice(0, z))) { st = k + 1; break; } k = z; continue; } if (c === '(' ) { const w = /\b(if|for|while|switch)\s*$/.exec(t.slice(0, k)); if (w) { st = w.index; break; } continue; } if (/[;{}\u0002]/.test(c)) { st = k + 1; break; } if (/\b(?:else|do)\s$/.test(t.slice(0, k + 1)) || c === ':' && /\b(?:case\s+[^:;{}?]+|default\s*):$/.test(t.slice(0, k + 1))) { st = k + 1; break; } }
+    while (/\s/.test(t[st])) st++; const bf = t.slice(0, st).trimEnd(), blk = /[;{}\u0002:]$/.test(bf), wrp = x => (blk ? x : '{ ' + x + ' }'), ind = (/(?:^|\n)([ \t]*)$/.exec(t.slice(0, st)) || [0, ''])[1], NL = blk && /\n[ \t]*$/.test(t.slice(0, st)) ? '\n' + ind : ' ';
+    const hd = /^(if|for|while|switch)\s*\(/.exec(t.slice(st));
+    // naredbe prije izraza: vrijednost indeksa računa se jednom, a && i || zadržavaju redoslijed
+    const tmp = (e, all) => { const y = hit(e); if (!y) return ['', e]; const v = /^(?:(\w+)\s*(\+\+|--)|(\+\+|--)\s*(\w+)|(\w+)\s*[-+*/%]?=(?!=)\s*[\s\S]+)$/.exec(y.k), n = v && (v[1] || v[4] || v[5]), once = n && (all.match(new RegExp('(?<![\\w.])' + n + '\\b', 'g')) || []).length === (v[5] ? y.k.match(new RegExp('\\b' + n + '\\b', 'g')).length : 1); if (v && !v[1] && once) return [(v[3] ? n + v[3] : y.k) + ';' + NL, e.slice(0, y.o + 1) + n + e.slice(y.q)]; const x = nm('ind'); return ['int ' + x + ' = ' + y.k + ';' + NL, e.slice(0, y.o + 1) + x + e.slice(y.q)]; };
+    const ev = e => { if (!hit(e)) return ['', e]; const e0 = strip(e); if (e0 !== e.trim()) { const r = ev(e0); return [r[0], /^\w+$/.test(r[1]) ? r[1] : '(' + r[1] + ')']; } if (e0[0] === '!' && e0[1] === '(' && close(e0, 1) === e0.length - 1) { const r = ev(e0.slice(1)); return [r[0], '!' + r[1]]; }
+      if (topOp(e0, '?') >= 0) bad(); for (const op of ['||', '&&']) { let k = -1, z = 0; for (;;) { const q = topOp(e0.slice(z), op); if (q < 0) break; k = z + q; z = k + 2; } if (k < 0) continue; const L = e0.slice(0, k).trim(), R = e0.slice(k + 2).trim(), l = ev(L); if (!hit(R)) return [l[0], l[1] + ' ' + op + ' ' + R]; const r = ev(R), ok = nm('uvjet'); return [l[0] + 'bool ' + ok + ' = ' + l[1] + ';' + NL + 'if (' + (op === '&&' ? ok : '!' + ok) + ') { ' + r[0].replace(/\n[ \t]*/g, ' ') + ok + ' = ' + r[1] + '; }' + NL, ok]; }
+      let p = '', x = e0; for (let k = 0; k < 40 && hit(x); k++) { const y = hit(x); for (let d = 0, z = y.a; z >= 0; z--) { if (/[)\]]/.test(x[z])) d++; else if (/[(\[]/.test(x[z]) && d-- <= 0) { d = 0; const w = x.slice(z + 1, close(x, z)); if (topOp(w, '&&') >= 0 || topOp(w, '||') >= 0 || topOp(w, '?') >= 0) bad(); } } const r = tmp(x, x); p += r[0]; x = r[1]; } return [p, x]; };
+    if (hd) {
+      const o = st + hd[0].length - 1, q = close(t, o), H = t.slice(o + 1, q), e = stEnd(t, st);
+      if (hd[1] === 'for') { const P = []; let r = H; for (let z; (z = topOp(r, ';')) >= 0;) { P.push(r.slice(0, z).trim()); r = r.slice(z + 1); } P.push(r.trim()); if (P.length !== 3) bad(); const U = split(P[2]).map(x => x.trim() + ';').join(' '), B = t.slice(q + 1, e); const D = /^(?:const\s+)?\w+\s+\w+\s*=/.test(P[0]), V0 = D ? [...P[0].matchAll(/(?:^\w+\s+|,\s*)(\w+)\s*=/g)].map(x => x[1]) : [], dup = V0.some(v => new RegExp('\\b(?:int|double|float|bool|long|char)\\s+(?:[^;(){}]*,\\s*)?' + v + '\\b').test(t.slice(0, st) + t.slice(e))); const x = (P[0] ? P[0] + ';' + NL : '') + 'while (' + (P[1] || 'true') + ') { ' + cont(inr(B), U) + (P[2] ? ' ' + U : '') + ' }'; put(st, e, dup || !blk ? '{ ' + x + ' }' : x); continue; }
+      if (hd[1] === 'while') { let d0 = null; const m = /\}$/.test(bf) ? (() => { let d = 0, z = bf.length - 1; for (; z >= 0; z--) { if (bf[z] === '}') d++; else if (bf[z] === '{' && !--d) break; } return /\bdo\s*$/.test(bf.slice(0, z)) ? [bf.slice(0, z).search(/\bdo\s*$/), z] : null; })() : null; void d0;
+        if (m) { const c = 'if (' + inv(H) + ') break;', en = t.indexOf(';', q) + 1; put(m[0], en, 'while (true) { ' + cont(inr(bf.slice(m[1])), c) + ' ' + c + ' }'); } else put(st, e, 'while (true) { if (' + inv(H) + ') break; ' + inr(t.slice(q + 1, e)) + ' }'); continue; }
+      const r = ev(H); put(st, e, wrp(r[0] + hd[1] + ' (' + strip(r[1]) + ')' + t.slice(q + 1, e))); continue;
+    }
+    const e = stEnd(t, st), S = t.slice(st, e - 1);
+    if (/^(?:std::)?cout\b/.test(S)) { const P = []; let r = S; for (let z; (z = topOp(r, '<<')) >= 0;) { P.push(r.slice(0, z)); r = r.slice(z + 2); } P.push(r); const k = P.findIndex(x => hit(x)), y = k > 0 && hit(P[k]).k, vs = y ? y.match(/[A-Za-z_]\w*/g).filter(v => !/^\d/.test(v)) : []; let k2 = P.findIndex((x, j) => j > k && EFF.test(x)); if (k > 1 && P.slice(1, k).some(x => vs.some(v => new RegExp('(?<![\\w.])' + v + '\\b').test(x)) || EFF.test(x) || /\w\s*\(/.test(x))) k2 = k; if (k2 > 0) { const k = k2; put(st, e, wrp(P.slice(0, k).join('<<').trimEnd() + ';' + NL + P[0].trim() + ' <<' + P.slice(k).join('<<') + ';')); continue; } }
+    // uvjetna vrijednost → if / else
+    { const x = /^((?:(?:const\s+)?(?:int|double|float|bool|char|string|long|auto)\s+)?)((?:\w+(?:\s*\[[^;]*?\])*)\s*[-+*/]?=(?!=)\s*|return\s+|(?:std::)?cout\s*<<\s*)([\s\S]+)$/.exec(S), k = x ? topOp(x[3], '?') : -1; if (k > 0 && !/<</.test(x[3])) { const c = x[3].slice(0, k).trim(), R = x[3].slice(k + 1), z = topOp(R, ':'); if (z < 0 || /^auto/.test(x[1])) bad(); const v = x[2].trim().replace(/\s*=$/, ''); put(st, e, wrp((x[1] ? x[1] + v + ';' + NL : '') + 'if (' + strip(c) + ') ' + x[2] + R.slice(0, z).trim() + '; else ' + x[2] + R.slice(z + 1).trim() + ';')); continue; } }
+    if (topOp(S, '&&') >= 0 || topOp(S, '||') >= 0) { const x = /^((?:(?:int|bool|auto)\s+)?\w+\s*=(?!=)\s*|return\s+)([\s\S]+)$/.exec(S); if (!x) bad(); const r = ev(x[2]); put(st, e, wrp(r[0] + x[1] + r[1] + ';')); continue; }
+    const y = hit(S), pf = /^(\w+)\s*(\+\+|--)$/.exec(y.k);
+    if (pf && !/^return\b/.test(S) && (S.match(new RegExp('(?<![\\w.])' + pf[1] + '\\b', 'g')) || []).length === 1) { put(st, e, wrp(S.slice(0, y.o + 1) + pf[1] + S.slice(y.q) + ';' + NL + pf[1] + pf[2] + ';')); continue; }
+    const r = ev(S); put(st, e, wrp(r[0] + r[1] + ';'));
+  }
+  return s;
+}
+// redoslijed ispisa: printf u C-u nema zadan redoslijed računanja argumenata, cout << i++ << i ima
+function seq(s) {
+  // funkcije koje mijenjaju globalne varijable ili ispisuju
+  const FM = new Map(), F = funs(s); let gl = '', a0 = 0; for (const f of F) { gl += s.slice(a0, f.a); a0 = f.b1; } const GN = [...gl.matchAll(/^(?:static\s+)?(?:int|double|float|bool|char|string|long|long long)\s+([^;()]+);/gm)].flatMap(x => split(x[1]).map(y => (/^\s*\*?\s*(\w+)/.exec(y) || [])[1]).filter(Boolean));
+  for (const f of F) { const b = s.slice(f.b0, f.b1), G = GN.filter(n => new RegExp('(?<![\\w.])' + n + '\\s*(?:\\[[^\\]]*\\]\\s*)*(?:\\+\\+|--|[-+*/%]?=(?!=))|(?:\\+\\+|--)\\s*' + n + '\\b').test(b)); if (G.length || /\bcout\b/.test(b)) FM.set(f.name, [...G, f.name]); } const FR = FM.size ? new RegExp('(?<![\\w.])(' + [...FM.keys()].join('|') + ')\\s*\\(', 'g') : null;
+  const re = /(?<![\w.])(?:std::)?cout\s*<</g; let out = false;
+  for (let m; (m = re.exec(s));) {
+    const e = stEnd(s, m.index), S = s.slice(m.index, e - 1); if (!/\+\+|--/.test(S) && !EFF.test(S) && !(FR && S.search(FR) >= 0)) continue; const P = []; let r = S; for (let z; (z = topOp(r, '<<')) >= 0;) { P.push(r.slice(0, z)); r = r.slice(z + 2); } P.push(r); if (P.length < 3) continue;
+    const ch = x => [...(FR ? [...x.matchAll(FR)].flatMap(y => FM.get(y[1])) : []), ...x.matchAll(/([A-Za-z_]\w*)(?:\s*\[[^\]]*\])*\s*(?:\+\+|--|[-+*\/%]?=(?!=))|(?:\+\+|--)\s*([A-Za-z_]\w*)/g)].map(y => (typeof y === 'string' ? y : y[1] || y[2])), use = (x, V) => V.some(v => new RegExp('(?<![\\w.])' + v + '\\b').test(x)); const G = [[P[0], P[1]]]; let V = ch(P[1]), all = P[1];
+    for (const x of P.slice(2)) { const c = ch(x); if (use(x, V) || use(all, c)) { G.push([P[0], x]); V = c; all = x; } else { G[G.length - 1].push(x); V.push(...c); all += ' ' + x; } } if (G.length < 2) continue;
+    const bf = s.slice(0, m.index), blk = /[;{}\u0002:]\s*$/.test(bf) || /\n#[^\n]*\n\s*$/.test(bf), nl = /\n([ \t]*)$/.exec(bf), sp = blk && nl ? '\n' + nl[1] : ' ', w = G.map(g => g[0].trim() + ' << ' + g.slice(1).map(x => x.trim()).join(' << ') + ';').join(sp); out = true;
+    s = bf + (blk ? w : '{ ' + w + ' }') + s.slice(e); re.lastIndex = m.index + w.length;
+  }
+  return out ? s : null;
+}
 let MAT = new Set(), MAT3 = [], CMPM = new Set();
-const DECA = /(?<![\w)\]>.])((?:const\s+)?(?:(?:unsigned|signed|long|short)\s+)*[A-Za-z_]\w*)\s*\(\s*\*\s*(\w+)\s*\[([^\[\]]*)\]\s*\)\s*\[([^\[\]]*)\]/g;
+const DECA = /(?<![\w)\]>.])((?:const\s+)?(?:(?:unsigned|signed|long|short)\s+)*[A-Za-z_]\w*)\s*\(\s*\*\s*(\w+)\s*\[([^\[\]]*)\]\s*\)\s*\[([^\[\]]*(?:\]\s*\[[^\[\]]*)*)\]/g;
 // T (*p[2])[S] = {a, b};
 function arrp(s, CL, V, AT, AV) {
   for (let g = 0; g < 30; g++) {
@@ -238,13 +308,13 @@ function arrp(s, CL, V, AT, AV) {
     if (a.fn ? f0.name !== a.fn : AV.some(b => b.fn === f0.name && b.n === a.n)) continue; const f = funs(s).find(q => q.name === f0.name); let t = s.slice(f.b0, f.b1), o = '', at = 0, m; const re = new RegExp('(?<![\\w.])' + a.n + '\\s*\\[', 'g');
     if (new RegExp(':\\s*' + a.n + '\\s*\\)').test(t)) { if (!a.N) fail('petlja po polju pokazivača na retke ne prevodi se'); t = each(t, a.n, [a.N, a.S]); }
     while ((m = re.exec(t))) { const p = m.index + m[0].length - 1, q = close(t, p); if (q < 0) break; if (/\b(?:int|\w+ \*)\s*$/.test(t.slice(0, m.index)) && /^\s*(?:[;=]|\[99991\])/.test(t.slice(q + 1)) && /(?:^|[;{}])\s*[\w ]+\*?\s*$/.test(t.slice(0, m.index))) { re.lastIndex = q; continue; }
-      const k = t.slice(p + 1, q).trim(); if (/\+\+|--|[^=!<>]=[^=]/.test(k)) fail('promjena varijable unutar indeksa polja pokazivača ' + a.n + ' ne prevodi se'); let i = AT.indexOf(k); if (i < 0) i = AT.push(k) - 1; const n = a.n + '__ix' + i; o += t.slice(at, m.index) + n; at = re.lastIndex = q + 1;
+      const k = t.slice(p + 1, q).trim(); if (!CL && /\+\+|--|[^=!<>]=[^=]/.test(k)) fail('promjena varijable unutar indeksa polja pokazivača ' + a.n + ' ne prevodi se'); let i = AT.indexOf(k); if (i < 0) i = AT.push(k) - 1; const n = a.n + '__ix' + i; o += t.slice(at, m.index) + n; at = re.lastIndex = q + 1;
       if (!V.some(v => v.n === n && v.fn === f.name)) V.push({ n, ty: a.ty, S: a.S, par: false, fn: f.name, at: 0, tok: true, ...(CL ? {} : { mat: n + '_mat', root: n + '_mat' }) }); }
     s = s.slice(0, f.b0) + o + t.slice(at) + s.slice(f.b1);
   }
   // cijelo polje kao argument: f(p, 2) → f(p_mat, p, 2)
   if (!CL) { for (const a of AV.filter(q => q.par)) { const C = calls(s, a.fn); for (let k = C.length - 1; k >= 0; k--) { const c = calls(s, a.fn)[k], y = (c.args[a.k] || '').trim(), z = AV.find(q => q.n === y); if (!z) fail('ovakav argument za polje pokazivača ' + a.n + ' ne prevodi se'); const A = c.args.slice(); A[a.k] = /^\s*/.exec(A[a.k])[0] + z.mat + ', ' + y; s = s.slice(0, c.o + 1) + A.join(',') + s.slice(c.q); } }
-    for (const a of AV) { let R = '1'; for (const x of s.matchAll(new RegExp('\\b' + a.n + '__ix\\d+\\s*=\\s*&?\\s*(\\w+)', 'g'))) { const f = funs(s).find(q => x.index >= q.b0 && x.index < q.b1), d = sizes(s, x[1], f ? f.b1 - 1 : s.length); if (d && d.length === 2 && d[0]) { R = d[0]; break; } } a.R = R; if (!a.par) MAT3.push({ n: a.mat, N: a.N }); else MAT3.push({ n: a.mat, par: true }); }
+    for (const a of AV) { let R = '1'; for (const x of s.matchAll(new RegExp('\\b' + a.n + '__ix\\d+\\s*=\\s*&?\\s*(\\w+)', 'g'))) { const f = funs(s).find(q => x.index >= q.b0 && x.index < q.b1), d = sizes(s, x[1], f ? f.b1 - 1 : s.length); if (d && d.length >= 2 && d[0]) { R = d.length > 2 && !a.S.includes('][') ? d[1] : d[0]; break; } } a.R = R; if (!a.par) MAT3.push({ n: a.mat, N: a.N }); else MAT3.push({ n: a.mat, par: true }); }
     for (const a of AV) if (a.par) { const c = AV.find(q => !q.par); if (c) a.R = c.R; }
     s = s.replace(/\u0008(\w+)/g, (m, n) => AV.find(a => a.mat === n).R); }
   return s;
@@ -257,9 +327,16 @@ function grp(s, a) {
 }
 // p_mat dobiva matricu dodjelom pa početna matrica nije potrebna
 function lean(r, to, M, M3 = [], CM = new Set()) {
+  // C#: redak trodimenzionalnog polja a[1] postoji samo ako je a polje matrica: int[][,]
+  if (to === 'cs' && [...M].some(n => !M3.some(q => q.n === n) && [...r.matchAll(new RegExp('\\b' + n + ' = (\\w+)\\[[^,\\]\\n]*\\];', 'g'))].some(x => !M3.some(q => q.n === x[1]) && new RegExp('\\[,,\\] ' + x[1] + '\\b').test(r)))) {
+    const N = [...new Set([...r.matchAll(/\b\w+\[,,\] (\w+)/g)].map(x => x[1]))].filter(n => !M3.some(q => q.n === n));
+    for (const n of N) { const x = new RegExp('(\\b(\\w+))\\[,,\\] ' + n + ' = (?:new \\w+\\[,,\\]\\s*)?\\{').exec(r); if (x) { const o = x.index + x[0].length - 1, q = close(r, o); r = r.slice(0, x.index) + x[2] + '[][,] ' + n + ' = { ' + split(r.slice(o + 1, q)).map(y => 'new ' + x[2] + '[,] ' + y.trim()).join(', ') + ' }' + r.slice(q + 1); }
+      r = r.replace(new RegExp('([ \\t]*)((?:static )?)(\\w+)\\[,,\\] ' + n + ' = new \\w+\\[([^,\\]]+), ([^\\]]+)\\];'), (m, w, st, t, a, b) => { if (st) fail('ovakav pokazivač na redak matrice ne prevodi se (' + n + ')'); return w + t + '[][,] ' + n + ' = new ' + t + '[' + a + '][,];\n' + w + 'for (int r = 0; r < ' + a + '; r++)\n' + w + '{\n' + w + '    ' + n + '[r] = new ' + t + '[' + b + '];\n' + w + '}'; });
+      r = commaIx(r.replace(new RegExp('\\[,,\\] ' + n + '\\b', 'g'), '[][,] ' + n), n); }
+  }
   if (to === 'py') for (const n of CM) { const q = n.replace(/__ix\d+_mat$/, '_mat\\[[^\\]]*\\]'); r = r.replace(new RegExp('(?<![\\w.])(' + q + ') (==|!=) (?=[A-Za-z_])', 'g'), (m, a, o) => a + (o === '==' ? ' is ' : ' is not ')); }
   for (const { n, N, par } of M3) {
-    if (to === 'cs') { r = r.replace(new RegExp('\\[,,\\]( ' + n + '\\b)', 'g'), '[][,]$1').replace(new RegExp('(\\b' + n + ' = new \\w+)\\[([^,\\]]+),[^\\]]*\\];', 'g'), '$1[$2][,];'); r = commaIx(r, n); }
+    if (to === 'cs') { r = r.replace(new RegExp('\\[,(,+)\\]( ' + n + '\\b)', 'g'), '[][$1]$2').replace(new RegExp('(\\b' + n + ' = new \\w+)\\[([^,\\]]+),([^\\]]*)\\];', 'g'), (m, a, b, c) => a + '[' + b + '][' + ','.repeat(c.split(',').length - 1) + '];'); r = commaIx(r, n); }
     if (par) continue; const A = (o, c) => '(\\s*' + n + '\\[\\d+\\] = \\w+;?){' + N + '}';
     if (/^(java|cs|js|py)$/.test(to) && /^\d+$/.test(N)) r = r.replace(new RegExp((to === 'py' ? '(^[ \\t]*' + n + ')' : '(\\b' + n + ')') + '\\s*=\\s*(?:new |novoPolje|Array|\\[)[^\\n]*(\\n(?:\\s*' + n + '\\[\\d+\\] = \\w+;?(?=\\n)){' + N + '})', 'm'), (m, a, b) => { const E = [...b.matchAll(/\[(\d+)\] = (\w+)/g)]; if (E.some((e, i) => +e[1] !== i)) return m; const L = E.map(e => e[2]).join(', '); return a + ' = ' + (to === 'java' ? '{' + L + '};' : to === 'cs' ? '{ ' + L + ' };' : '[' + L + ']' + (to === 'js' ? ';' : '')); });
     if (to === 'java') r = r.replace(new RegExp('(\\b' + n + ' = new \\w+\\[[^\\]]+\\])\\[[^\\]]*\\]\\[[^\\]]*\\];', 'g'), '$1[][];');
@@ -280,13 +357,13 @@ function matq(s) {
   const TT = '(int|double|float|bool|char|long long|long|T|auto)', RF = '(\\w+)((?:\\[(?:[^\\[\\]\\n]|\\[[^\\[\\]\\n]*\\])*\\])?)';
   const K = new Map(), F0 = funs(s), nm = new Set(F0.map(f => f.name)), sc = () => { const F = funs(s), r = []; let g = '', a = 0; for (const f of F) { g += s.slice(a, f.p0); a = f.b1; } r.push(['', g + s.slice(a)]); for (const f of F) r.push([f.name, s.slice(f.p0, f.b1)]); return r; };
   const D0 = new RegExp('\\b' + TT + '\\s+(\\*{0,2})(\\w+)((?:\\[[^\\[\\]\\n]*\\])*)(?=\\s*(?:=(?!=)|;|,|\\)))', 'g'), SC = sc(), key = (f, n) => (K.has(f + ' ' + n) ? f + ' ' + n : K.has(' ' + n) ? ' ' + n : f + ' ' + n);
-  for (const [f, t] of SC) { for (const x of t.matchAll(D0)) { const d = dimsOf(x[4]); if (!K.has(f + ' ' + x[3])) K.set(f + ' ' + x[3], { d: d.length, S: d.length === 2 && d[1] !== '100' && d[1] !== '1' ? d[1] : null, ty: x[1], m: d.length === 2, dcl: true }); } for (const x of t.matchAll(/\b(\w+)\s*\(\s*\*\s*(\w+)\s*\)\s*\[(\w+)\]/g)) if (!nm.has(x[2])) K.set(f + ' ' + x[2], { d: 2, S: x[3], ty: x[1], m: true, ptr: true, dcl: true }); }
-  const row = (f, n, ix) => { const o = K.get(key(f, n)); if (!o) return null; return ix ? (o.a && o.S ? o : null) : (o.m || o.p) && o.S && !o.a ? o : null; }, get = (f, n) => { const k = key(f, n); if (!K.has(k)) K.set(k, { d: 0, dcl: false }); return K.get(k); };
+  for (const [f, t] of SC) { for (const x of t.matchAll(D0)) { const d = dimsOf(x[4]); if (!K.has(f + ' ' + x[3])) K.set(f + ' ' + x[3], { d: d.length, S3: d.length === 3 && !/^1(?:00)?$/.test(d[2]) ? d[2] : null, S: d.length === 2 && d[1] !== '100' && d[1] !== '1' ? d[1] : d.length === 3 && d[0] && !/^1(?:00)?$/.test(d[2]) ? d.slice(1).join('][') : null, ty: x[1], m: d.length === 2 || d.length === 3, dcl: true }); } for (const x of t.matchAll(/\b(\w+)\s*\(\s*\*\s*(\w+)\s*\)\s*\[(\w+)\]/g)) if (!nm.has(x[2])) K.set(f + ' ' + x[2], { d: 2, S: x[3], ty: x[1], m: true, ptr: true, dcl: true }); }
+  const row = (f, n, ix) => { const o = K.get(key(f, n)); if (!o) return null; if (ix && o.S3 && /^\[[^\[\]]*\]$/.test(ix)) return { S: o.S3, ty: o.ty, b3: true }; return ix ? (o.a && o.S ? o : null) : (o.m || o.p) && o.S && !o.a ? o : null; }, get = (f, n) => { const k = key(f, n); if (!K.has(k)) K.set(k, { d: 0, dcl: false }); return K.get(k); };
   let any = false;
   for (let g = 0; g < 6; g++) for (const [f, t] of SC) {
     for (const x of t.matchAll(new RegExp('(?<=[;{}\\n)]\\s*(?:else\\s+)?)(?:' + TT + '\\s+\\*{0,2})?' + RF + ' = (?:\\(\\w+\\))?(?:[^;{}()?\\n]+\\? )?' + RF + '(?: : \\w+)?;', 'g'))) {
       const r = row(f, x[4], x[5]); if (!r || x[2] === x[4] && !x[3] && !x[5]) continue; if (x[3] && !x[1]) { const o = get(f, x[2]); if (o.d > 1 && o.m && o.dcl && o.d === 2) continue; o.a = true; o.m = false; o.S = r.S; o.ty = r.ty; any = true; }
-      else if (!x[3] || !x[1]) { const o = get(f, x[2]); if (o.m && o.ptr) continue; if (!x[5] && !o.p) continue; o.p = true; o.S = r.S; o.ty = r.ty; } }
+      else if (!x[3] || !x[1]) { const o = get(f, x[2]); if (o.m && o.ptr) continue; if (!x[5] && !o.p) continue; if (r.b3) any = true; o.p = true; o.S = r.S; o.ty = r.ty; } }
     for (const x of t.matchAll(new RegExp('\\b' + TT + '\\s+\\*?(\\w+)\\[(\\w*)\\] = \\{([^{};]*)\\}', 'g'))) { const L = split(x[4]).map(y => y.trim()), r = L.length && L.every(y => /^\w+$/.test(y) && row(f, y, '')) ? row(f, L[0], '') : null; if (r) { const o = get(f, x[2]); o.a = true; o.S = r.S; o.ty = r.ty; o.N = x[3] || String(L.length); any = true; } }
     for (const n of nm) for (const c of calls(s, n)) { const cf = (F0.find(q => c.a >= q.b0 && c.a < q.b1) || {}).name || '', fn = F0.find(q => q.name === n), P = split(s.slice(fn.p0, fn.p1)); c.args.forEach((a, i) => { a = a.trim(); const v = P[i] && (/(\w+)\s*(?:\)\s*)?(?:\[[^\]]*\])*\s*$/.exec(P[i]) || [])[1]; if (!v) return; const w = K.get(key(cf, a)), o = get(n, v), z = /^(\w+)(\[.*\])$/.exec(a); if (w && w.a) { o.a = true; o.m = false; o.par = true; o.S = w.S; o.ty = w.ty; } else if (z && row(cf, z[1], z[2])) { const r = row(cf, z[1], z[2]); if (!o.S) { o.m = true; o.S = r.S; o.ty = r.ty; o.par = true; o.fix = true; } } }); }
   }
@@ -381,7 +458,7 @@ function line(s) {
   return s;
 }
 // p[i][j] i p[i]
-const commaIx = (r, n) => { const re = new RegExp('(?<![\\w.])' + n + '\\[', 'g'); for (let m; (m = re.exec(r));) { const p = m.index + m[0].length - 1, q = close(r, p), L = split(r.slice(p + 1, q)); if (q > 0 && L.length === 3) r = r.slice(0, p) + '[' + L[0] + '][' + L.slice(1).join(',').trim() + r.slice(q); } return r; };
+const commaIx = (r, n) => { const re = new RegExp('(?<![\\w.])' + n + '\\[', 'g'); for (let m; (m = re.exec(r));) { const p = m.index + m[0].length - 1, q = close(r, p), L = split(r.slice(p + 1, q)); if (q > 0 && L.length >= 3) r = r.slice(0, p) + '[' + L[0] + '][' + L.slice(1).join(',').trim() + r.slice(q); } return r; };
 function idx(t, n, f) {
   const re = new RegExp('(?<![\\w.\\u0003])' + n + '\\s*\\[', 'g'); let o = '', a = 0, m;
   while ((m = re.exec(t))) { const p = m.index + m[0].length - 1, q = close(t, p); if (q < 0) break; const i = idx(t.slice(p + 1, q), n, f).trim(), h = /^\s*\[/.exec(t.slice(q + 1)); let e = q, j = null; if (h) { const p2 = q + h[0].length; e = close(t, p2); if (e < 0) break; j = idx(t.slice(p2 + 1, e), n, f).trim(); } o += t.slice(a, m.index) + f(i, j); a = re.lastIndex = e + 1; }
@@ -390,16 +467,19 @@ function idx(t, n, f) {
 function back(r, V, mode, AV = []) {
   const [h, un] = hide(r); r = h.replace(/^[\w ]+\*\s*\w+__m(?: = \w+)?;\n/gm, '').replace(/^\w+ (?:__e|__dif|__bri)\([^{}]*\)\s*\{[^{}]*\}\n+/gm, '').replace(/^\w+ (?:__e|__dif|__bri)\([^{};]*\);\n+/gm, '').replace(/\n{3,}/g, '\n\n').replace(/\b(\w+?)__m\b/g, '$1');
   for (let g = 0; g < 200; g++) { const k = r.lastIndexOf('__e('); if (k < 0) break; const q = close(r, k + 3), a = split(r.slice(k + 4, q)).map(x => x.trim()), o = r.slice(0, k).trimEnd(), z = /^\s*\]/.exec(r.slice(q + 1)); if (o.endsWith('[') && z) r = r.slice(0, k) + a[0] + (a[1] === '__r' ? ']' : '][' + a[1] + ']') + r.slice(q + 1 + z[0].length); else r = r.slice(0, k) + a[0] + r.slice(q + 1).replace(/^(\s*\*\s*sizeof\s*\(\s*[\w\s]+?)\s*\)/, '$1[' + a[1] + '])'); }
-  r = r.replace(/__dif\((\w+), (\w+)\)/g, mode === 'c' ? '(int)($1 - $2)' : '$1 - $2');
+  r = r.replace(/__dif\((\w+(?:\[[^\[\]]*\])*), (\w+(?:\[[^\[\]]*\])*)\)/g, mode === 'c' ? '(int)($1 - $2)' : '$1 - $2');
   for (const a of AV) r = r.replace(new RegExp('(^|[(,;{}\\n]\\s*)((?:const\\s+)?' + a.ty.replace(/^const\s+/, '').replace(/\s+/g, '\\s+') + ')\\s*\\*?\\s*' + a.n + '\\[(\\w*)\\](?:\\[99991\\])?(?=\\s*(?:[;,)]|=(?!=)))', 'g'), (m, x, t, n) => x + t + ' (*' + a.n + '[' + (a.par ? n : a.N) + '])[' + a.S + ']').replace(new RegExp('\\b' + a.ty + '\\s*\\*\\*\\s*' + a.n + '\\b(?=\\s*[,)])', 'g'), a.ty + ' (*' + a.n + '[])[' + a.S + ']').replace(new RegExp('(\\(\\*' + a.n + '\\[\\w*\\]\\)\\[\\w+\\] = )\\{\\{([^{}]*)\\}\\}', 'g'), '$1{$2}');
   // pomoćna varijabla zamjene: int pom = p[0]; → int (*pom)[3] = p[0];
   for (const a of [...AV, ...V.filter(v => !v.dyn)]) r = r.replace(new RegExp('(?<=[;{}\\n][ \\t]*)((?:int|double|float|bool|long)) \\*?(\\w+) = ' + a.n + (a.N === undefined ? '' : '\\[[^;\\n]*\\]') + ';', 'g'), (m, t, n) => (a.N !== undefined && /\]\s*\[/.test(m) ? m : t + ' (*' + n + ')[' + a.S + '] = ' + m.split(' = ')[1]));
   for (const v of V) if (v.dyn) { const dy = q => (mode === 'c' ? '(' + v.ty + ' (*)[' + v.S + '])malloc(' + (/^\w+$/.test(q) ? q : '(' + q + ')') + ' * sizeof(' + v.ty + '[' + v.S + ']))' : 'new ' + v.ty + '[' + q + '][' + v.S + ']'); r = r.replace(new RegExp('\\b' + v.ty + ' ' + v.n + '\\[([^\\n;]+)\\]\\[' + v.S + '\\]', 'g'), (m, q) => v.ty + ' (*' + v.n + ')[' + v.S + '] = ' + dy(q)).replace(new RegExp('__bri\\(' + v.n + '\\)', 'g'), mode === 'c' ? 'free(' + v.n + ')' : 'delete[] ' + v.n); if (mode === 'c' && !/#include <stdlib\.h>/.test(r)) r = r.replace(/^(?:#include[^\n]*\n)+/, w => w + '#include <stdlib.h>\n'); }
-  for (const v of V) if (!v.dyn) { r = r.replace(new RegExp('(\\(\\*\\w+\\)\\[\\w+\\](?:\\s*,\\s*\\*\\w+)*?,\\s*)\\*' + v.n + '\\b(?=\\s*[,;=])', 'g'), '$1(*' + v.n + ')[' + v.S + ']'); const T = '((?:const\\s+)?\\w+)', q = new RegExp(T + '\\s*\\*\\s*' + v.n + '\\b(?!\\s*\\()', 'g'); r = r.replace(q, (m, t) => (/^(return|sizeof)$/.test(t) ? m : t + ' (*' + v.n + ')[' + v.S + ']')); r = r.replace(new RegExp(T + ' ' + v.n + '\\[\\](?!\\s*\\[)', 'g'), '$1 (*' + v.n + ')[' + v.S + ']'); r = r.replace(new RegExp('(\\b' + v.n + '\\s*(?:\\)\\s*\\[[^\\]]*\\]\\s*)?=\\s*)\\((\\w+)\\s*\\*\\s*\\)\\s*malloc', 'g'), '$1($2 (*)[' + v.S + '])malloc'); }
-  return un(one(r));
+  for (const v of V) if (!v.dyn) { r = r.replace(new RegExp('(\\(\\*\\w+\\)(?:\\[\\w+\\])+(?:\\s*,\\s*\\*\\w+)*?,\\s*)\\*' + v.n + '\\b(?=\\s*[,;=])', 'g'), '$1(*' + v.n + ')[' + v.S + ']'); const T = '((?:const\\s+)?\\w+)', q = new RegExp(T + '\\s*\\*\\s*' + v.n + '\\b(?!\\s*\\()', 'g'); r = r.replace(q, (m, t) => (/^(return|sizeof)$/.test(t) ? m : t + ' (*' + v.n + ')[' + v.S + ']')); r = r.replace(new RegExp(T + ' ' + v.n + '\\[\\](?!\\s*\\[)', 'g'), '$1 (*' + v.n + ')[' + v.S + ']'); r = r.replace(new RegExp('(\\b' + v.n + '\\s*(?:\\)\\s*\\[[^\\]]*\\]\\s*)?=\\s*)\\((\\w+)\\s*\\*\\s*\\)\\s*malloc', 'g'), '$1($2 (*)[' + v.S + '])malloc'); }
+  r = r.replace(/\b(\w+)\[(9999[3-6])\]/g, (m, n, k) => '(*' + PM[k][0] + n + PM[k][1] + ')');
+  return un(one(r, 1));
 }
+// int (*u[2])[3] = {a, b}, (*v)[3] = b, x; → svaka deklaracija zasebno
+const lst = (s, sep) => { const re = /(?<=(?:^|[;{}\n\u0002])[ \t]*)((?:const\s+)?(?:(?:unsigned|long|short)\s+)*[A-Za-z_]\w*)\s*(?=\(\s*\*|[*\w][^;{}()]*,\s*\(\s*\*)/g; for (let m; (m = re.exec(s));) { if (NOT.test(m[1]) || !funs(s).some(f => m.index > f.b0 && m.index < f.b1) && funs(s).some(f => m.index >= f.a && m.index < f.b0)) continue; const b = m.index + m[0].length, e = stEnd(s, b) - 1, L = split(s.slice(b, e)).map(x => x.trim()); if (L.length < 2 || !L.some(x => /^\(\s*\*\s*\w+\s*(?:\[[^\[\]]*\]\s*)?\)\s*\[/.test(x)) || !L.every(x => /^(?:\(\s*\*\s*\w+\s*(?:\[[^\[\]]*\]\s*)?\)\s*\[|\*?\s*\w+\s*(?:\[[^\]]*\]\s*)*(?:=|$))/.test(x))) continue; const w = /[ \t]*$/.exec(s.slice(0, m.index))[0], r = L.map(x => m[1] + ' ' + x + ';').join(sep === '\n' ? '\n' + w : ' '); s = s.slice(0, m.index) + r + s.slice(e + 1); re.lastIndex = m.index + r.length; } return s; };
 // int (*q)[3], (*r)[3]; → svaka deklaracija zasebno
-const one = s => { const re = /((?:^|[;{}\n])[ \t]*)((?:const\s+)?(?:(?:unsigned|long|short)\s+)*\w+)(\s*\(\s*\*\s*\w+\s*\)\s*\[[^\[\];]*\][^;{}(),]*),(\s*\(\s*\*\s*\w+\s*\)\s*\[)/; for (let k = 0; k < 40; k++) { const t = s.replace(re, (m, a, t, b, c) => (NOT.test(t.trim()) ? m : a + t + b + ';' + (/^[;{}]?\n?([ \t]*)$/.test(a) ? '\n' + /([ \t]*)$/.exec(a)[1] : ' ') + t + ' ' + c.trim())); if (t === s) break; s = t; } return s; };
+const one = (s, bk) => { if (!bk) s = lst(s, '\n'); const re = /((?:^|[;{}\n])[ \t]*)((?:const\s+)?(?:(?:unsigned|long|short)\s+)*\w+)(\s*\(\s*\*\s*\w+\s*\)\s*\[[^\[\];]*\][^;{}(),]*),(\s*\(\s*\*\s*\w+\s*\)\s*\[)/; for (let k = 0; k < 40; k++) { const t = s.replace(re, (m, a, t, b, c) => (NOT.test(t.trim()) ? m : a + t + b + ';' + (/^[;{}]?\n?([ \t]*)$/.test(a) ? '\n' + /([ \t]*)$/.exec(a)[1] : ' ') + t + ' ' + c.trim())); if (t === s) break; s = t; } return s; };
 // globalni pokazivač bez početne vrijednosti: int *q; → int *q = nullptr;
 const nulg = s => { const F = funs(s); let r = '', a = 0; const g = t => t.replace(/^((?:const\s+)?(?:int|double|float|bool|long)\s*(?:\*\s*\w+|\(\s*\*\s*\w+\s*\)\s*\[\w+\]))\s*;/gm, '$1 = nullptr;'); for (const f of F) { r += g(s.slice(a, f.a)) + g(s.slice(f.a, f.nm)) + s.slice(f.nm, f.b1); a = f.b1; } return r + g(s.slice(a)); };
 const GP = /^(?:int|double|float|bool|long)\s*\*\s*\w+\s*;/m;
@@ -409,12 +489,12 @@ const NM = /\b\w+\s*\[\s*\w*\s*\]\s*\[\s*\w*\s*\]\s*[,)]/;
 // → { code, back } ili null ako nema što mijenjati
 function low(code, from, to, flat) {
   if (!/^(c|cpp)$/.test(from) || !has(code) && (/^(c|cpp)$/.test(to) ? !GP.test(code) : !GP.test(code) && !NM.test(code) && !LN.test(code) && !OF.test(code))) return null;
-  const [h, un] = hide(String(code)); let s = refs(one(h), to), b = null; s = nulg(s); MAT3 = []; CMPM = new Set(); MAT = new Set(); const z = rows(s, to, flat), M = [...MAT]; if (typeof z === 'string') s = /^(c|cpp)$/.test(to) ? z : offs(line(z)); else { s = z.s; b = z.back; }
+  const [h, un] = hide(String(code)); let s = refs(one(h), to), b = null; { const x = /(?<![\w)\]>.])\w+\s*\(\s*\*\s*(\w+)\s*(?:\[[^\[\]]*\]\s*){2,}\)\s*\[/.exec(s); if (x) fail('ovakav pokazivač na redak matrice ne prevodi se (' + x[1] + ')'); } s = nulg(s); MAT3 = []; CMPM = new Set(); MAT = new Set(); const z = rows(s, to, flat), M = [...MAT]; if (typeof z === 'string') s = /^(c|cpp)$/.test(to) ? z : offs(line(z)); else { s = z.s; b = z.back; }
   if (s === h) return null; return { code: un(s), back: b, M, M3: MAT3, CM: CMPM };
 }
 // za izvođenje: broj redaka ostaje isti
 function run(code) {
-  if (!has(code)) return code; const [h, un] = hide(String(code)); let s = refs(one(h), 'run');
+  if (!has(code)) return code; const [h, un] = hide(String(code)); let s = refs(one(lst(h, ' ')), 'run');
   const F = funs(s), E = [];
   for (const x of s.matchAll(DECA)) { if (NOT.test(x[1]) || /\bchar$/.test(x[1])) continue; const f = F.find(q => x.index >= q.p0 && x.index < q.b1); let e = x.index + x[0].length; if (f && x.index < f.p1) { E.push([x.index, e, x[1] + ' ' + x[2] + '[][1][' + x[4] + ']']); continue; }
     const q = /^\s*=?\s*\{/.exec(s.slice(e)); let L = []; if (q) { const c = close(s, e + q[0].length - 1); L = split(s.slice(e + q[0].length, c)).map(y => y.trim()); e = c + 1; } e += (/^\s*;/.exec(s.slice(e)) || [''])[0].length; const st = L.map((y, k) => (!y ? '' : x[2] + '[' + k + '] = ' + y + ';')).join(' ');
@@ -466,12 +546,17 @@ function flds(r, c) { const L = [...String(c).matchAll(/^\s*(?:(?:public|private
 function wrap(tr0) {
   const tr = (c, a, b, o) => { const pa = /^(?:pseudo|ps)$/.test(a); let r = tr0(pa ? chm(String(c)) : c, a, b, o); if (/^(?:pseudo|ps)$/.test(b) && typeof r === 'string') r = chm(r, /^(c|cpp)$/.test(a) ? c : ''); const nl = { c: 'NULL', py: 'None', js: 'null', java: 'null', cs: 'null' }[b]; if (nl && /^(c|cpp)$/.test(a) && typeof r === 'string' && /\bnullptr\b/.test(r)) { const [h, un] = hide(r); r = un(h.replace(/\bnullptr\b/g, nl)); } return typeof r !== 'string' || /^(c|cpp)$/.test(a) ? (b === 'cpp' && a !== 'cpp' && typeof r === 'string' ? merge(r) : r) : b === 'cpp' ? matp(flds(merge(r), c)) : b === 'c' ? matp(flds(r, c)) : r; };
   const fix = r => (typeof r === 'string' && /\btie\(/.test(r) ? r.replace(/^(int|double|float|bool|char|string|long) ?\* ?(\w+)(?=\()/gm, (m, t, n) => { const x = new RegExp('\\btie\\(([^()]*)\\) = ' + n + '\\(').exec(r); return x ? 'tuple<' + x[1].split(',').map(() => t).join(', ') + '> ' + n : m; }) : r);
-  return function (code, from, to, old) { const r = go(code, from, to, old); return to === 'cpp' ? fix(r) : r; };
+  // novoPoljeIntPoljePolje(2) → new int[2][2][3]
+  const nov = c => { const H = new Map(); for (const x of c.matchAll(/^[ \t]*(?:(?:public|private|static)\s+)*(\w+)(?:\[\])+\s+(novoPolje\w*)\s*\(int (\w+)\)\s*\{/gm)) { const e = close(c, x.index + x[0].length - 1), b = c.slice(x.index, e + 1), z = /\[\w+\] = (?:(novoPolje\w*)\((\w+)\)|new \w+\[(\w+)\](?:\[(\w+)\])?);/.exec(b); if (z) H.set(x[2], { b, t: x[1], f: z[1], k: z[2] || z[3], k2: z[4] }); }
+    for (const [n, h] of H) { const g = h.k2 ? { k: h.k2, b: '' } : h.f && H.get(h.f); if (!g || g.f || !/^\d+$/.test(h.k + g.k)) continue; c = c.replace(h.b, '').replace(new RegExp('(?<!\\w)' + n + '\\(([^()\\n]*)\\)', 'g'), 'new ' + h.t + '[$1][' + h.k + '][' + g.k + ']'); if (h.f && !new RegExp('= *' + h.f + '\\(').test(c.replace(g.b, ''))) c = c.replace(g.b, ''); }
+    return c; };
+  return function (code, from, to, old) { if (/^(java|cs)$/.test(from) && /\bnovoPolje\w*PoljePolje\s*\(/.test(code)) code = nov(code); const r = go(code, from, to, old); return to === 'cpp' ? fix(r) : r; };
   function go(code, from, to, old) {
     if (/^(c|cpp)$/.test(from) && /^(c|cpp)$/.test(to) && from !== to && /\bfor\s*\(\s*(?:const\s+)?(?:\w+\s+)*\w+\s*\(?\s*\*\s*\w+/.test(code)) { const [h, un] = hide(String(code)); code = un(hoist(h)); }
     if (from === 'c' && to !== 'c' && /\bf(max|min)\s*\(/.test(code)) code = code.replace(/(?:\(int\)\s*)?\bf(max|min)(?=\s*\()/g, '$1');
+    if (from === 'cpp' && to === 'c' && /\bcout\b/.test(code)) { const [h, un] = hide(String(code)), z = seq(h); if (z) code = un(z); }
     let L = null; try { L = from !== to ? low(code, from, to) : null; } catch (x) { if (!x.pok) throw x; throw new Error(x.message.replace(/__ix\d+/g, '[ ]')); }
-    if (!L) return tr(code, from, to, old); if (!L.back) return lean(tr(L.code, from, to, old), to, L.M, L.M3, L.CM);
+    if (!L) return tr(code, from, to, old); if (!L.back) try { return lean(tr(L.code, from, to, old), to, L.M, L.M3, L.CM); } catch (x) { if (!x.pok) throw x; throw new Error(x.message); }
     // pokazivač ostaje pokazivač; ako u tom programu ne može, koristi se redni broj retka
     try { const r = L.back(tr(L.code, from, to, old)); if (!/\w__(?:m|e|dif|bri)\b/.test(r)) return r; } catch {}
     const r = tr(low(code, from, to, true).code, from, to, old); return typeof r === 'string' ? matp(r) : r;

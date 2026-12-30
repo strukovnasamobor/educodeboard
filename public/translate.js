@@ -960,6 +960,7 @@ function scope(stmts, seed, params = []) {
     if (a.left.type === 'Identifier') {
       const cur = env.get(a.left.name);
       if (FIXED.has(a.left.name) && cur) continue;
+      if (cur === 'T' && /^(int|double)$/.test(t || '')) continue;
       if (a.operator === '/=' && cur === 'int') continue;
       env.set(a.left.name, join(cur, a.operator === '+=' && cur === 'string' ? 'string' : t));
     } else if (a.left.type === 'ArrayPattern') {
@@ -1156,7 +1157,7 @@ function makeTarget(lang) {
     }
     if (JAVA || JS) return { s: 'Math.' + name + '(' + args.join(', ') + ')', p: 20 };
     // C nema min ni max: (a < b ? a : b)
-    if (C && (name === 'min' || name === 'max') && args.length === 2) { const w = x => (/^[\w.\[\]]+$/.test(x) ? x : '(' + x + ')'); return { s: '(' + w(args[0]) + (name === 'min' ? ' < ' : ' > ') + w(args[1]) + ' ? ' + w(args[0]) + ' : ' + w(args[1]) + ')', p: 20 }; }
+    if (C && (name === 'min' || name === 'max') && args.length === 2) { if (/\+\+|--|\w\(/.test(args.join(' '))) { need.add('math'); return { s: '(int)f' + name + '(' + args.join(', ') + ')', p: 15 }; } const w = x => (/^[\w.\[\]]+$/.test(x) ? x : '(' + x + ')'); return { s: '(' + w(args[0]) + (name === 'min' ? ' < ' : ' > ') + w(args[1]) + ' ? ' + w(args[0]) + ' : ' + w(args[1]) + ')', p: 20 }; }
     if (C || CPP) { need.add('math'); if (C && name === 'abs') name = 'fabs'; }
     return { s: name + '(' + args.join(', ') + ')', p: 20 };
   };
@@ -1246,7 +1247,30 @@ function lowUpd(ast) {
   const bump = u => ({ type: 'ExpressionStatement', expression: { type: 'UpdateExpression', operator: u.operator, prefix: false, argument: cl(u.argument) } });
   const no = m => { throw new Error('++ ili -- ' + m + ' ne prevodi se; napiši to kao posebnu naredbu'); };
   // before: vrijednost se koristi iza promjene (return n++ → n = n + 1; return n - 1)
-  const low = (e, before) => {
+  // ++ iza &&, || ili ? : izvodi se samo ako se taj dio izraza računa → pomoćna varijabla i grananje
+  const used = new Set(); walk(ast, n => { if (n.type === 'Identifier') used.add(n.name); });
+  const fresh = b => { let n = b, k = 2; while (used.has(n)) n = b + k++; used.add(n); return n; }, id = n => ({ type: 'Identifier', name: n }), lit = v => ({ type: 'Literal', value: v, raw: String(v) }), asg = (n, v) => ({ type: 'ExpressionStatement', expression: { type: 'AssignmentExpression', operator: '=', left: id(n), right: v } });
+  const dcl = (n, v) => ({ type: 'VariableDeclaration', kind: 'let', declarations: [{ type: 'VariableDeclarator', id: id(n), init: v }] }), iff = (t, a, b) => ({ type: 'IfStatement', test: t, consequent: { type: 'BlockStatement', body: a }, alternate: b ? { type: 'BlockStatement', body: b } : null }), neg = e => ({ type: 'UnaryExpression', operator: '!', prefix: true, argument: e });
+  const condU = (n, c) => { if (!n || FN.test(n.type)) return false; if (n.type === 'UpdateExpression' && c) return true; if (n.type === 'LogicalExpression') return condU(n.left, c) || condU(n.right, true); if (n.type === 'ConditionalExpression') return condU(n.test, c) || condU(n.consequent, true) || condU(n.alternate, true); let r = false; sub(n, x => { r = r || condU(x, c); return x; }); return r; };
+  const hard = e0 => {
+    const pre = [], set = (v, f) => { const r = condU(v) ? hard(v) : low(v, false); return [...r.pre, f(r.e), ...r.post]; };
+    const mods = n => { const r = new Set(); walk({ type: 'ExpressionStatement', expression: n }, x => { if (x.type === 'UpdateExpression') r.add(key(bare(x.argument))); else if (x.type === 'AssignmentExpression') r.add(key(bare(x.left))); }); return r; }, uses = (n, M) => { let r = false; walk({ type: 'ExpressionStatement', expression: n }, x => { if ((x.type === 'Identifier' || x.type === 'MemberExpression') && M.has(key(x))) r = true; }); return r; };
+    const H = n => {
+      if (!n || FN.test(n.type) || !has(n)) return n;
+      if (n.type === 'UpdateExpression') { n.argument = H(n.argument); pre.push(bump(n)); return n.prefix ? n.argument : { type: 'BinaryExpression', operator: n.operator === '++' ? '-' : '+', left: n.argument, right: lit(1), start: n.start, end: n.end }; }
+      if (n.type === 'LogicalExpression') {
+        if (!has(n.right)) { n.left = H(n.left); return n; }
+        const t = fresh('uvjet'); pre.push(...set(n.left, v => dcl(t, v)), iff(n.operator === '&&' ? id(t) : neg(id(t)), set(n.right, v => asg(t, v)))); return id(t);
+      }
+      if (n.type === 'ConditionalExpression') { n.test = H(n.test); if (!has(n.consequent) && !has(n.alternate)) return n; const t = fresh('rez'); pre.push({ type: 'VariableDeclaration', kind: 'let', declarations: [{ type: 'VariableDeclarator', id: id(t), init: null }] }, iff(n.test, set(n.consequent, v => asg(t, v)), set(n.alternate, v => asg(t, v)))); return id(t); }
+      if (n.type === 'AssignmentExpression') { n.right = H(n.right); if (n.operator !== '=' || bare(n.left).type !== 'Identifier') n.left = H(n.left); return n; }
+      const K = []; sub(n, x => { K.push(x); return x; }); const M = K.map(x => (has(x) ? mods(x) : new Set())); let i = 0;
+      return sub(n, x => { const k = i++; if (n.type === 'MemberExpression' && !n.computed && k) return x; if (n.type === 'Property' && !k && !n.computed) return x; const v = H(x), L = new Set(M.slice(k + 1).flatMap(q => [...q])); if (!L.size || !uses(v, L)) return v; const t = fresh('prije'); pre.push(dcl(t, v)); return id(t); });
+    };
+    return { e: H(e0), pre, post: [] };
+  };
+  const low = (e, before) => { if (condU(e)) return hard(e); const c = cl(e); try { return low1(e, before); } catch (x) { if (!/više puta/.test(x.message)) throw x; return hard(c); } };
+  const low1 = (e, before) => {
     const pre = [], post = [], seen = new Set();
     // ista varijabla više puta (x++ + ++x, x++ + x): računa se slijeva udesno s pomakom, a promjena se zapisuje jednom
     const ev = new Map(), dl = u => (u.operator === '++' ? 1 : -1);
@@ -1284,11 +1308,17 @@ function lowUpd(ast) {
   };
   const inner = (b, ty, stop) => { let r = false; const go = n => { if (!n || r || FN.test(n.type)) return n; if (n.type === ty) { r = true; return n; } if (/^(While|DoWhile|For|ForOf)Statement$/.test(n.type) || ty === 'BreakStatement' && n.type === 'SwitchStatement') return n; return sub(n, go); }; go(b); return r; };
   const blk = body => ({ type: 'BlockStatement', body }), list = s => (!s ? [] : s.type === 'BlockStatement' ? s.body : [s]), brk = t => ({ type: 'IfStatement', test: { type: 'UnaryExpression', operator: '!', prefix: true, argument: t }, consequent: blk([{ type: 'BreakStatement' }]), alternate: null });
+  const conj = e => (e.type === 'LogicalExpression' && e.operator === '&&' ? [...conj(e.left), ...conj(e.right)] : [e]), and = L => L.reduce((a, b) => ({ type: 'LogicalExpression', operator: '&&', left: a, right: b }));
+  // continue u petlji: prije njega se izvodi i ono što bi se inače izvelo na kraju prolaza
+  const cont = (b, f) => { const go = n => { if (!n || FN.test(n.type) || /^(While|DoWhile|For|ForOf|ForIn)Statement$/.test(n.type)) return n; if (n.type === 'ContinueStatement') return blk(f().concat(n)); return sub(n, go); }; return go(b); };
   const wh = s => { // while: { petlja, iza }
+    // while (a && b++ < 3) → while (a) { b++; ako ne vrijedi: break; … }
+    if (condU(s.test)) { const C = conj(s.test), k = C.findIndex(has); let B = []; for (const c of C.slice(k)) if (has(c)) { const r = low(c, true); B.push(...r.pre, brk(r.e)); } else B.push(brk(c)); s.test = k ? and(C.slice(0, k)) : { type: 'Literal', value: true, raw: 'true' }; s.body = blk([...B, ...list(s.body)]); return [s]; }
     const both = low(cl(s.test), false), body = list(s.body);
     if (!both.pre.length && !inner(s.body, 'BreakStatement')) { s.test = both.e; s.body = blk([...both.post, ...body]); return [s, ...both.post.map(cl)]; }
     const t = low(s.test, true); s.test = { type: 'Literal', value: true, raw: 'true' }; s.body = blk([...t.pre, brk(t.e), ...body]); return [s];
   };
+  const st1 = s => { const r = low(s.test, true); s.test = r.e; return [...r.pre, s]; };
   const one = s => {
     const L = st(s); return L.length === 1 ? L[0] : blk(L);
   };
@@ -1298,16 +1328,21 @@ function lowUpd(ast) {
       case 'BlockStatement': s.body = s.body.flatMap(st); return [s];
       case 'FunctionDeclaration': s.body.body = s.body.body.flatMap(st); return [s];
       case 'ExpressionStatement': { if (s.expression.type === 'SequenceExpression' || !top(s.expression)) return [s]; if (s.expression.type === 'UpdateExpression') { const r = low(s.expression.argument, false); s.expression.argument = r.e; return [...r.pre, s, ...r.post]; } const r = low(s.expression, false); s.expression = r.e; return [...r.pre, s, ...r.post]; }
-      case 'VariableDeclaration': { if (s.declarations.length > 1 && s.declarations.some(d => d.init && has(d.init))) return s.declarations.flatMap(d => st({ ...s, declarations: [d] })); const pre = [], post = []; for (const d of s.declarations) if (d.init && has(d.init)) { const r = low(d.init, s.declarations.length > 1); d.init = r.e; pre.push(...r.pre); post.push(...r.post); }  return [...pre, s, ...post]; }
+      case 'VariableDeclaration': {
+        // int k = a ? b++ : c; → k dobiva vrijednost u granama
+        if (s.declarations.length === 1 && s.declarations[0].init) { const d = s.declarations[0], q = bare(d.init), set = v => st(asg(d.id.name, v)); if (d.id.type === 'Identifier' && q.type === 'ConditionalExpression' && condU(q) && !has(q.test)) { d.init = null; return [s, iff(q.test, set(q.consequent), set(q.alternate))]; } }
+        if (s.declarations.length > 1 && s.declarations.some(d => d.init && has(d.init))) return s.declarations.flatMap(d => st({ ...s, declarations: [d] })); const pre = [], post = []; for (const d of s.declarations) if (d.init && has(d.init)) { const r = low(d.init, s.declarations.length > 1); d.init = r.e; pre.push(...r.pre); post.push(...r.post); }  return [...pre, s, ...post]; }
       case 'ReturnStatement': { if (!has(s.argument)) return [s]; const r = low(s.argument, true); s.argument = r.e; return [...r.pre, s]; }
-      case 'IfStatement': { s.consequent = one(s.consequent); if (s.alternate) s.alternate = one(s.alternate); if (!has(s.test)) return [s]; const r = low(s.test, true); s.test = r.e; return [...r.pre, s]; }
+      case 'IfStatement': { s.consequent = one(s.consequent); if (s.alternate) s.alternate = one(s.alternate); if (!has(s.test)) return [s];
+        if (!s.alternate && condU(s.test) && s.test.type === 'LogicalExpression' && s.test.operator === '&&') { const C = conj(s.test), k = C.findIndex(has); if (k) { const q = { ...s, test: and(C.slice(k)) }; return [{ ...s, test: and(C.slice(0, k)), consequent: blk(st1(q)) }]; } }
+        const r = low(s.test, true); s.test = r.e; return [...r.pre, s]; }
       case 'SwitchStatement': { s.cases.forEach(c => { c.consequent = c.consequent.flatMap(st); }); if (!has(s.discriminant)) return [s]; const r = low(s.discriminant, true); s.discriminant = r.e; return [...r.pre, s]; }
       case 'WhileStatement': s.body = one(s.body); return has(s.test) ? wh(s) : [s];
-      case 'DoWhileStatement': { s.body = one(s.body); if (!has(s.test)) return [s]; if (inner(s.body, 'ContinueStatement')) no('u uvjetu petlje do-while koja ima continue'); const r = low(s.test, true); s.test = r.e; s.body = blk([...list(s.body), ...r.pre]); return [s]; }
+      case 'DoWhileStatement': { s.body = one(s.body); if (!has(s.test)) return [s]; if (inner(s.body, 'ContinueStatement')) { const T = s.test, E = () => { const r = low(cl(T), true); return [...r.pre, brk(r.e)]; }; s.body = cont(s.body, E); return [{ type: 'WhileStatement', start: s.start, end: s.end, loc: s.loc, test: lit(true), body: blk([...list(s.body), ...E()]) }]; } const r = low(s.test, true); s.test = r.e; s.body = blk([...list(s.body), ...r.pre]); return [s]; }
       case 'ForStatement': {
-        s.body = one(s.body); if (s.init && (s.init.type === 'VariableDeclaration' ? s.init.declarations.some(d => has(d.init)) : top(s.init)) || top(s.update)) no('unutar izraza u zaglavlju petlje for');
-        if (!has(s.test)) return [s]; if (inner(s.body, 'ContinueStatement') && s.update) no('u uvjetu petlje for koja ima continue');
-        const w = { type: 'WhileStatement', start: s.start, end: s.end, loc: s.loc, test: s.test, body: blk([...list(s.body), ...(s.update ? [{ type: 'ExpressionStatement', expression: s.update }] : [])]) }; return [...(s.init ? [s.init.type === 'VariableDeclaration' ? s.init : { type: 'ExpressionStatement', expression: s.init }] : []), ...wh(w)];
+        let hd = false; s.body = one(s.body); if (s.init && (s.init.type === 'VariableDeclaration' ? s.init.declarations.some(d => has(d.init)) : top(s.init)) || top(s.update)) hd = true;
+        if (!hd && !has(s.test)) return [s]; const upd = () => (s.update ? (s.update.type === 'SequenceExpression' ? s.update.expressions : [s.update]).flatMap(x => st({ type: 'ExpressionStatement', expression: cl(x) })) : []); if (inner(s.body, 'ContinueStatement') && s.update) s.body = cont(s.body, upd);
+        const w = { type: 'WhileStatement', start: s.start, end: s.end, loc: s.loc, test: s.test || lit(true), body: blk([...list(s.body), ...upd()]) }; return [...(s.init ? st(s.init.type === 'VariableDeclaration' ? s.init : { type: 'ExpressionStatement', expression: s.init }) : []), ...(has(w.test) ? wh(w) : [w])];
       }
       case 'ForOfStatement': case 'ForInStatement': s.body = one(s.body); return [s];
     }
@@ -1765,6 +1800,8 @@ function emitProgram(src, ast, fe, to) {
     else main.push(n);
   }
   // _template_int_ime, _template_double_ime … (C, pseudokod, Java, C#) u C++-u, Pythonu i JavaScriptu opet su jedna funkcija _template_ime
+  // cjelobrojne varijable koje služe kao veličina ili indeks (n, i, j) nisu tipa T kad funkcija ima polje
+  const szN = f => { const r = new Set(), ids = n => walk({ type: 'ExpressionStatement', expression: n }, x => { if (x.type === 'Identifier') r.add(x.name); }), dp = (fe.fparams && fe.fparams[f.id.name]) || []; let A = dp.some(t => /arr:/.test(t || '')); walk(f.body, n => { if (n.type === 'ForStatement') { if (n.init && n.init.type === 'VariableDeclaration') n.init.declarations.forEach(d => d.id.type === 'Identifier' && r.add(d.id.name)); const t = n.test && bare(n.test); if (t && t.type === 'BinaryExpression') [t.left, t.right].forEach(q => { let m = false; walk({ type: 'ExpressionStatement', expression: q }, x => { if (x.type === 'MemberExpression') m = true; }); if (!m) ids(q); }); } if (n.type === 'MemberExpression' && n.computed) { A = true; ids(n.property); } if (n.type === 'CallExpression' && calleeName(n) === '__range') n.arguments.forEach(a => ids(a)); }); return A ? r : new Set(); };
   if (CPP || (PY || JS) && !tplKeep) {
     const TR = /^_template_(int|double|float|string|char|bool|long(?:_long)?)_(\w+)$/, grp = {};
     for (const f of funcs) { const m = f.id.name.match(TR); if (m) (grp[m[2]] = grp[m[2]] || []).push([f, m[1] === 'float' ? 'double' : /^long/.test(m[1]) ? 'int' : m[1]]); }
@@ -1773,17 +1810,20 @@ function emitProgram(src, ast, fe, to) {
       const [[f0, t0], ...more] = grp[b], nm = '_template_' + b;
       for (const [f] of grp[b]) ren[f.id.name] = nm;
       const dp = (fe.fparams && fe.fparams[f0.id.name]) || [];
-      if (fe.fparams) { fe.fparams[nm] = dp.map(t => (t && t.replace(/^(ref:|ptr:|ptrarr:|arr:)?/, '') === t0 ? (t.match(/^(ref:|ptr:|ptrarr:|arr:)?/)[0].replace('ptrarr:', 'ptr:')) || null : t)); }
+      // T je samo ono što je u svakoj izvedenici njezin tip (int R i u _template_double_f ostaje int)
+      const PF = /^(?:ref:|ptr:|ptrarr:|(?:arr:)+)?/, isT = i => more.every(([f, t1]) => { const q = ((fe.fparams && fe.fparams[f.id.name]) || [])[i]; return !q || q.replace(PF, '') === t1; });
+      if (fe.fparams) { fe.fparams[nm] = dp.map((t, i) => (t && t.replace(PF, '') === t0 && isT(i) ? (t.match(PF)[0].replace('ptrarr:', 'ptr:')) || null : t)); }
       // pseudokod: cijeli pom = *a ima pretvorbu u cijeli broj, koja u predlošku ne vrijedi
       const unCi = n => { for (const k in n) { const c = n[k]; if (k === 'loc' || !c || typeof c !== 'object') continue; if (Array.isArray(c)) c.forEach((x, i) => { if (x && x.type === 'CallExpression' && calleeName(x) === '__ci' && x.arguments.length === 1) c[i] = x.arguments[0]; }); else if (c.type === 'CallExpression' && calleeName(c) === '__ci' && c.arguments.length === 1) n[k] = c.arguments[0]; if (n[k] && typeof n[k] === 'object') unCi(n[k]); } };
       unCi(f0.body);
       if (fe.rets && fe.rets[f0.id.name] === t0) delete fe.rets[nm]; else if (fe.rets && fe.rets[f0.id.name]) fe.rets[nm] = fe.rets[f0.id.name];
       // lokalne varijable tipa iz imena (int pom u _template_int_ime) su tipa T
       const L0 = (fe.ftypes && fe.ftypes[f0.id.name]) || null, L = {}, tys = new Set(grp[b].map(x => x[1]));
-      if (L0) for (const k in L0) L[k] = L0[k] === t0 ? 'T' : L0[k];
+      const LZ = t0 === 'int' ? szN(f0) : new Set(), lT = k => more.every(([f, t1]) => { const q = ((fe.ftypes || {})[f.id.name] || {})[k]; return !q || q === t1; });
+      if (L0) for (const k in L0) L[k] = L0[k] === t0 && lT(k) && !LZ.has(k) ? 'T' : L0[k];
       else walk(f0.body, n => { if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && tys.has((fe.types || {})[n.id.name])) L[n.id.name] = 'T'; });
       fe.ftypes = fe.ftypes || {}; fe.ftypes[nm] = L;
-      f0.id.name = nm;
+      f0.src0 = f0.id.name; f0.id.name = nm;
       // C: niz znakova se predaje bez & (char *a), ostali tipovi s & (int *a): u zajedničkoj funkciji svi pozivi imaju adresu
       const P0 = (fe.fparams && fe.fparams[nm]) || [];
       for (const [f] of more) {
@@ -1908,8 +1948,8 @@ function emitProgram(src, ast, fe, to) {
   const TPL = {};
   if (CPP) for (const f of funcs) {
     const dp = (fe.fparams && fe.fparams[f.id.name]) || [], mark = /^_template_/.test(f.id.name);
-    const tsOf = p => [...(pset[f.id.name + ':' + p.name] || [])].filter(Boolean).map(t => t.replace(/^(ref|ptr|arr):/, '')).sort();
-    const ok = (p, i) => !(dp[i] && !/^(ref|ptr|arr):$/.test(dp[i])) && tsOf(p).length && tsOf(p).every(t => /^(int|double|string|char|bool)$/.test(t));
+    const tsOf = p => [...(pset[f.id.name + ':' + p.name] || [])].filter(Boolean).map(t => t.replace(/^(?:ref:|ptr:|(?:arr:)+)/, '')).sort(), SZ = mark ? szN(f) : new Set();
+    const ok = (p, i) => !(dp[i] && !/^(?:ref:|ptr:|(?:arr:)+)$/.test(dp[i])) && !(SZ.has(p.name) && tsOf(p).join() === 'int') && tsOf(p).length && tsOf(p).every(t => /^(int|double|string|char|bool)$/.test(t));
     // s oznakom _template_: parametri s istim tipovima kao prvi takav (inače oni koji dobivaju različite tipove)
     const first = f.params.findIndex((p, i) => ok(p, i) && (tsOf(p).length > 1 || mark));
     const key = first >= 0 ? tsOf(f.params[first]).join() : null;
@@ -1917,6 +1957,13 @@ function emitProgram(src, ast, fe, to) {
     // samo brojevi uz još jedan brojčani parametar: običan double, ne predložak
     if (ix.length && !mark && ix.every(i => tsOf(f.params[i]).every(t => /^(int|double)$/.test(t))) && f.params.some((p, i) => !ix.includes(i) && /^(int|double)$/.test(ptypes[f.id.name + ':' + p.name] || ''))) continue;
     if (ix.length) TPL[f.id.name] = ix;
+
+    // z = 0; z += a[i] → T z = 0
+    if (ix.length && /^(py|js)$/.test(fe.from)) {
+      const N = new Set(ix.map(i => f.params[i].name)), Z = new Set(), num = e => { e = e && bare(e); return !!e && e.type === 'Literal' && typeof e.value === 'number'; }; walk(f.body, n => { if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && num(n.init)) Z.add(n.id.name); if (n.type === 'AssignmentExpression' && n.operator === '=' && n.left.type === 'Identifier' && num(n.right)) Z.add(n.left.name); });
+      const isT = e => { e = bare(e); return e.type === 'Identifier' ? N.has(e.name) : e.type === 'MemberExpression' && e.computed ? isT(e.object) : e.type === 'BinaryExpression' && /^[-+*\/]$/.test(e.operator) ? isT(e.left) || isT(e.right) : e.type === 'CallExpression' && /^(max|min|abs)$/.test(calleeName(e)) ? e.arguments.some(isT) : false; };
+      for (let k = 0; k < 3; k++) walk(f.body, n => { if (n.type === 'ForOfStatement' && isT(n.right)) { const l = n.left.declarations ? n.left.declarations[0].id : n.left; if (l.type === 'Identifier') N.add(l.name); } if (n.type === 'VariableDeclarator' && n.init && n.id.type === 'Identifier' && isT(n.init) && !SZ.has(n.id.name)) { N.add(n.id.name); if (fe.from === 'js') { fe.ftypes = fe.ftypes || {}; (fe.ftypes[f.id.name] = fe.ftypes[f.id.name] || {})[n.id.name] = 'T'; } } if (n.type === 'AssignmentExpression' && n.operator === '=' && n.left.type === 'Identifier' && !Z.has(n.left.name) && !SZ.has(n.left.name) && isT(n.right)) N.add(n.left.name); if (n.type === 'AssignmentExpression' && n.left.type === 'Identifier' && Z.has(n.left.name) && !SZ.has(n.left.name) && isT(n.right)) { N.add(n.left.name); fe.ftypes = fe.ftypes || {}; (fe.ftypes[f.id.name] = fe.ftypes[f.id.name] || {})[n.left.name] = 'T'; } });
+    }
   }
   // parametar koji se samo prosljeđuje dalje kao pokazivač je i sam pokazivač
   const passes = (f, x) => { let u = false; walk(f.body, n => { if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && FP[n.callee.name]) n.arguments.forEach((a, i) => { if (bare(a).type === 'Identifier' && bare(a).name === x && /^ptr:/.test(FP[n.callee.name][i] || '')) u = true; }); }); return u; };
@@ -1924,7 +1971,7 @@ function emitProgram(src, ast, fe, to) {
     const dp = (fe.fparams && fe.fparams[f.id.name]) || [];
     FP[f.id.name] = f.params.map((p, i) => {
       // 'ref:' bez tipa: referenca prepoznata u Pythonu ili JavaScriptu (_ref_a), tip iz poziva
-      const t = TPL[f.id.name] && TPL[f.id.name].includes(i) ? (/^(ref|ptr|arr):$/.test(dp[i] || '') ? dp[i] + 'T' : 'T')
+      const t = TPL[f.id.name] && TPL[f.id.name].includes(i) ? (/^(?:ref:|ptr:|(?:arr:)+)$/.test(dp[i] || '') ? dp[i] + 'T' : ((ptypes[f.id.name + ':' + p.name] || '').match(/^(?:arr:)+/) || [''])[0] + 'T')
         : dp[i] === 'ref:' ? 'ref:' + (ptypes[f.id.name + ':' + p.name] || 'int')
         : dp[i] === 'ptr:' || dp[i] === 'arr:' ? dp[i] + (ptypes[f.id.name + ':' + p.name] || 'int').replace(/^(ptr|ref|arr):/, '') : dp[i] || ptypes[f.id.name + ':' + p.name] || 'int';
       return t.startsWith('ptrarr:') ? (derefs(f, p.name) || passes(f, p.name) ? 'ptr:' : 'arr:') + t.slice(7) : t;
@@ -3491,6 +3538,8 @@ function emitProgram(src, ast, fe, to) {
           if (f && fe.from !== 'py' && (PY || PS && f.op !== '<=' && f.op !== '>=') && (typeOf(f.from, env) === 'double' || typeOf({ type: 'Identifier', name: f.v }, env) === 'double')) f = null;
           // decimalna granica (i <= sqrt(n)): Pythonov range prima samo cijele brojeve
           const dLim = f && (PY || PS) && fe.from !== 'py' && typeOf(f.to, env) === 'double';
+          // i != n uz korak 1 isto je što i i < n
+          if (f && /^!==?$/.test(f.op)) f = Math.abs(f.step) === 1 ? { ...f, op: f.step > 0 ? '<' : '>' } : null;
           if (dLim && PS && f.op !== '<=' && f.op !== '>=') f = null;
           // obrnuto: izvorni Python ostavlja brojač na zadnjoj vrijednosti iz range()
           const pyBack = fe.from === 'py' && !PY && f && !st.fromWhile && readAfter(st, f.v);
@@ -3935,7 +3984,7 @@ function emitProgram(src, ast, fe, to) {
   function matDims(f, i, g = new Set()) {
     const key = f.id.name + ':' + i; if (i < 0 || g.has(key)) return null; g.add(key);
     // veličine zapisane u zaglavlju: m[5][5]
-    if (fe.src) { const h = new RegExp('(?<![\\p{L}\\p{N}_])' + f.id.name + '\\s*\\([^(){};]*?(?<![\\p{L}\\p{N}_])' + f.params[i].name + '\\s*((?:\\[[^\\[\\]]*\\]\\s*){2,})[^(){};]*\\)\\s*\\{', 'u').exec(fe.src); if (h) { const d = [...h[1].matchAll(/\[([^\[\]]*)\]/g)].map(x => x[1].trim()); if (d.slice(1).every(Boolean)) return d; } }
+    if (fe.src) { const h = new RegExp('(?<![\\p{L}\\p{N}_])' + (f.src0 || f.id.name) + '\\s*\\([^(){};]*?(?<![\\p{L}\\p{N}_])' + f.params[i].name + '\\s*((?:\\[[^\\[\\]]*\\]\\s*){2,})[^(){};]*\\)\\s*\\{', 'u').exec(fe.src); if (h) { const d = [...h[1].matchAll(/\[([^\[\]]*)\]/g)].map(x => x[1].trim()); if (d.slice(1).every(Boolean)) return d; } }
     let r = null; const sz = e => { e = e && bare(e); if (!e) return null; if (e.type === 'ArrayExpression') { const d = []; (function m(a, k) { if (a.type !== 'ArrayExpression') return; d[k] = Math.max(d[k] || 0, a.elements.length); a.elements.forEach(x => m(x, k + 1)); })(e, 0); return d.length > 1 ? d : null; } if (e.type === 'CallExpression' && /^__arru?$/.test(calleeName(e)) && e.arguments.length > 2) return e.arguments.slice(1).map(a => ex(a, seed).s); return null; };
     const find = (root, nm) => { let d = null; walk(root, n => { if (d) return false; if (n !== root && isFn(n)) return false; if (n.type === 'VariableDeclarator' && n.id.name === nm) d = sz(n.init); if (n.type === 'AssignmentExpression' && n.left.type === 'Identifier' && n.left.name === nm) d = sz(n.right); }); return d; };
     const all = [], cN = []; const look = (root, fn) => walk(root, n => { if (n !== root && isFn(n)) return false; if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier' || n.callee.name !== f.id.name || !n.arguments[i]) return; const a = bare(n.arguments[i]); if (a.type !== 'Identifier') { r = sz(a); cN.push([n, r]); if (r) all.push(r); return; } const q = fn ? fn.params.findIndex(p => p.name === a.name) : -1; r = q >= 0 ? matDims(fn, q, g) : fn && find(fn.body, a.name) || null; for (const s of r ? [] : mainStmts) r = r || find(s, a.name); cN.push([n, r]); if (r) all.push(r); });
@@ -5363,5 +5412,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZTip.wrap(translate) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-01b' };
+self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-01c' };
 })();

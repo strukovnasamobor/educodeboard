@@ -10,7 +10,7 @@ const LIM64 = () => ({
 const PYODIDE = new URL('py/', self.location.href).href;
 let py = null;
 importScripts('lang.js');
-importScripts('tipovi.js');
+importScripts('tipovi.js', 'pok.js');
 importScripts('libc.js');
 importScripts('members.js');
 importScripts('names.js');
@@ -1847,7 +1847,7 @@ function cLits(code) {
   return ed.length ? edit(code, ed) : code;
 }
 function cppReady(code) {
-  code = zbStrCtor(cLits(cppFiles(self.ZDef.expand(self.ZTip.arrBr(self.ZTip.sCast(code, true)).replace(/^([ \t]*#[ \t]*include\s*<bits)\/stdc\+\+\.h>/gm, '$1>')))));
+  code = zbStrCtor(cLits(cppFiles(self.ZDef.expand(self.ZTip.arrBr(self.ZTip.sCast(self.ZPok.run(code), true)).replace(/^([ \t]*#[ \t]*include\s*<bits)\/stdc\+\+\.h>/gm, '$1>')))));
   if (!/\btemplate\b|\bauto\s*\*|\bfor\s*\([^;]*:/.test(code)) return cppTpl(code);
   if (!/\btemplate\b|\bauto\s*\*/.test(code) && new RegExp('\\b(?:' + cpCt(code) + ')\\s*<').test(code)) return cppTpl(code); // for (… : …) preko vectora: cppVec
   if (/\b(?:list|forward_list)\s*<[^;(){}]*>/.test(maskC(code)) || new RegExp('\\b(?:' + (cpCt(code).split('|').slice(4).join('|') || '\\B') + ')\\s*<').test(maskC(code))) {

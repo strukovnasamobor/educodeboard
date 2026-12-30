@@ -1536,5 +1536,9 @@ self.ZRj = {
   "poravnaj traži vrijednost i širinu": "align needs a value and a width",
   "poravnaj: znak popune mora biti zadan u navodnicima": "align: the fill character must be given in quotes",
   "setfill prima samo jedan znak": "setfill takes only one character",
-  "vrijednost, širina": "value, width"
+  "vrijednost, širina": "value, width",
+  "pokazivač na blok trodimenzionalnog polja ne prevodi se": "a pointer to a block of a three-dimensional array cannot be translated",
+  "ovakav pokazivač na redak matrice ne prevodi se (¤)": "this kind of pointer to a matrix row cannot be translated (¤)",
+  "pokazivač ¤ pokazuje na retke različitih matrica pa se ne prevodi u ovaj jezik": "pointer ¤ points to rows of different matrices, so it cannot be translated into this language",
+  "pokazivač ¤ ne pokazuje ni na jednu matricu": "pointer ¤ does not point to any matrix"
 };

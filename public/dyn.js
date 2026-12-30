@@ -1347,12 +1347,36 @@ function lowUpdD(P) {
   const KS = ['a', 'b', 'c', 'e', 'i', 'n', 'p', 'init'], up = x => x.t === 'pre' || x.t === 'post';
   const has = x => { if (!x || typeof x !== 'object' || x.t === 'lam') return false; if (up(x)) return true; return KS.some(k => Array.isArray(x[k]) ? x[k].some(has) : x[k] && x[k].t && has(x[k])) || x.t === 'init' && x.v.some(has); };
   const no = l => bad('++ ili -- unutar && , || ili ? : se ovdje ne prevodi', l), ONE = { t: 'num', v: 1, s: '1', ty: INT };
+  // ++ iza &&, || ili ? : izvodi se samo ako se taj dio izraza računa → pomoćna varijabla i grananje
+  const names = new Set(), fresh = (b, ty) => { let n = b, k = 2; while (names.has(n)) n = b + k++; names.add(n); return { name: n, type: { ...ty, cn: false, ref: false } }; }, idn = s => ({ t: 'id', s, ty: s.type }), dcl = (s, init) => ({ t: 'decl', items: [{ s, init }] }), asgS = (s, b) => ({ t: 'expr', e: { t: 'asg', op: '=', a: idn(s), b, ty: s.type } }), neg = e => ({ t: 'un', op: '!', e, ty: BOOL }), LGC = x => x.t === 'bin' && /^(&&|\|\|)$/.test(x.op);
+  const kidsO = (x, f) => { const one = k => { if (Array.isArray(x[k])) x[k].forEach((q, i) => f(q, k, i)); else if (x[k] && x[k].t && k !== 's') f(x[k], k); }; (x.t === 'asg' ? ['b', 'a'] : KS).forEach(one); if (x.t === 'init') x.v.forEach((q, i) => f(q, 'v', i)); };
+  const condU = (x, c) => { if (!x || typeof x !== 'object' || x.t === 'lam') return false; if (up(x) && c) return true; let r = false; kidsO(x, (q, k) => { r = r || condU(q, c || LGC(x) && k === 'b' || x.t === 'cond' && k !== 'a'); }); return r; };
+  const clE = x => (Array.isArray(x) ? x.map(clE) : x && typeof x === 'object' && x.t ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 's' || k === 'f' || k === 'ty' ? v : clE(v)])) : x);
+  const rootS = e => { e = strip(e); while (e && e.t !== 'id') e = strip(e.t === 'mem' || e.t === 'deref' ? e.e : e.t === 'idx' ? e.a : null); return e && e.s; };
+  const one1 = (v, f) => { if (condU(v)) { const r = hard(v); return [...r.pre, f(r.e)]; } const m = mul([v], false); if (m) return [f(m.r[0]), ...m.B]; const r = low(v, false); return [...r.pre, f(r.e), ...r.post]; };
+  const hard = e0 => {
+    const pre = [], mods = n => { const r = new Set(); walkE(n, x => { if (up(x)) r.add(rootS(x.e)); else if (x.t === 'asg') r.add(rootS(x.a)); }); return r; }, uses = (n, M) => { let r = false; walkE(n, x => { if (x.t === 'id' && M.has(x.s)) r = true; }); return r; };
+    const H = x => {
+      if (!x || typeof x !== 'object' || !has(x)) return x;
+      if (up(x)) { const e = H(x.e); pre.push({ t: 'expr', line: x.line, e: { ...x, e } }); return x.t === 'pre' ? e : { t: 'bin', op: x.op[0] === '+' ? '-' : '+', a: e, b: ONE, ty: x.ty, line: x.line }; }
+      if (LGC(x)) { if (!has(x.b)) return { ...x, a: H(x.a) }; const t = fresh('uvjet', BOOL); pre.push(...one1(x.a, v => dcl(t, v)), { t: 'if', c: x.op === '&&' ? idn(t) : neg(idn(t)), a: one1(x.b, v => asgS(t, v)), e: null }); return idn(t); }
+      if (x.t === 'cond') { const c = H(x.a); if (!has(x.b) && !has(x.c)) return { ...x, a: c }; const t = fresh('rez', x.ty); pre.push(dcl(t, null), { t: 'if', c, a: one1(x.b, v => asgS(t, v)), e: one1(x.c, v => asgS(t, v)) }); return idn(t); }
+      const K = []; kidsO(x, (q, k, i) => K.push([q, k, i])); const M = K.map(([q]) => (has(q) ? mods(q) : new Set())), y = { ...x };
+      K.forEach(([q, k, i], n) => { let v = H(q); const L = new Set(M.slice(n + 1).flatMap(z => [...z])); if (L.size && uses(v, L) && q.ty && !isPtr(q.ty) && !isArr(q.ty) && /^(int|double|bool|char|string)$/.test(q.ty.k) && !(x.t === 'asg' && k === 'a')) { const t = fresh('prije', q.ty); pre.push(dcl(t, v)); v = idn(t); } if (i === undefined) y[k] = v; else { if (y[k] === x[k]) y[k] = [...x[k]]; y[k][i] = v; } });
+      return y;
+    };
+    return { e: H(clE(e0)), pre, post: [] };
+  };
+  const conj = e => { e = strip(e); return e.t === 'bin' && e.op === '&&' ? [...conj(e.a), ...conj(e.b)] : [e]; }, and = L => L.reduce((a, b) => ({ t: 'bin', op: '&&', a, b, ty: BOOL, line: a.line })), brkN = c => ({ t: 'if', c: neg(c), a: [{ t: 'break' }], e: null });
+  const cont = (L, f) => L.flatMap(s => { if (s.t === 'continue') return [...f(), s]; if (s.t === 'if' || s.t === 'block') for (const k of ['a', 'e', 'b']) if (Array.isArray(s[k])) s[k] = cont(s[k], f); return [s]; });
+  const preB = c => { const m = condU(c) ? null : mul([c], true); if (m) { const r = has(m.r[0]) ? low(m.r[0], true) : { pre: [], e: m.r[0] }; return { pre: [...m.B, ...r.pre], e: r.e }; } return low(c, true); };
   const low = (e, before) => {
+    if (condU(e)) return hard(e);
     const pre = [], post = [];
     const go = (x, c) => {
       if (!x || typeof x !== 'object' || !has(x)) return x;
       if (up(x)) { if (c) no(x.line); const q = { t: 'expr', e: { ...x } }; if (x.t === 'post' && !before) { post.push(q); return x.e; } pre.push(q); return x.t === 'pre' ? x.e : { t: 'bin', op: x.op[0] === '+' ? '-' : '+', a: x.e, b: ONE, ty: x.e.ty, line: x.line }; }
-      const y = { ...x }; if (x.t === 'cond' || x.t === 'bin' && /^(&&|\|\|)$/.test(x.op)) { const f = x.t === 'cond' ? 'c' : 'a'; for (const k of ['a', 'b', 'c']) if (x[k]) y[k] = go(x[k], c || k !== f); return y; }
+      const y = { ...x }; if (x.t === 'cond' || x.t === 'bin' && /^(&&|\|\|)$/.test(x.op)) { const f = 'a'; for (const k of ['a', 'b', 'c']) if (x[k]) y[k] = go(x[k], c || k !== f); return y; }
       for (const k of KS) if (Array.isArray(x[k])) y[k] = x[k].map(q => go(q, c)); else if (x[k] && x[k].t && k !== 's') y[k] = go(x[k], c); if (x.t === 'init') y.v = x.v.map(q => go(q, c)); return y;
     };
     return { e: go(e, false), pre, post };
@@ -1360,9 +1384,9 @@ function lowUpdD(P) {
   // ista varijabla više puta u naredbi (x++ + ++x): slijeva udesno s pomakom, a promjena se zapisuje jednom
   const mul = (R, before) => {
     const ev = new Map(), LG = x => x.t === 'cond' || x.t === 'bin' && /^(&&|\|\|)$/.test(x.op), d = x => (x.op[0] === '+' ? 1 : -1), isId = x => strip(x).t === 'id' && strip(x).s && !isPtr(x.ty);
-    const kids = (x, f) => { if (x.t === 'asg') { f(x.b, 'b'); if (x.op !== '=' || strip(x.a).t !== 'id') f(x.a, 'a'); return; } if (x.t === 'cond') { f(x.c, 'c'); f(x.a, 'a'); f(x.b, 'b'); return; } for (const k of KS) if (Array.isArray(x[k])) x[k].forEach((q, i) => f(q, k, i)); else if (x[k] && x[k].t && k !== 's') f(x[k], k); if (x.t === 'init') x.v.forEach((q, i) => f(q, 'v', i)); };
+    const kids = (x, f) => { if (x.t === 'asg') { f(x.b, 'b'); if (x.op !== '=' || strip(x.a).t !== 'id') f(x.a, 'a'); return; } if (x.t === 'cond') { f(x.a, 'a'); f(x.b, 'b'); f(x.c, 'c'); return; } for (const k of KS) if (Array.isArray(x[k])) x[k].forEach((q, i) => f(q, k, i)); else if (x[k] && x[k].t && k !== 's') f(x[k], k); if (x.t === 'init') x.v.forEach((q, i) => f(q, 'v', i)); };
     const E1 = (s, z) => { if (!ev.has(s)) ev.set(s, []); ev.get(s).push(z); };
-    const scan = (x, c) => { if (!x || typeof x !== 'object' || x.t === 'lam') return; if (up(x) && isId(x.e)) { E1(strip(x.e).s, { u: x, c }); return; } if (x.t === 'id' && x.s) { E1(x.s, {}); return; } if (LG(x)) { const f = x.t === 'cond' ? 'c' : 'a'; kids(x, (q, k) => scan(q, c || k !== f)); return; } kids(x, q => scan(q, c)); };
+    const scan = (x, c) => { if (!x || typeof x !== 'object' || x.t === 'lam') return; if (up(x) && isId(x.e)) { E1(strip(x.e).s, { u: x, c }); return; } if (x.t === 'id' && x.s) { E1(x.s, {}); return; } if (LG(x)) { const f = 'a'; kids(x, (q, k) => scan(q, c || k !== f)); return; } kids(x, q => scan(q, c)); };
     R.forEach(x => scan(x, false)); const M = new Map(), tg = R.length === 1 && R[0].t === 'asg' && R[0].op === '=' && strip(R[0].a).t === 'id' ? strip(R[0].a).s : null;
     for (const [s, L] of ev) { const U = L.filter(z => z.u); if (!U.length || U.some(z => z.c)) continue; if (s !== tg) { if (L.length < 2) continue; if (U.length === 1 && (U[0].u.t === 'pre' ? L[0].u : !before && L[L.length - 1].u)) continue; } M.set(s, { o: 0, t: U.reduce((a, z) => a + d(z.u), 0), u: U[0].u }); }
     if (!M.size) return null;
@@ -1374,7 +1398,17 @@ function lowUpdD(P) {
   const brk = (L, ty) => L.some(s => s.t === ty || (s.t === 'if' || s.t === 'block') && ['a', 'e', 'b'].some(k => Array.isArray(s[k]) && brk(s[k], ty)));
   const st = s => {
     for (const k of ['a', 'e', 'b']) if (Array.isArray(s[k]) && /^(if|while|do|for|block)$/.test(s.t)) s[k] = s[k].flatMap(st);
+    return st0(s);
+  };
+  const st0 = s => {
     let m;
+    if (s.t === 'if' && condU(s.c)) { const C = conj(s.c), k = C.findIndex(has); if (!s.e && k > 0) { const r = preB(and(C.slice(k))); return [{ ...s, c: and(C.slice(0, k)), a: [...r.pre, { ...s, c: r.e, com: null, trail: null, blank: false }] }]; } const r = hard(s.c); return [...r.pre, { ...s, c: r.e }]; }
+    if (s.t === 'while' && s.c.t !== 'more' && condU(s.c)) { const C = conj(s.c), k = C.findIndex(has), B = []; for (const c of C.slice(k)) if (has(c)) { const r = preB(c); B.push(...r.pre, brkN(r.e)); } else B.push(brkN(c)); s.c = k ? and(C.slice(0, k)) : { t: 'bool', v: true, ty: BOOL }; s.b = [...B, ...s.b]; return [s]; }
+    if (s.t === 'do' && has(s.c) && (brk(s.b, 'continue') || condU(s.c))) { const T = s.c, E = () => { const r = preB(clE(T)); return [...r.pre, brkN(r.e)]; }; if (!brk(s.b, 'continue')) { const r = preB(T); s.c = r.e; const D = r.pre.filter(z => z.t === 'decl'); s.b = [...s.b, ...r.pre]; if (!D.length) return [s]; s.c = { t: 'bool', v: true, ty: BOOL }; return [{ ...s, t: 'while', b: [...s.b, brkN(r.e)] }]; } s.b = [...cont(s.b, E), ...E()]; return [{ ...s, t: 'while', c: { t: 'bool', v: true, ty: BOOL } }]; }
+    if (s.t === 'for' && (has(s.c) || (s.s || []).some(x => up(strip(x)) ? has(strip(x).e) : has(x)))) { const U = () => (s.s || []).flatMap(x => st({ t: 'expr', e: clE(x) })), W = { t: 'while', c: s.c || { t: 'bool', v: true, ty: BOOL }, b: [...cont(s.b, U), ...U()], line: s.line }; const R = [...(s.a ? st(s.a) : []), ...st0(W)]; if (R.length) R[0] = { ...R[0], com: s.com, blank: s.blank, trail: R[0].trail || s.trail }; return R; }
+    if (/^(expr|decl)$/.test(s.t) && s.t === 'decl' && s.items.length > 1 && s.items.some(q => q.init && has(q.init))) return s.items.flatMap((q, k) => st({ ...s, items: [q], ...(k ? { com: null, trail: null, blank: false } : {}) }));
+    if (s.t === 'decl' && s.items.length === 1 && s.items[0].init && condU(s.items[0].init)) { const q = s.items[0], x = strip(q.init); if (x.t === 'cond' && !has(x.a) && !isPtr(q.s.type)) { q.init = null; return [s, { t: 'if', c: x.a, a: one1(x.b, v => asgS(q.s, v)), e: one1(x.c, v => asgS(q.s, v)) }]; } const r = hard(q.init); q.init = r.e; return [...r.pre, s]; }
+    if (s.t === 'expr' && s.e && condU(s.e)) { const r = hard(s.e); s.e = r.e; return [...r.pre, ...(/^(id|num|bool)$/.test(strip(r.e).t) ? [] : [s])]; }
     if (s.t === 'expr' && s.e && strip(s.e).t === 'asg' && has(s.e) && (m = mul([strip(s.e)], false))) { s.e = m.r[0]; return [s, ...m.B]; }
     if (s.t === 'decl' && s.items.length === 1 && s.items[0].init && has(s.items[0].init) && (m = mul([s.items[0].init], false))) { s.items[0].init = m.r[0]; return [s, ...m.B]; }
     if (s.t === 'return' && has(s.e) && (m = mul([s.e], true))) { s.e = m.r[0]; return [...m.B, ...st(s)]; }
@@ -1387,7 +1421,7 @@ function lowUpdD(P) {
     if (s.t === 'do' && has(s.c) && !brk(s.b, 'continue')) { const r = low(s.c, true); s.c = r.e; s.b = [...s.b, ...r.pre]; return [s]; }
     return [s];
   };
-  for (const it of P.items) if (it.t === 'fn') it.f.body = it.f.body.flatMap(st);
+  for (const it of P.items) if (it.t === 'fn') { names.clear(); P.items.forEach(z => z.t === 'glob' && z.d.items.forEach(q => names.add(q.s.name))); it.f.params.forEach(q => names.add(q.name)); walkS(it.f.body, s => s.t === 'decl' && s.items.forEach(q => names.add(q.s.name)), () => {}); it.f.body = it.f.body.flatMap(st); }
 }
 
 /* ---------- ispis ---------- */

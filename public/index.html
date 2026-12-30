@@ -699,6 +699,7 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 <script src="jezik.js"></script>
 <script src="lang.js"></script>
 <script src="tipovi.js"></script>
+<script src="pok.js"></script>
 <script src="libc.js"></script>
 <script src="acorn.js"></script>
 <script src="translate.js"></script>
@@ -2982,9 +2983,11 @@ function varTypes(lang, code) {
     // nabrajanja: u tablici piše naziv nabrajanja umjesto int
     try { const l = lang === 'ps' ? 'pseudo' : lang, S = ZUgn.src(code), I = lang === 'ps' ? 'cijeli' : 'int', N = '[\\p{L}_][\\p{L}\\p{N}_]*'; if (ZUgn.has(code, l)) for (const e of ZUgn.scan(S, l).E) if (e.n) { const nm = (e.out ? e.out.n + '::' : '') + e.n, vs = new Set([...S.m.matchAll(new RegExp('(?<![\\p{L}\\p{N}_])' + e.n + '\\s+[*&]?\\s*(' + N + ')\\s*(?=[;,)=[({])', 'gu'))].map(m => m[1])); for (const [k, o] of R) { const n = k.split('\u0000')[1]; if (vs.has(n) && o.t && new RegExp('^' + I + '(?![\\p{L}\\p{N}_])', 'u').test(o.t) && !new RegExp('(?<![\\p{L}\\p{N}_])' + I + '\\s+' + n + '(?![\\p{L}\\p{N}_])', 'u').test(S.m)) o.t = nm + o.t.slice(I.length); } } } catch { }
     return { res: R, glob: q.glob }; }
-  const gAt = new Map(), res = new Map(), glob = new Set(), put = (f, n, o) => { const id = f + '\u0000' + n; if (lang === 'ps' && o.t) o.t = o.t.replace(/^(?:(?:pozitivni|mali|veliki)_)+/, w => w.replace(/_/g, ' ')); if (!res.has(id)) res.set(id, o); };
+  const ROW = new Map(), gAt = new Map(), res = new Map(), glob = new Set(), put = (f, n, o) => { if (ROW.has(n) && /[*&]/.test(o.t || '')) o.t = ROW.get(n); const id = f + '\u0000' + n; if (lang === 'ps' && o.t) o.t = o.t.replace(/^(?:(?:pozitivni|mali|veliki)_)+/, w => w.replace(/_/g, ' ')); if (!res.has(id)) res.set(id, o); };
   let c = code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, m => '"' + ' '.repeat(Math.max(0, m.length - 2)) + '"');
   c = lang === 'py' ? c.replace(/#.*$/gm, m => ' '.repeat(m.length)) : c.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '));
+  // int (*p)[3], T (&m)[R][S]: tip se piše kao u C++-u, bez imena
+  if (lang === 'c' || lang === 'cpp') c = c.replace(/(?<![\w)\]>.])((?:const\s+)?(?:(?:unsigned|signed|long|short)\s+)*[A-Za-z_]\w*)(\s*)\((\s*)([*&])(\s*)(\w+)(\s*)\)(\s*)((?:\[[^\[\]]*\]\s*)+)/g, (w, t, a, b, s, d, n, e, g, r) => { if (/^(return|else|case|sizeof|if|while|for|switch|do|and|or|not)$/.test(t)) return w; ROW.set(n, t.replace(/^const\s+/, '').replace(/\s+/g, ' ') + ' (' + s + ')' + r.replace(/\s+/g, '')); return t + a + ' ' + b + s + d + n + e + ' ' + g + r; });
   if (lang === 'ps') c = c.replace(/(?<![\p{L}\p{N}_])(?:(?:pozitivni|mali|veliki)[ \t]+)+(?:cijeli|znak)(?![\p{L}\p{N}_])/gu, w => w.replace(/[ \t]+/g, '_'));
   const MAIN = /^(main|Main)$/;
   // konstante: const int, final int, konstanta cijeli

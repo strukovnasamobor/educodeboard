@@ -161,7 +161,7 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 #zac kbd{font:600 .95em Roboto,system-ui,sans-serif;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--ink)}
 .CodeMirror .zph{background:#ffd23c26;outline:1px dashed #ffd23c99;border-radius:2px}
 #lm{position:fixed;z-index:20;min-width:240px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 12px 32px #000a;font-size:16px}
-#lm[hidden]{display:none}
+#lm[hidden]{display:none}#lm section{overflow-y:auto;overscroll-behavior:contain}#lm section div{flex:none}
 #lm div{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border-radius:7px;cursor:pointer}
 #lm div.on{background:#243243}
 #lm i{width:10px;height:10px;border-radius:50%;flex:none}
@@ -250,7 +250,7 @@ body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:
 @media(pointer:coarse){.CodeMirror-lines{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 #tsel{position:fixed;inset:0;z-index:55;pointer-events:none}#tsel[hidden]{display:none}
 #tsel i{position:absolute;width:44px;height:40px;margin-left:-22px;pointer-events:auto;touch-action:none}
-#tsel i::before{content:"";position:absolute;top:0;width:20px;height:20px;background:var(--brand)}
+#tsel i::before{content:"";position:absolute;top:0;width:20px;height:20px;background:var(--acc)}
 #tsel i.a::before{right:22px;border-radius:50% 0 50% 50%}#tsel i.b::before{left:22px;border-radius:0 50% 50% 50%}
 #tsel i.c::before{left:12px;top:4px;border-radius:0 50% 50% 50%;transform:rotate(45deg)}
 #tsel div{position:absolute;display:flex;pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0008;overflow:hidden}
@@ -1145,17 +1145,27 @@ function updateMenu(ta) {
   menu = { ta, items: items.map(([k]) => k), idx: 0, mk };
   menu.idx = Math.max(0, menu.items.indexOf(sel));
   drawMenu();
-  const xy = caretXY(ta);
+  placeMenu();
+}
+function placeMenu() {
+  if (!menu) return;
+  const xy = caretXY(menu.ta), l = lm.firstElementChild, y = l.scrollTop;
   lm.hidden = false;
-  const h = lm.offsetHeight, below = xy.y + xy.h + 6;
-  lm.style.left = Math.min(xy.x, innerWidth - lm.offsetWidth - 8) + 'px';
-  lm.style.top = (below + h > innerHeight - 8 ? xy.y - h - 6 : below) + 'px';
+  lm.style.left = Math.max(4, Math.min(xy.x, innerWidth - lm.offsetWidth - 8)) + 'px';
+  lm.style.top = ZComplete.popTop(lm, l, xy.y, xy.y + xy.h, 6, menu.ta) + 'px'; l.scrollTop = y; menuOn();
 }
+// odabrani jezik ostaje vidljiv kad se popis pomiče
+function menuOn() { const l = lm.firstElementChild, o = l && l.querySelector('.on'); if (!o) return; const a = o.offsetTop - l.offsetTop, b = a + o.offsetHeight; if (a < l.scrollTop) l.scrollTop = a; else if (b > l.scrollTop + l.clientHeight) l.scrollTop = b - l.clientHeight; }
 function drawMenu() {
-  lm.innerHTML = menu.items.map((k, i) =>
+  const y = lm.firstElementChild ? lm.firstElementChild.scrollTop : 0;
+  lm.innerHTML = '<section>' + menu.items.map((k, i) =>
     '<div role="option" data-k="' + k + '"' + (i === menu.idx ? ' class="on" aria-selected="true"' : '') + '><i style="background:var(--' + k + ')"></i>' +
-    (k === 'dijag' ? 'Dijagram toka' : LANGS[k].name) + '<code>' + menu.mk + k + '</code></div>').join('') + '<p>' + (menu.mk === '%' ? 'kod u tekstu · ' : '') + '↑ ↓ odabir · Tab ili Enter potvrđuje · Esc</p>';
+    (k === 'dijag' ? 'Dijagram toka' : LANGS[k].name) + '<code>' + menu.mk + k + '</code></div>').join('') + '</section><p>' + (menu.mk === '%' ? 'kod u tekstu · ' : '') + (matchMedia('(pointer: coarse)').matches ? 'dodirni jezik za odabir' : '↑ ↓ odabir · Tab ili Enter potvrđuje · Esc') + '</p>';
+  lm.firstElementChild.scrollTop = y; if (!lm.hidden) placeMenu();
 }
+// tipkovnica na zaslonu i pomicanje ploče mijenjaju raspoloživo mjesto
+addEventListener('resize', placeMenu); board.addEventListener('scroll', placeMenu, { passive: true });
+if (window.visualViewport) visualViewport.addEventListener('resize', placeMenu);
 function closeMenu() { menu = null; lm.hidden = true; }
 lm.addEventListener('mousedown', e => {
   const d = e.target.closest('[data-k]'); if (!d || !menu) return;
@@ -4837,6 +4847,7 @@ hashLink();
     const kt = touch && top[w] - h > 120 ? Math.max(0, Math.round(innerHeight - h)) + (on ? 48 : 0) : 0;
     document.body.classList.toggle('kt', kt > 0); document.documentElement.style.setProperty('--kt', kt + 'px');
     window.zbTop = top[w]; if (!on) vt = 0; else if (VV.scale <= 1.01) vt = Math.round(VV.offsetTop); document.documentElement.style.setProperty('--vt', vt + 'px');
+    if (!lm.hidden) placeMenu();
     if (kb !== window.zbKb) { window.zbKb = kb; document.body.classList.toggle('kb', on); document.documentElement.style.setProperty('--kb', kb + 'px'); layoutSoon(); }
     const key = on ? kb + ' ' + w : ''; if (on && key !== last) setTimeout(see, 120); last = key;
   };

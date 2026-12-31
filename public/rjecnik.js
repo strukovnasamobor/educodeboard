@@ -1599,5 +1599,7 @@ self.ZRj = {
   "Ponovi (Ctrl + Y, Ctrl + Shift + Z)": "Redo (Ctrl + Y, Ctrl + Shift + Z)",
   "Ponovi": "Redo",
   "poništi zadnju promjenu": "undo the last change",
-  "ponovi poništeno": "redo the undone change"
+  "ponovi poništeno": "redo the undone change",
+  "dodirni jezik za odabir": "tap a language to choose it",
+  "kod u tekstu · dodirni jezik za odabir": "code in text · tap a language to choose it"
 };

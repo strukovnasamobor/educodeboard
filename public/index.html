@@ -239,7 +239,7 @@ textarea.one{resize:none;overflow:hidden;white-space:pre;vertical-align:middle;b
 #kbar button{position:relative;flex:0 1 40px;min-width:0;aspect-ratio:1;padding:0;-webkit-tap-highlight-color:transparent;border:1px solid var(--line);border-radius:50%;background:var(--bg);color:var(--ink);font:600 19px/1 "JetBrains Mono",Consolas,monospace;display:grid;place-items:center;touch-action:manipulation}
 #kbar button svg{width:58%;height:58%}#kbar button::after{content:"";position:absolute;inset:-9px -2px}
 #kbar button:active{background:var(--acc);border-color:var(--acc);color:#06121f}
-body.kb #board::after{content:"";flex:none;height:var(--kb)}
+body.kb #board::after{content:"";flex:none;height:var(--kb)}body.ks :is(#notes:not(.full),#split){display:none}
 body.kb #notes:focus-within:not(.full){margin-bottom:48px}body.kb #notes.full{height:calc(100% - var(--kb))!important}
 body.kb .il.full{padding-bottom:calc(24px + var(--kb))}
 body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:calc(12px + var(--kt))}body.kb #upd{bottom:calc(12px + var(--kb))}
@@ -3688,6 +3688,13 @@ document.addEventListener('beforeinput', e => {
   e.preventDefault(); e.target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
 }, true);
 document.addEventListener('input', e => { const t = e.target; if (t.classList && t.classList.contains('one') && /[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, ' ').trim(); }, true);
+// visina ploče bez tipkovnice na zaslonu (u nekim preglednicima i u aplikaciji tipkovnica smanji cijeli prozor)
+let bdH = 0, bdW = 0;
+function boardH() {
+  const w = board.clientWidth, h = board.clientHeight, a = document.activeElement;
+  if (w === bdW && h < bdH && a && a.matches('textarea,input') && matchMedia('(pointer: coarse)').matches && innerHeight < (window.zbTop || 0) - 30) return bdH;
+  bdW = w; return bdH = h;
+}
 function layoutCode(el) {
   if (!el.isConnected || !el._cm) return;
   const cm = el._cm, ed = el.querySelector('.ed'), w = el._fv || cm.getWrapperElement();
@@ -3697,15 +3704,15 @@ function layoutCode(el) {
     return;
   }
   // razmak ispod bloka: donji obrub ostaje iznad razdjelnika bilježaka (razdjelnik ulazi 6 px u ploču)
-  // preko cijele stranice s tipkovnicom na zaslonu: dok se piše kod, ulaz, izlaz i tablica ostaju na dnu iza tipkovnice,
-  // a kod zauzima sve iznad nje; tek kad se piše u njima, dižu se iznad tipkovnice
+  // tipkovnica na zaslonu ništa ne diže: blok zadržava visinu koju je imao bez nje, a ulaz, izlaz i tablica ostaju iza nje;
+  // preko cijele stranice kod se pomiče unutar dijela iznad tipkovnice, a polje iza nje u koje se piše otkriva see()
   const full = el.classList.contains('full'), kb = full && window.zbKb || 0, a = document.activeElement, low = kb && a && el.contains(a) && a.closest('.io,.zt');
-  const H = !full ? board.clientHeight - 14 : kb && !low ? Math.max(innerHeight, window.zbTop || 0) : innerHeight - kb;
+  const H = !full ? boardH() - 14 : kb ? Math.max(innerHeight, window.zbTop || 0) : innerHeight;
   ed.style.paddingBottom = '';
   const zt = el.querySelector('.zt');
   for (let i = 0; i < 3; i++) { // dva-tri mjerenja (tablica u načinu korak po korak ovisi o visini koda)
     const rest = el.offsetHeight - ed.offsetHeight, extra = ed.offsetHeight - w.offsetHeight;
-    const eh = Math.max(low ? 56 : 120, H - rest);
+    const eh = Math.max(120, H - rest);
     if (zt) { el._zh = Math.max(100, eh - 20); zt.style.maxHeight = el._zh + 'px'; }
     const want = eh - extra;
     if (Math.abs(w.offsetHeight - want) < 1 && Math.abs(el.offsetHeight - H) < 1) break;
@@ -4849,15 +4856,28 @@ hashLink();
     window.zbTop = top[w]; if (!on) vt = 0; else if (VV.scale <= 1.01) vt = Math.round(VV.offsetTop); document.documentElement.style.setProperty('--vt', vt + 'px');
     if (!lm.hidden) placeMenu();
     if (kb !== window.zbKb) { window.zbKb = kb; document.body.classList.toggle('kb', on); document.documentElement.style.setProperty('--kb', kb + 'px'); layoutSoon(); }
-    const key = on ? kb + ' ' + w : ''; if (on && key !== last) setTimeout(see, 120); last = key;
+    // prozor smanjen tipkovnicom: razdjelnik i bilješke ne dižu se iznad nje, osim dok se u njih piše
+    document.body.classList.toggle('ks', on && top[w] - innerHeight > 120 && !a.closest('#notes'));
+    if (!on) { shift(0); if (sb !== null) { const y = sb; if (Math.abs(board.scrollTop - sl) < 2) requestAnimationFrame(() => { board.scrollTop = y; }); sb = null; } }
+    const key = on ? kb + ' ' + w + ' ' + Math.round(h) : ''; if (on && key !== last) for (const t of [120, 350]) setTimeout(see, t); last = key;
   };
+  // preko cijele stranice: polje iza tipkovnice u koje se piše otkriva se pomakom cijelog prikaza, bez novog slaganja
+  let sb = null, sl = 0; // pomak ploče zbog upisa u ulaz: nakon zatvaranja tipkovnice vraća se
+  let sh = 0, shE = null; const shift = (d, el) => { if (shE && (shE !== el || !d)) { shE.style.translate = ''; shE = null; } sh = d; if (d) { shE = el; el.style.translate = '0 ' + -d + 'px'; } };
   // redak s kursorom ne smije ostati iza trake
   const see = () => {
     const a = field(); if (bar.hidden || !a) return;
-    const zt = a.closest('.cb.full .zt'); if (zt) { const r = a.getBoundingClientRect(), q = zt.getBoundingClientRect(); if (r.bottom > q.bottom - 6) zt.scrollTop += r.bottom - q.bottom + 6; else if (r.top < q.top + 34) zt.scrollTop -= q.top + 34 - r.top; return; }
+    const zt = a.closest('.cb.full .zt'); if (zt) { const r = a.getBoundingClientRect(), q = zt.getBoundingClientRect(); if (r.bottom > q.bottom - 6) zt.scrollTop += r.bottom - q.bottom + 6; else if (r.top < q.top + 34) zt.scrollTop -= q.top + 34 - r.top; }
+    const F = a.closest('.cb.full:not([data-z])');
+    if (F && !a.closest('.ed')) {
+      const r = a.getBoundingClientRect(), one = a.offsetHeight < 60, p = one ? null : caretXY(a), lo = one ? r.bottom : Math.min(r.bottom, p.y + p.h - a.scrollTop), hi = one ? r.top : Math.max(r.top, p.y - a.scrollTop), end = bar.getBoundingClientRect().top;
+      const d = lo + 10 - end; if (d > 0) shift(sh + d, F); else if (hi < (VV ? VV.offsetTop : 0) + 6) shift(Math.max(0, sh - (6 - hi)), F); return;
+    }
+    if (sh) shift(0);
     const cm = cmOf(a), box = a.closest('.il.full') || (a.closest('.full') ? null : a.closest('#board')); if (!box) { if (cm) cm.scrollIntoView(null); return; }
     let y, up = 0; if (cm) { cm.scrollIntoView(null); const c = cm.cursorCoords(null, 'window'), h = a.closest('.cb'); y = c.bottom; up = c.top - (h ? h.querySelector('.cbh').getBoundingClientRect().bottom : box.getBoundingClientRect().top) - 4; } else { const p = caretXY(a), r = a.getBoundingClientRect(); y = Math.min(r.bottom, p.y + p.h - a.scrollTop); }
-    const d = y + 8 - bar.getBoundingClientRect().top; if (d > 0) box.scrollTop += d; else if (up < 0) box.scrollTop += up;
+    const d = y + 8 - bar.getBoundingClientRect().top; const io = box === board && a.closest('.io,.zt'); if (io && d > 0 && sb === null) sb = box.scrollTop;
+    if (d > 0) box.scrollTop += d; else if (up < 0) box.scrollTop += up; if (io) sl = box.scrollTop;
   };
   // dok dva prsta zumiraju traka je skrivena, a zatim se vraća na dno
   { let pt = 0; const g = e => { if (e.touches.length > 1) { clearTimeout(pt); bar.classList.add('pz'); } else if (bar.classList.contains('pz')) { clearTimeout(pt); pt = setTimeout(() => { upd(); bar.classList.remove('pz'); }, 120); } }; for (const n of ['touchstart', 'touchend', 'touchcancel']) document.addEventListener(n, g, { capture: true, passive: true }); }

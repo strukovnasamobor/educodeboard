@@ -713,12 +713,14 @@
       if (s >= -2 + 0.5) scored.push([s, it]);
     }
     scored.sort((a, b) => a[0] - b[0] || (a[1].grp || 0) - (b[1].grp || 0) || a[1].label.length - b[1].label.length || a[1].label.localeCompare(b[1].label));
-    const items = scored.map(x => x[1]).slice(0, 40);
+    // predlošci su uvijek na vrhu; odabran ostaje najbolji prijedlog, pa Enter i Tab ne umeću predložak umjesto točno upisane riječi
+    const best = scored[0], tpl = x => /^predložak/.test(x[1].kind), sorted = [...scored.filter(tpl), ...scored.filter(x => !tpl(x))];
+    const items = sorted.map(x => x[1]).slice(0, 40), sel0 = best && sorted[0][0] > best[0] ? Math.max(0, items.indexOf(best[1])) : 0;
     if (!items.length || (items.length === 1 && items[0].label === ctx.word && !items[0].snip)) return hide();
     if (eng) { cm = real; ctx.ch = cm.getCursor().ch - ctx.word.length; }
     const keep = state && state.cm === cm && state.items[state.sel] ? state.items[state.sel].label : null;
-    let sel = keep ? items.findIndex(x => x.label === keep) : 0;
-    if (sel < 0 || force) sel = 0;
+    let sel = keep ? items.findIndex(x => x.label === keep) : sel0;
+    if (sel < 0 || force || sel0 && best[0] === -1 && !state.nav) sel = sel0;
     const nav = !!(state && state.cm === cm && state.nav && !force);
     state = { nav, cm, lang, items, sel, prefix: ctx.word, from: { line: cm.getCursor().line, ch: ctx.ch }, kind: ctx.kind, mode: cm.getOption('mode') };
     render();

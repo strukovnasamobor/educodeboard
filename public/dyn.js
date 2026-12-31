@@ -797,7 +797,7 @@ function parse(src, lang, run, to) {
       if (/^(cout|cin|endl|cerr)$/.test(n) && !lookup(n)) return { t: n, ty: ty('stream'), line: l };
       if (n === 'snprintf' && is('(') && T[i + 1].s === 'NULL' && !run) { i++; const a = args(); return { t: 'snlen', e: a[3], ty: INT, line: l }; }
       if (n === 'poravnaj' && is('(') && !lookup(n) && !P.fns.has(n)) { i++; const a = args(); if (a.length < 2) bad('poravnaj traži vrijednost i širinu', l); const c = a[2] && strip(a[2]); if (c && !/^(chr|str)$/.test(c.t)) bad('poravnaj: znak popune mora biti zadan u navodnicima', l); return { t: 'wid', e: a[0], w: a[1], fc: c ? chV(c) : ' ', ty: STR, line: l }; }
-      if (/^(fixed|setprecision|setw|setfill|left|right|boolalpha|noboolalpha)$/.test(n) && !lookup(n)) { let a = null; if (eat('(')) a = args()[0]; return { t: 'manip', n, a, ty: VOID, line: l }; }
+      if (/^(fixed|defaultfloat|setprecision|setw|setfill|left|right|boolalpha|noboolalpha)$/.test(n) && !lookup(n)) { let a = null; if (eat('(')) a = args()[0]; return { t: 'manip', n, a, ty: VOID, line: l }; }
       if (/^(int|double|float|char|bool|string)$/.test(n) && is('(')) { i++; const a = args(); if (n === 'string' && a.length === 2 && !run && a[0].ty.it !== undefined && a[1].ty.it !== undefined) { const R = range(a, l, 'string'), S = R.c.ty.k === 'string' && !isPtr(R.c.ty); if (!R.rev && R.full && S) return R.c; return help(null, { ...R, rev: false }, l, R.rev ? { n: 'obrnuto', ret: 'string', b: 'string r = ""; for (int i = HI - 1; i >= LO; i--) r += a[i]; return r;' } : { n: 'dio_teksta', ret: 'string', b: 'string r = ""; FOR r += a[i]; return r;' }); } if (n === 'string' && a.length === 2 && !isPtr(a[1].ty)) return run ? { t: 'unk', a, ty: STR, line: l } : { t: 'rep', c: a[1], n: a[0], ty: STR, line: l }; if (a.length !== 1) bad(n + '(…) se ne prevodi', l); if (n === 'string') return { ...a[0], ty: STR }; return { t: 'cast', e: a[0], ty: ty(n === 'float' ? 'double' : n), line: l }; }
       // vector<int>(3, 7), vector<int>{1, 2}, greater<int>()
       // get<0>(t)
@@ -855,6 +855,8 @@ function parse(src, lang, run, to) {
         }
         if (n === 'swap') return { t: 'swap', a, ty: VOID, line: l };
         if (tplF.has(n) && !f) { const g = fnInst(tplF.get(n), X || [], a, l); note(o.pos, X ? X.end : o.end, g.I); a.forEach((x, k) => g.params[k] && retype(strip(x), g.params[k].type)); return { t: 'call', f: g, a, ty: g.ret, line: l }; }
+        if (!f && /^z[ftildcn]a\d+$/.test(n)) { const ret = { f: STR, t: STR, d: DBL, c: CHR, l: { ...INT, lg: true } }[n[1]] || INT; return { t: 'call', f: { name: n, params: [], ret, zo: true }, a, ty: ret, line: l }; } // oblici ispisa i unosa (obl.js)
+        if (!f && /^(?:oblik|__uc[sidcnb])$/.test(n)) { const ret = { o: STR, s: STR, d: DBL, c: CHR }[n === 'oblik' ? 'o' : n[4]] || INT; return { t: 'call', f: { name: n, params: [], ret, zo: true }, a, ty: ret, line: l }; }
         if (!f && run) return { t: 'unk', a, ty: /^to_string$/.test(n) ? STR : /^(sin|cos|tan|exp|log|round)$/.test(n) ? DBL : INT, line: l };
         if (!f && /^(?:__gcd|gcd|lcm)$/.test(n) && a.length === 2) { const N = n === 'lcm' ? 'nzv' : 'nzd', mk = (nm, src) => { let g = P.gc && P.gc[nm]; if (g) return g; const toks = lex(src.replace(/@/g, fnName(nm))); toks.forEach(t => { t.line = l; t.com = []; t.blank = false; }); toks[0].blank = true; let r = null; inCtx(toks, () => { const o = ED; ED = []; r = tk(1).s; top(); ED = o; }); const q = P.fns.get(r); q.gen = true; (P.gc = P.gc || {})[nm] = q; return q; }; const g = mk('nzd', 'int @(int a, int b) { while (b != 0) { int t = a % b; a = b; b = t; } return a; }'), h = N === 'nzv' ? mk('nzv', 'int @(int a, int b) { return a / ' + g.name + '(a, b) * b; }') : g; return { t: 'call', f: h, a, ty: INT, line: l }; }
         if (!f) bad('funkcija ' + n + ' se uz dinamičku memoriju ne prevodi', l);
@@ -864,7 +866,7 @@ function parse(src, lang, run, to) {
       if (n === 'ws' && !lookup(n) && !run) return { t: 'num', v: 0, s: '0', ws: true, ty: INT, line: l };
       if (n === 'string' && is('::') && !lookup(n)) { i++; if (ident() !== 'npos') bad('string:: se ne prevodi', l); return numE(-1); }
       const s = lookup(n); if (!s && P.fns.has(n) && !is('(')) return run ? { t: 'unk', a: [], ty: ty('unk'), line: l } : { t: 'fref', f: P.fns.get(n), ty: ty('lam'), line: l };
-      if (!s) { if (run && /^(INT_MAX|INT_MIN|RAND_MAX|EOF|stdin|ws)$/.test(n)) return { t: 'unk', a: [], ty: INT, line: l }; bad('nepoznato ime ' + n, l); }
+      if (!s) { if (run && /^(hex|dec|oct|scientific|internal|(?:no)?(?:uppercase|showbase|showpos)|INT_MAX|INT_MIN|RAND_MAX|EOF|stdin|ws)$/.test(n)) return { t: 'unk', a: [], ty: INT, line: l }; bad('nepoznato ime ' + n, l); }
       if (s.sub && s.ps) return { t: 'addr', e: clone(s.sub), ty: { ...s.sub.ty, p: s.sub.ty.p + 1 }, ps: true, line: l };
       if (s.sub) return { t: 'par', e: clone(s.sub), ty: s.sub.ty, line: l };
       if (s.refp) return { t: 'deref', e: { t: 'id', s, ty: s.type, line: l }, ty: elem(s.type), line: l };
@@ -1052,7 +1054,7 @@ function parse(src, lang, run, to) {
     const o = [];
     for (const x of it) {
       if (x.t === 'endl') o.push({ s: '\n' });
-      else if (x.t === 'manip') { if (x.n === 'setprecision') { if (x.a.t !== 'num') bad('setprecision s varijablom se ne prevodi', l); fix = [x.a.v, fix && fix[1]]; } else if (x.n === 'fixed') fix = [fix ? fix[0] : 6, true]; else if (x.n === 'setw') { wd = x.a; } else if (x.n === 'setfill') { const c = strip(x.a); if (c.t !== 'chr') bad('setfill prima samo jedan znak', l); fc = chV(c); } else if (x.n === 'boolalpha' || x.n === 'noboolalpha') bA = x.n === 'boolalpha'; else if (/^(left|right)$/.test(x.n)) lf = x.n === 'left'; }
+      else if (x.t === 'manip') { if (x.n === 'setprecision') { if (x.a.t !== 'num') bad('setprecision s varijablom se ne prevodi', l); fix = [x.a.v, fix && fix[1]]; if (!fix[1] && String(fix[0]) === '6') fix = null; } else if (x.n === 'defaultfloat') { fix = [fix ? fix[0] : 6, false]; if (String(fix[0]) === '6') fix = null; } else if (x.n === 'fixed') fix = [fix ? fix[0] : 6, true]; else if (x.n === 'setw') { wd = x.a; } else if (x.n === 'setfill') { const c = strip(x.a); if (c.t !== 'chr') bad('setfill prima samo jedan znak', l); fc = chV(c); } else if (x.n === 'boolalpha' || x.n === 'noboolalpha') bA = x.n === 'boolalpha'; else if (/^(left|right)$/.test(x.n)) lf = x.n === 'left'; }
       else if (bA && x.ty.k === 'bool' && !isPtr(x.ty) && !wd) o.push({ e: { t: 'cond', a: x, b: { t: 'str', s: '"true"', ty: { ...CHR, p: 1, lit: true } }, c: { t: 'str', s: '"false"', ty: { ...CHR, p: 1, lit: true } }, ty: { ...CHR, p: 1 }, line: l } });
       else if (x.t === 'str' && !wd) o.push({ s: JSON.parse(cStr(x.s)) });
       else if (strip(x).t === 'wid') { const q = strip(x), n = strip(q.w), sp = {}, neg = n.t === 'un' && n.op === '-' && strip(n.e); setW(sp, neg ? neg : n, q.fc); if (neg || n.t === 'num' && n.v < 0) sp.l = true; if (sp.w < 0) sp.w = -sp.w; o.push({ e: q.e, ...sp }); }
@@ -1503,7 +1505,7 @@ function emit(P, to, from) {
     if (RES[to].test(n)) n += '_';
     return (s.out = n);
   };
-  const fnm = f => { let n = f.name; if (from === 'c' && !C && f.ret.k === 'string') n = n.replace(/^_string_/, ''); if (C && f.ret.k === 'string' && !f.ret.p) n = '_string_' + n; if (RES[to].test(n)) n += '_'; return n; };
+  const fnm = f => { let n = f.name; if (f.zo) return n; if (from === 'c' && !C && f.ret.k === 'string') n = n.replace(/^_string_/, ''); if (C && f.ret.k === 'string' && !f.ret.p) n = '_string_' + n; if (RES[to].test(n)) n += '_'; return n; };
   /* ----- tipovi u ciljnom jeziku ----- */
   const NOARR = 'polje nepoznate veličine';
   const bt = t => {
@@ -1647,6 +1649,7 @@ function emit(P, to, from) {
   };
   const callArgs = e => e.a.map((x, k) => {
     const p = e.f.params[k], q = strip(x);
+    if (e.f.zo || /^z[ftildcn]a\d+$/.test(e.f.name)) return ex(x).s;
     if (!p) bad('previše argumenata za ' + e.f.name, e.line);
     if (p.rs) return ex(x).s;
     if (isV(p.type)) { if (CPP || PS) return isRefPar(p) ? ex(x).s : vv(x, p.type); if (isRefPar(p)) return C ? vAdr(x) : ex(x).s; return chgPar(e.f, p) || !lval(x) ? vv(x, p.type, p) : ex(x).s; }

@@ -727,6 +727,8 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 <script src="red.js"></script>
 <script src="lam.js"></script>
 <script src="par.js"></script>
+<script src="obl.js"></script>
+<script src="oblt.js"></script>
 <script src="pomoc.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
@@ -797,7 +799,7 @@ for (const E of [false, true]) CodeMirror.defineMode(E ? 'pseudo-en' : 'pseudo',
   const KW = new Set(['početak', 'pocetak', 'statički', 'statička', 'statičko', 'staticki', 'staticka', 'staticko', 'kraj', 'ulaz', 'izlaz', 'ispis', 'za', 'do', 'korakom', 'činiti', 'ciniti', 'čini', 'cini', 'dok', 'je', 'ako', 'onda', 'inače', 'inace', 'funkcija', 'potprogram', 'vrati', 'svaki', 'struktura', 'novi', 'obriši', 'obrisi', 'konstanta', 'klasa', 'predložak', 'predlozak', 'konstruktor', 'destruktor', 'ovaj', 'javni', 'javna', 'javno', 'privatni', 'privatna', 'privatno', 'zaštićeni', 'zaštićena', 'zaštićeno', 'zasticeni', 'zasticena', 'zasticeno', 'konstantna', 'konstantni', 'konstantno', 'nasljeđuje', 'nasljeduje', 'virtualna', 'virtualni', 'apstraktna', 'nadjačana', 'nadjacana', 'nadjačani', 'prijateljska', 'operator', 'nabrajanje', 'dinamički_kao', 'dinamicki_kao', 'pokušaj', 'pokusaj', 'uhvati', 'konačno', 'konacno', 'baci']);
   const OP = new Set(['div', 'mod', 'ili', 'ne', 'istina', 'laž', 'laz', 'null']);
   const TY = new Set(['cijeli', 'znak', 'znakovi', 'decimalni', 'realni', 'logički', 'logicki', 'par', 'ntorka', 'vektor', 'datoteka']);
-  const FN = new Set(['sqrt', 'sqr', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'min', 'max', 'rand', 'PI', 'decimale', 'duljina', 'sortiraj', 'obrni', 'ima_ulaza', 'veličinaod', 'promijeni', 'ponovi']);
+  const FN = new Set(['sqrt', 'sqr', 'pow', 'abs', 'fabs', 'floor', 'ceil', 'round', 'trunc', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'log10', 'log2', 'min', 'max', 'rand', 'PI', 'decimale', 'oblik', 'učitaj', 'ucitaj', 'učitano', 'duljina', 'sortiraj', 'obrni', 'ima_ulaza', 'veličinaod', 'promijeni', 'ponovi']);
   // rad s datotekama: samo ispred zagrade, a način otvaranja samo na kraju otvori(…, čitanje)
   const FF = new Set(['otvori', 'zatvori', 'redak', 'ostatak', 'ima_redaka', 'ima_znakova', 'sljedeći_znak', 'postoji', 'sadržaj', 'obriši_datoteku', 'preimenuj', 'otvori_datoteku', 'zatvori_datoteku', 'ulaz_binarno', 'ispis_binarno', 'pomakni', 'pomakni_na_kraj', 'položaj']);
 const tok = (st, s0) => {

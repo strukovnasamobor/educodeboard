@@ -19,7 +19,7 @@ self.ZDvoj = {};
   const STMT = P('početak=begin pocetak=begin kraj=end ulaz=input ispis=write izlaz=output pokušaj=try pokusaj=try konačno=finally konacno=finally uhvati=catch baci=throw');
   const TYPE = P('znak=character realni=real par=pair ntorka=tuple datoteka=file vektor=vector mapa=map skup=set');
   const ERR = P('greška=error greška_izvođenja=runtime_error logička_greška=logic_error neispravan_argument=invalid_argument izvan_raspona=out_of_range preljev=overflow_error');
-  const FN = P(`duljina=length kod_znaka=char_code poravnaj=align sortiraj=sort obrni=reverse decimale=decimals promijeni=set_at ponovi=repeat korijen=root apsolutno=absolute zaokruži=round_off otvori=open zatvori=close
+  const FN = P(`duljina=length kod_znaka=char_code poravnaj=align oblik=format učitaj=read_format ucitaj=read_format učitano=read_count ucitano=read_count sortiraj=sort obrni=reverse decimale=decimals promijeni=set_at ponovi=repeat korijen=root apsolutno=absolute zaokruži=round_off otvori=open zatvori=close
     otvori_datoteku=open_file zatvori_datoteku=close_file redak=line ostatak=rest ima_redaka=has_lines ima_znakova=has_characters ima_ulaza=has_input sljedeći_znak=next_character sljedeci_znak=next_character
     postoji=exists sadržaj=contents sadrzaj=contents obriši_datoteku=delete_file obrisi_datoteku=delete_file preimenuj=rename slučajni=random_number podniz=substring`);
   const MEM = P(`poruka=message dodaj=add makniZadnji=removeLast umetni=insert umetniSve=insertAll izbaci=remove izbaciOdDo=removeRange isprazni=clear promijeniDuljinu=resize prvi=first drugi=second treći=third četvrti=fourth peti=fifth

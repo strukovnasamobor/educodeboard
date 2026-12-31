@@ -546,6 +546,11 @@ function py2js(src) {
       }
       else if ((m = h.match(/^for\s+(\w+)\s+in\s+(.+)$/))) { assigned.add(m[1]); r = 'for (' + m[1] + ' of ' + E(m[2]) + ')'; }
       else if ((m = h.match(/^def\s+(\w+)\s*\((.*)\)(?:\s*->.*)?$/))) r = 'function ' + m[1] + '(' + splitTop(m[2], ',').map(p => p.split(/[:=]/)[0].trim()).join(', ') + ')';
+      else if ((m = h.match(/^for\s+\(?\s*(\w+)\s*,\s*(\w+)\s*\)?\s+in\s+enumerate\s*\(\s*([\w.]+)\s*(?:,\s*(?:start\s*=\s*)?(.+))?\)$/)) && !lines.slice(li + 1).some(z => new RegExp('^\\s*' + m[2] + '(?:\\.\\w+)*\\.\\w+\\s*[-+*/%]?=(?!=)').test(z))) { // for i, x in enumerate(a, 1)
+        const z0 = !m[4] || /^0+$/.test(m[4].trim()), k = z0 ? m[1] : m[1] + '_br'; assigned.add(m[1]); assigned.add(m[2]); assigned.add(k); types[m[1]] = types[k] = 'int';
+        r = 'for (' + k + ' = 0; ' + k + ' < ' + E('len(' + m[3] + ')') + '; ' + k + '++)'; out.push(pad(ind) + r + ' { ' + (z0 ? '' : m[1] + ' = ' + k + ' + ' + E(m[4].trim()) + '; ') + m[2] + ' = ' + m[3] + '[' + k + '];'); pending = true; continue;
+      }
+      else if (/^for\b/.test(h)) throw Object.assign(new Error('ovaj oblik petlje for se ne prevodi'), { line: li + 1 });
       else r = 'if (true)';
       out.push(pad(ind) + r + ' {'); pending = true; continue;
     }
@@ -882,6 +887,7 @@ function typeOf(n, env) {
       if (name === '__new' && n.arguments[0] && n.arguments[0].type === 'Literal') return 'st:' + n.arguments[0].value;
       if (name === '__copy') return typeOf(n.arguments[0], env);
       if (name === '__cmp3' || name === '.compare' || name === '.compareTo' || name === '.CompareTo' || name === '.localeCompare') return 'int';
+      if (/^z[ftildcn]a\d+$/.test(name || '')) return { f: 'string', t: 'string', d: 'double', c: 'char' }[name[1]] || 'int';
       if (name === '__arr') return 'arr:'.repeat(Math.max(1, n.arguments.length - 1)) + (typeOf(n.arguments[0], env) || 'int');
       if (name === '__init') return typeOf(n.arguments[0], env);
       { const rn = isRound(n); if (rn) return rn.nd === undefined && !(TGTL === 'c' && /^(?:c|cpp)$/.test(SRCL) && !/^__(?:ci|int)$/.test(name)) ? 'int' : 'double'; }
@@ -5465,5 +5471,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-02d' };
+self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-02e' };
 })();

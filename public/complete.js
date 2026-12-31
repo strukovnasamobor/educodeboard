@@ -376,9 +376,14 @@
     const r = state.cm.getWrapperElement().getBoundingClientRect();
     if (c.bottom < r.top || c.top > r.bottom) { box.hidden = true; return; }
     box.hidden = false;
+    // ispod kursora ako stane; inače na stranu s više mjesta, a popis se skrati na raspoloživu visinu
+    const zl = box.querySelector('.zl'); zl.style.maxHeight = '';
+    const V = window.visualViewport, kb = document.getElementById('kbar'), bd = state.cm.getWrapperElement().closest('#board'), y0 = Math.max(0, V ? V.offsetTop : 0, bd && !bd.querySelector('.full') ? bd.getBoundingClientRect().top : 0), y1 = kb && !kb.hidden ? kb.getBoundingClientRect().top : Math.min(innerHeight, V ? V.offsetTop + V.height : innerHeight);
+    const dn = y1 - c.bottom - 8, up = c.top - y0 - 8, below = box.offsetHeight <= dn || dn >= up, room = below ? dn : up;
+    if (box.offsetHeight > room) zl.style.maxHeight = Math.max(44, room - (box.offsetHeight - zl.offsetHeight)) + 'px';
     const h = box.offsetHeight, w = box.offsetWidth;
     box.style.left = Math.max(4, Math.min(c.left - 8, innerWidth - w - 8)) + 'px';
-    box.style.top = (c.bottom + 4 + h > innerHeight - (window.zbKb || 0) && c.top - h - 4 > 0 ? c.top - h - 4 : c.bottom + 4) + 'px';
+    box.style.top = (below ? c.bottom + 4 : c.top - h - 4) + 'px';
   }
   function render() {
     const { items, sel, prefix, mode } = state;

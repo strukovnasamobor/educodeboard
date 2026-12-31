@@ -690,10 +690,14 @@
     // funkcije, konstante i tipovi iz uključenih biblioteka (#include <cmath> …), pa makroi programa (#define N 5)
     if ((lang === 'c' || lang === 'cpp') && window.ZLib) {
       const I = ZLib.inc(src), C = lang === 'c', hn = h => (C ? ZLib.CN[h] || h : h), bi = new Map(BI[lang]);
-      for (const h of I) for (const n of (ZLib.H[h] || '').split(' ')) if (n && !byName.has(n)) push({ label: n, kind: (LK[n] || (bi.get(n)) || (/^[A-Z][A-Z_\d]+$/.test(n) ? 'konstanta' : h === 'iostream' ? v('manipulator') : f('…'))) + ' · <' + hn(h) + '>', text: n, li: true }, 1.5);
+      const li = (h, n, g) => { if (n && !byName.has(n)) push({ label: n, kind: (LK[n] || (bi.get(n)) || (/^[A-Z][A-Z_\d]+$/.test(n) ? 'konstanta' : h === 'iostream' ? v('manipulator') : f('…'))) + ' · <' + hn(h) + '>', text: n, li: true }, g); };
+      for (const h of I) for (const n of (ZLib.H[h] || '').split(' ')) li(h, n, 1.5);
       const done = new Set(list.filter(x => x.li).map(x => x.label)); BIS = done;
+      // imena iz biblioteka koje nisu uključene (#include se dodaje pri odabiru)
+      if (ctx.word.length > 1) { const w = norm(ctx.word); for (const n in ZLib.of) if (norm(n).startsWith(w) && !done.has(n) && !bi.has(n) && (!C || ZLib.CN[ZLib.of[n]])) li(ZLib.of[n], n, 2.5); }
     } else BIS = null;
     for (const [n, k] of BI[lang] || []) if (!BIS || !BIS.has(n)) if (!byName.has(n)) push({ label: n, kind: k, text: n, bi: true }, k === cl && !/^(?:exception|invalid_argument|out_of_range|bad_\w+)$|(?:_error|Error|Exception)$/.test(n) ? 0.5 : 2);
+    if (lang === 'py') for (const n of ['math', 'random']) if (!byName.has(n)) push({ label: n, kind: LIB, text: n, bi: true, mod: true }, 2);
     for (const o of OPW[lang] || []) push({ label: o, kind: OP, text: o, opw: true, cls: lang === 'ps' ? 'cm-operator-word' : '' }, 3);
     if (lang === 'ps' && !inFn) push({ label: 'početak … kraj', kind: 'predložak: main', text: 'početak\n    ?\nkraj', snip: true }, 1);
     return list;
@@ -731,7 +735,7 @@
     scored.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (a[3].grp || 0) - (b[3].grp || 0) || a[3].label.length - b[3].label.length || a[3].label.localeCompare(b[3].label));
     // riječ je već cijela upisana: bez prijedloga koji joj samo nalikuju
     const lim = np.length < 2 ? 2 : 4, full = scored.some(x => x[2] < 0 && !x[3].snip), list = (full ? scored.filter(x => x[0] < lim) : scored).slice(0, 40), items = list.map(x => x[3]);
-    if (!items.length || (items.length === 1 && items[0].label === ctx.word && !items[0].snip)) return hide();
+    if (!items.length || (items.length === 1 && items[0].label === ctx.word && !items[0].snip && (lang === 'ps' || items[0].lib || !libsFor(real, lang, items[0], real.getLine(real.getCursor().line).slice(0, ctx.ch)).length))) return hide(); // cijela riječ ostaje ponuđena ako joj treba biblioteka
     if (eng) { cm = real; ctx.ch = cm.getCursor().ch - ctx.word.length; }
     const keep = state && state.nav && state.cm === cm && state.items[state.sel] ? state.items[state.sel].label : null;
     let sel = keep ? items.findIndex(x => x.label === keep) : 0;
@@ -861,7 +865,62 @@
   }
   function formatOnly(cm, ln, lang) { finishLine(cm, ln, lang); }
 
+  /* ---------- biblioteka za odabrani prijedlog ----------
+     #include, using, import ili require dodaje se na početak programa ako ga još nema */
+  const LX = { cpp: { exception: 'exception', runtime_error: 'stdexcept', logic_error: 'stdexcept', invalid_argument: 'stdexcept', out_of_range: 'stdexcept', domain_error: 'stdexcept', length_error: 'stdexcept', overflow_error: 'stdexcept', underflow_error: 'stdexcept', range_error: 'stdexcept', unique_ptr: 'memory', shared_ptr: 'memory', make_unique: 'memory', make_shared: 'memory', move: 'utility', list: 'list', forward_list: 'forward_list' }, c: { bool: 'stdbool.h' } };
+  const PK = {}; // ime → paket ili prostor imena
+  for (const [l, p, ns] of [
+    ['java', 'java.util', 'ArrayList LinkedList HashMap TreeMap HashSet TreeSet LinkedHashMap LinkedHashSet List Map Set Scanner Random Arrays Collections Stack Queue Deque ArrayDeque PriorityQueue Iterator'], ['java', 'java.io', 'File FileReader FileWriter BufferedReader BufferedWriter PrintWriter IOException FileNotFoundException InputStreamReader FileInputStream FileOutputStream'], ['java', 'java.nio.file', 'Files Paths Path'],
+    ['cs', 'System', 'Console Math Array Convert Random Exception FormatException DivideByZeroException ArgumentException InvalidOperationException IndexOutOfRangeException String DateTime'], ['cs', 'System.Collections.Generic', 'List Dictionary SortedDictionary HashSet SortedSet Queue Stack LinkedList PriorityQueue'], ['cs', 'System.IO', 'File StreamReader StreamWriter IOException FileNotFoundException BinaryReader BinaryWriter FileStream'], ['cs', 'System.Text', 'StringBuilder'],
+    ['py', 'math', 'math'], ['py', 'random', 'random'], ['js', 'fs', 'fs']]) for (const n of W(ns)) (PK[l] = PK[l] || {})[n] = p;
+  const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+  // retci koji nedostaju programu src da bi imena ids bila poznata
+  function needLibs(lang, ids, src) {
+    const m = src.replace(lang === 'py' ? /#.*/g : /\/\/.*|\/\*[\s\S]*?\*\//g, x => x.replace(/[^\n]/g, ' ')), R = new Set(); let std = false;
+    if (lang === 'c' || lang === 'cpp') {
+      if (!window.ZLib) return []; const I = ZLib.inc(m), all = /#\s*include\s*<bits\//.test(m);
+      for (const n of ids) {
+        const h = own(LX[lang], n) ? LX[lang][n] : own(ZLib.of, n) ? ZLib.of[n] : ''; if (!h || lang === 'c' && !ZLib.CN[h] && !/\.h$/.test(h)) continue;
+        if (!/^(?:c(?!pp)|math|std)/.test(h) || lang === 'cpp' && !own(ZLib.CN, h)) std = true;
+        if (all || I.has(h) || [...I].some(x => (' ' + (ZLib.H[x] || '') + ' ').includes(' ' + n + ' ')) || n === 'abs' && I.has('cmath') || h === 'exception' && I.has('stdexcept')) continue;
+        R.add('#include <' + (lang === 'c' ? ZLib.CN[h] || h : h) + '>');
+      }
+      if (lang === 'cpp' && std && !/\busing\s+namespace\s+std\b|\bstd\s*::/.test(m)) R.add('using namespace std;');
+      return [...R];
+    }
+    for (const n of ids) {
+      const p = own(PK[lang], n) ? PK[lang][n] : ''; if (!p) continue;
+      if (lang === 'java' && !new RegExp('\\bimport\\s+' + p.replace(/\./g, '\\.') + '\\.(?:\\*|' + n + ')\\s*;').test(m)) R.add('import ' + p + '.' + n + ';');
+      if (lang === 'cs' && !new RegExp('\\busing\\s+' + p.replace(/\./g, '\\.') + '\\s*;').test(m)) R.add('using ' + p + ';');
+      if (lang === 'py' && !new RegExp('^[ \\t]*(?:import\\s[^\\n]*\\b' + p + '\\b|from\\s+' + p + '\\s)', 'm').test(m)) R.add('import ' + p);
+      if (lang === 'js' && !new RegExp('\\b' + p + '\\s*=\\s*require\\b|\\bimport\\s[^\\n]*\\b' + p + '\\b').test(m)) R.add("const " + p + " = require('" + p + "');");
+    }
+    return [...R];
+  }
+  function libsFor(cm, lang, it, before) {
+    const w = cm.getWrapperElement(), cb = w.closest('.cb'); if (w.closest('.il') || cb && cb._tr || !(it.snip || it.bi || it.li || state0mem(it, before))) return [];
+    const src = cm.getValue(), ds = new Set(); try { for (const d of declsOf(lang, src)) ds.add(d.label); } catch (e) { }
+    const rv = /([A-Za-z_]\w*)\s*\.\s*$/.exec(before), t = it.text.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+    const ids = [...new Set([...(rv ? [rv[1]] : []), ...(rv ? [] : [...t.matchAll(/(?<![\w.])[A-Za-z_]\w*/g)].map(x => x[0]))])].filter(n => !ds.has(n)); return needLibs(lang, ids, src);
+  }
+  function addLibs(cm, lang, it, before) {
+    const L = libsFor(cm, lang, it, before); if (!L.length) return;
+    // iza zadnjeg istovrsnog retka, inače na početak
+    const re = lang === 'c' || lang === 'cpp' ? /^\s*#\s*include\b/ : lang === 'cs' ? /^\s*using\s+[\w.]+\s*;/ : lang === 'js' ? /^\s*(?:const|let|var)\s.*\brequire\s*\(|^\s*import\s/ : /^(?:import|from)\s/;
+    let at = 0, any = false; for (let i = 0; i < cm.lineCount(); i++) if (re.test(cm.getLine(i))) { at = i + 1; any = true; }
+    if (!any && lang === 'java' && /^\s*package\s/.test(cm.getLine(0))) at = 1;
+    const u = L.filter(x => /^using namespace/.test(x)), inc = L.filter(x => !u.includes(x)), T = [...inc, ...u]; if ((!any || u.length) && (cm.getLine(at) || '').trim()) T.push('');
+    const top = cm.getScrollInfo().top; cm.replaceRange(T.join('\n') + '\n', { line: at, ch: 0 }, { line: at, ch: 0 }, '+zbsnip');
+    cm.scrollTo(null, top + T.length * cm.defaultTextHeight()); cm.scrollIntoView(null);
+    if (state && state.cm === cm) { state.from.line += T.length; place(); }
+  }
+  // član modula ili klase: math.sqrt, File.ReadAllText
+  const state0mem = (it, before) => /[A-Za-z_]\w*\s*\.\s*$/.test(before);
   function accept(cm) {
+    const it = { ...state.items[state.sel] }, lang = state.lang, before = cm.getLine(state.from.line).slice(0, state.from.ch);
+    accept0(cm); if (lang !== 'ps' && !it.lib && !it.ctor && it.arrow === undefined) addLibs(cm, lang, it, before);
+  }
+  function accept0(cm) {
     const it = state.items[state.sel], from = state.from, to = cm.getCursor(), state0lang = state.lang;
     hide();
     if (it.ctor) {

@@ -369,6 +369,11 @@
     if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (state) place(); });
     return box;
   }
+  // upisana je cijela riječ (npr. ime varijable), a označen je predložak drugog naziva koji nije biran strelicama: Enter je novi redak
+  function whole() {
+    const it = state.items[state.sel]; if (state.nav || !it || !/^predložak/.test(it.kind) || it.label === state.prefix) return false;
+    return state.items.some(x => !x.snip && x.text === state.prefix && !after(x, state.lang).trim());
+  }
   function hide() { if (box) box.hidden = true; state = null; }
   // položaj izbornika uz redak (a = vrh, b = dno retka, g = razmak): ispod ako stane, inače na stranu s više mjesta,
   // a popis se skrati na raspoloživu visinu i pomiče; zaglavlje, tipkovnica i traka sa znakovima se ne prekrivaju
@@ -713,14 +718,14 @@
       if (s >= -2 + 0.5) scored.push([s, it]);
     }
     scored.sort((a, b) => a[0] - b[0] || (a[1].grp || 0) - (b[1].grp || 0) || a[1].label.length - b[1].label.length || a[1].label.localeCompare(b[1].label));
-    // predlošci su uvijek na vrhu; odabran ostaje najbolji prijedlog, pa Enter i Tab ne umeću predložak umjesto točno upisane riječi
-    const best = scored[0], tpl = x => /^predložak/.test(x[1].kind), sorted = [...scored.filter(tpl), ...scored.filter(x => !tpl(x))];
-    const items = sorted.map(x => x[1]).slice(0, 40), sel0 = best && sorted[0][0] > best[0] ? Math.max(0, items.indexOf(best[1])) : 0;
+    // predlošci su uvijek na vrhu, a prvi je označen (točno upisanu riječ pri Enteru čuva whole)
+    const tpl = x => /^predložak/.test(x[1].kind), sorted = [...scored.filter(tpl), ...scored.filter(x => !tpl(x))];
+    const items = sorted.map(x => x[1]).slice(0, 40);
     if (!items.length || (items.length === 1 && items[0].label === ctx.word && !items[0].snip)) return hide();
     if (eng) { cm = real; ctx.ch = cm.getCursor().ch - ctx.word.length; }
-    const keep = state && state.cm === cm && state.items[state.sel] ? state.items[state.sel].label : null;
-    let sel = keep ? items.findIndex(x => x.label === keep) : sel0;
-    if (sel < 0 || force || sel0 && best[0] === -1 && !state.nav) sel = sel0;
+    const keep = state && state.nav && state.cm === cm && state.items[state.sel] ? state.items[state.sel].label : null;
+    let sel = keep ? items.findIndex(x => x.label === keep) : 0;
+    if (sel < 0 || force) sel = 0;
     const nav = !!(state && state.cm === cm && state.nav && !force);
     state = { nav, cm, lang, items, sel, prefix: ctx.word, from: { line: cm.getCursor().line, ch: ctx.ch }, kind: ctx.kind, mode: cm.getOption('mode') };
     render();
@@ -1144,6 +1149,7 @@
           if (it && !it.snip && it.text === state.prefix && !after(it, state.lang)) { hide(); return jump(c, getLang()) ? undefined : CodeMirror.Pass; }
           // u predlošku: jedno upisano slovo je novo ime (npr. parametar b), Tab ide dalje osim ako je prijedlog odabran strelicama
           if (!state.nav && state.kind !== 'mem' && state.prefix.length < 2 && inTemplate(c)) { hide(); if (jump(c, getLang())) return; return CodeMirror.Pass; }
+          if (inTemplate(c) && whole()) { hide(); if (jump(c, getLang())) return; return CodeMirror.Pass; }
           accept(c); return;
         }
         if (!c.somethingSelected() || isPh(c)) { if (jump(c, getLang())) return; }
@@ -1156,7 +1162,7 @@
       Enter: c => {
         if (!state || state.cm !== c || box.hidden) { tplEnd(c); return CodeMirror.Pass; }
         const it = state.items[state.sel];
-        if (!it || (!it.snip && it.text.trim() === state.prefix && !after(it, state.lang).trim()) || (it.kind === CMT && it.text.trim() === state.prefix)) { hide(); tplEnd(c); return CodeMirror.Pass; }
+        if (!it || whole() || (!it.snip && it.text.trim() === state.prefix && !after(it, state.lang).trim()) || (it.kind === CMT && it.text.trim() === state.prefix)) { hide(); tplEnd(c); return CodeMirror.Pass; }
         accept(c);
       }
     });

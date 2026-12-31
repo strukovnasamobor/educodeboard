@@ -1,10 +1,16 @@
 # EduCodeBoard
 
 <a href="https://educodeboard.web.app" target="_blank">
-  <img src="public/images/header.png" height="240" alt="EduCodeBoard"/>
+  <img src="public/assets/header.png" height="240" alt="EduCodeBoard"/>
 </a>
 
 Web App:<br>https://educodeboard.web.app<br><br>
+
+Support:<br>https://www.paypal.com/ncp/payment/7H6M2T8A46U9C<br><br>
+
+<a href="https://play.google.com/store/apps/details?id=hr.strukovnasamobor.educodeboard" target="_blank">
+  <img src="public/assets/google_play_badge.png" height="40" alt="Get It On Google Play"/>
+</a>
 
 ## License
 

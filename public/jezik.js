@@ -48,7 +48,10 @@
       return r;
     }
   };
-  const one = (M, k, cur, put, f) => { const o = M.get(k) || {}, r = o[f], src = r && r[1] === cur ? r[0] : cur, out = Z.t(src); if (!r || r[0] !== src || r[1] !== out) { o[f] = [src, out]; M.set(k, o); } if (out !== cur) put(out); };
+  // Mac (i iPad s tipkovnicom): oznake tipki ⌘ ⌥ ⇧; Ctrl + D je i ondje kraj ulaza
+  const MAC = Z.mac = /^(?:Mac|iP)/.test(navigator.platform || '');
+  const mk = s => (!MAC ? s : s.replace('Ctrl + Y, ', '').replace(/\bCtrl\b(?! \+ D\b)/g, '⌘').replace(/\bAlt\b/g, '⌥').replace(/\bShift\b/g, '⇧'));
+  const one = (M, k, cur, put, f) => { const o = M.get(k) || {}, r = o[f], src = r && r[1] === cur ? r[0] : cur, out = f === 'title' || k.nodeType === 3 && k.parentElement.tagName === 'KBD' ? mk(Z.t(src)) : Z.t(src); if (!r || r[0] !== src || r[1] !== out) { o[f] = [src, out]; M.set(k, o); } if (out !== cur) put(out); };
   const text = n => { const p = n.parentElement; if (!p || p.closest(SKIP) || /^\s*\p{Ll}{1,3}\s*$/u.test(n.nodeValue) && !p.closest('#helpDlg')) return; one(TX, n, n.nodeValue, v => { n.nodeValue = v; }, 't'); };
   const attr = (e, a) => { const v = e.getAttribute(a); if (v && !e.closest('.CodeMirror')) one(AT, e, v, x => e.setAttribute(a, x), a); };
   function walk(e) {
@@ -63,7 +66,7 @@
   const obs = self.MutationObserver && new MutationObserver(L => { for (const m of L) { if (m.type === 'childList') m.addedNodes.forEach(walk); else if (m.type === 'attributes') attr(m.target, m.attributeName); else text(m.target); } });
   function use() {
     self.ZDvoj && (ZDvoj.on = Z.en); document.documentElement.lang = Z.en ? 'en' : 'hr';
-    if (!obs) return; obs.disconnect(); if (Z.en) obs.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATT });
+    if (!obs) return; obs.disconnect(); if (Z.en || MAC) obs.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATT });
   }
-  use(); if (Z.en) walk(document.documentElement);
+  document.documentElement.classList.toggle('mac', MAC); use(); if (Z.en || MAC) walk(document.documentElement);
 })();

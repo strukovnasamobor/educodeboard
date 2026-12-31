@@ -1593,6 +1593,5 @@ self.ZRj = {
   "scanf s ¤ se ne prevodi": "scanf with ¤ is not translated",
   "¤ uz scanf s ovim oblikom se ne prevodi": "¤ together with scanf in this format is not translated",
   "¤ daje tekst: pretvori ga u broj": "¤ gives a text: convert it to a number",
-  "¤: oblik mora čitati točno jednu vrijednost": "¤: the format must read exactly one value",
-  "scanf u zaglavlju petlje: tijelo petlje stavi u vitice": "scanf in the loop header: put the loop body in braces"
+  "¤: oblik mora čitati točno jednu vrijednost": "¤: the format must read exactly one value"
 };

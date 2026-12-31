@@ -1594,8 +1594,10 @@ self.ZRj = {
   "¤ uz scanf s ovim oblikom se ne prevodi": "¤ together with scanf in this format is not translated",
   "¤ daje tekst: pretvori ga u broj": "¤ gives a text: convert it to a number",
   "¤: oblik mora čitati točno jednu vrijednost": "¤: the format must read exactly one value",
-  "na Androidu": "on Android",
-  "Natrag na Androidu": "Back on Android",
-  "poništi zadnju promjenu; kad nema promjena, izlaz": "undo the last change; exit when there is nothing to undo",
-  "Nema više promjena za poništiti. Za izlaz ponovno pritisni Natrag.": "Nothing left to undo. Press Back again to exit."
+  "Poništi (Ctrl + Z)": "Undo (Ctrl + Z)",
+  "Poništi": "Undo",
+  "Ponovi (Ctrl + Y, Ctrl + Shift + Z)": "Redo (Ctrl + Y, Ctrl + Shift + Z)",
+  "Ponovi": "Redo",
+  "poništi zadnju promjenu": "undo the last change",
+  "ponovi poništeno": "redo the undone change"
 };

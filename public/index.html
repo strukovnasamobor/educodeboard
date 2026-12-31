@@ -4681,7 +4681,7 @@ bname.addEventListener('paste', e => { const t = (e.clipboardData && e.clipboard
 /* poruka za instalaciju: samo na mobitelu, u pregledniku */
 {
   const UA = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), mob = ios || /Android/.test(UA);
-  const alone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+  const alone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   if (mob && !alone && !EMB && self === top && !/claude|anthropic/.test(location.hostname) && Date.now() - store.get('inst', 0) > 30 * 864e5) {
     let box = null;
     const gone = () => { if (box) box.remove(); box = null; document.body.classList.remove('hi'); };

@@ -2315,7 +2315,7 @@ const JRT = {
 // F: datoteka (ZRd) ili tekst ({}) umjesto polja Ulaz
 function scanner(input, F) {
   let s = typeof input === 'function' ? '' : input.replace(/\r/g, '');
-  const mv = q => { if (!F) inPos = q; else if (F.f) FS.at(F.f, q); }, up = () => { if (F) { if (F.f) { if (F.cl) throw new ZExc('IllegalStateException', 'Scanner closed'); s = input(); p = F.f.pos; } } }, need = () => { if (!F && self.__zbNeed) throw self.__zbNeed; };
+  const mv = q => { if (!F) inPos = q; else if (F.f) FS.at(F.f, q); }, up = () => { if (F) { if (F.f) { if (F.cl) throw new ZExc('IllegalStateException', 'Scanner closed'); s = input(); p = F.f.pos; } } }, need = () => { if (!F && self.__zbNeed) throw self.__zbNeed; }, pk = () => { const t = peek(); if (t === null) need(); return t; };
   let p = 0;
   const ws = () => { while (p < s.length && /\s/.test(s[p])) p++; };
   const tok = () => { up(); ws(); if (p >= s.length) need(); if (p >= s.length) throw F ? new ZExc('NoSuchElementException') : new Error('NoSuchElementException: nema više ulaza (dodaj podatke u polje Ulaz)'); const a = p; while (p < s.length && !/\s/.test(s[p])) p++; mv(p); return s.slice(a, p); };
@@ -2330,9 +2330,9 @@ function scanner(input, F) {
     // sc.skip("\\R?"): preskače jedan prijelaz u novi red (ostatak retka nakon nextInt)
     skip: pat => { up(); const src = String(pat && pat.source !== undefined ? pat.source : pat); if (/^\\R\??$|^\[\\r\\n\]/.test(src)) { if (s[p] === '\r') p++; if (s[p] === '\n') p++; } else { const m = new RegExp('^(?:' + src + ')').exec(s.slice(p)); if (m) p += m[0].length; } mv(p); return SC_; },
     nextLine: () => { up(); if (p >= s.length) need(); if (p >= s.length) throw new Error('NoSuchElementException: No line found'); const i = s.indexOf('\n', p); const r = s.slice(p, i < 0 ? s.length : i); p = i < 0 ? s.length : i + 1; mv(p); return r; },
-    hasNext: () => peek() !== null,
-    hasNextInt: () => /^[-+]?\d+$/.test(peek() || ''), hasNextLong: () => /^[-+]?\d+$/.test(peek() || ''), hasNextDouble: () => /^[-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][-+]?\d+)?$/.test(peek() || ''), hasNextBoolean: () => /^(?:true|false)$/i.test(peek() || ''),
-    hasNextLine: () => { up(); return p < s.length; },
+    hasNext: () => pk() !== null,
+    hasNextInt: () => /^[-+]?\d+$/.test(pk() || ''), hasNextLong: () => /^[-+]?\d+$/.test(pk() || ''), hasNextDouble: () => /^[-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][-+]?\d+)?$/.test(pk() || ''), hasNextBoolean: () => /^(?:true|false)$/i.test(pk() || ''),
+    hasNextLine: () => { up(); if (p >= s.length) need(); return p < s.length; },
     // sc.findWithinHorizon("(?s).", 0): sljedeći dio teksta koji odgovara uzorku; useDelimiter("\\A") + next(): ostatak
     findWithinHorizon: pat => { up(); let src = String(pat && pat.source !== undefined ? pat.source : pat), fl = ''; src = src.replace(/^\(\?s\)/, () => { fl = 's'; return ''; }); const m = new RegExp(src, fl).exec(s.slice(p)); if (!m) return null; p += m.index + m[0].length; mv(p); return m[0]; },
     close() { if (F) F.cl = true; }

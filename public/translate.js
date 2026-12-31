@@ -4603,7 +4603,10 @@ function toJs(code, from) {
     return { js: tupBack(js, 'cs', code), types: declTypes(code, 'int|long|short|byte|double|float|decimal|bool|char|string' + stAlt()) };
   }
   if (from === 'java') return { js: tupBack(java2js(code), 'java').replace(/\bMath\s*\.\s*round\s*\(/g, '__rup('), types: declTypes(code, 'int|long|short|byte|double|float|boolean|char|String' + stAlt()) };
-  if (from === 'c' || from === 'cpp') return c2js(code);
+  if (from === 'c' || from === 'cpp') { // ; unutar navodnika nije kraj naredbe
+    const T = '\uE03B', v = code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, w => (w[0] === '/' ? w : w.replace(/;/g, T)));
+    const r = c2js(v); if (v !== code) { if (typeof r === 'string') return r.split(T).join(';'); r.js = r.js.split(T).join(';'); } return r;
+  }
   if (from === 'py') return py2js(code);
   // JavaScript polja: new Array(n).fill(0) (vrijednosti), new Array(n) (bez vrijednosti), Array.from({ length: a }, () => …)
   const P = '((?:[^()]|\\([^()]*\\))+)';
@@ -5471,5 +5474,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-02g' };
+self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-02h' };
 })();

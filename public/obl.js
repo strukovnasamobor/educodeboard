@@ -248,7 +248,7 @@ const RH = (l, U) => {
 };
 // pseudokod: učitaj("%d"), učitaj(":%d", staro, 2), učitano()
 const psRd = IO => { let n0 = 0; return { n: () => n0, get: (k, f, old, n) => {
-  if (n === 1) n0 = 0; if (n && n0 !== n - 1) return old; const r = rd(String(f), IO); if (!r.s.length) { if (!n && !r.end && /%\*?\d*\[[^\]]+\]$/.test(f)) return ''; if (!n) throw new Error(r.end ? 'Nema više ulaznih podataka (dopiši ih u polje Ulaz).' : 'Ulaz ne odgovara obliku „' + f + '”.'); if (n === 1 && r.end) n0 = -1; return old; } if (n) n0 = n; const v = r.s[r.s.length - 1];
+  if (n === 1) n0 = 0; if (n && n0 !== n - 1) return old; const r = rd(String(f), IO); if (!r.s.length) { if (!n && !/%[^*%]/.test(String(f).replace(/%%/g, ''))) return ''; if (!n && !r.end && /%\*?\d*\[[^\]]+\]$/.test(f)) return ''; if (!n) throw new Error(r.end ? 'Nema više ulaznih podataka (dopiši ih u polje Ulaz).' : 'Ulaz ne odgovara obliku „' + f + '”.'); if (n === 1 && r.end) n0 = -1; return old; } if (n) n0 = n; const v = r.s[r.s.length - 1];
   return k === 'i' || k === 'd' ? Number(v) : v; } }; };
 const UC = /(?<![\p{L}\p{N}_])(?:(cijeli|decimalni)\s*\(\s*)?u[cč]itaj(?=\s*\()/gu;
 const psBase = code => { if (!/(?<![\p{L}\p{N}_])cijeli\s*\([^;\n]*,\s*(?:2|8|16)\s*\)/u.test(code)) return code; let c = code; for (let g = 0; g < 500; g++) { const M = lx(c, 'pseudo').M, x = [...M.matchAll(/(?<![\p{L}\p{N}_])cijeli\s*\(/gu)].reverse().find(x => { const q = argsOf(c, M, x.index + x[0].length - 1); return q && q.A.length === 2 && /^(?:2|8|16)$/.test(q.A[1].s); }); if (!x) break; c = c.slice(0, x.index) + '__ucb(' + c.slice(x.index + x[0].length); } return c; };

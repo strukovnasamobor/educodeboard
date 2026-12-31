@@ -431,8 +431,9 @@ function java2jsMasked(s) {
        .replace(/System\.err\.print(ln)?\s*\(/g, '__print$1(').replace(/String\.format\s*\(/g, '__fmt(');
   s = s.replace(/\b\w+(?:\s*\[\s*\])+\s*::\s*new\b/g, '');
   // arrays: new T[] { … } je samo popis vrijednosti
+  s = s.replace(/\bnew\s*(?=\[\s*\]\s*\{)/g, 'new int');
   // u izrazu (argument, return): new int[] { a, b } → [a, b]; u deklaraciji ostaje { … } (pretvara se kasnije)
-  for (let m, re = /([(,]\s*|\breturn\s+)new\s+[\w.]+(?:\s*<[^;=(){}]*>)?\s*(?:\[\s*\]\s*)+\{/g; (m = re.exec(s));) {
+  for (let m, re = /([(,:?]\s*|\breturn\s+)new\s+[\w.]+(?:\s*<[^;=(){}]*>)?\s*(?:\[\s*\]\s*)+\{/g; (m = re.exec(s));) {
     const a = m.index + m[0].length - 1; let d = 0, k = a;
     for (; k < s.length; k++) { if (s[k] === '{') d++; else if (s[k] === '}' && --d === 0) break; }
     if (k >= s.length) break;
@@ -460,7 +461,7 @@ function java2jsMasked(s) {
   for (const f of fvars) s = s.replace(new RegExp('\\b' + f + '\\s*\\.\\s*(?:apply|applyAsInt|applyAsDouble|test|accept|compare|get|run|Invoke)\\s*\\(', 'g'), f + '(');
   s = s.replace(new RegExp('\\b' + FT + '(?:\\s*<(?:[^<>;=()]|<(?:[^<>;=()]|<[^<>;=()]*>)*>)*>)?\\s+(\\w+)\\s*=', 'g'), 'let $1 =');
   // for-each and declarations
-  const T = '(?:int|long|short|byte|double|float|boolean|char|String|var|Integer|Double|Long|Boolean|Character|Object|Random|' + [...(JC.names || []), ...(self.__zbExtraTypes || [])].map(x => x + '|').join('') + '(?:ArrayList|List|LinkedList|LinkedHashMap|HashMap|TreeMap|Map\\.Entry|Map|LinkedHashSet|HashSet|TreeSet|Set|SortedDictionary|SortedList|SortedSet|KeyValuePair|Pair|ZTuple' + (typeof jTry === 'function' ? '|Scanner|File|FileReader|FileWriter|BufferedReader|BufferedWriter|PrintWriter|InputStreamReader|OutputStreamWriter|FileInputStream|FileOutputStream|Reader|Writer|Path|StringBuilder|StringBuffer|StreamReader|StreamWriter|TextReader|TextWriter|FileInfo|Exception|\\w+Exception' : '') + ')(?:\\s*<[^;=()]*>)?)(?:\\s*\\[\\s*\\])*';
+  const T = '(?:int|long|short|byte|double|float|boolean|char|String|var|Integer|Double|Long|Boolean|Character|Object|Random|' + [...(JC.names || []), ...(self.__zbExtraTypes || [])].map(x => x + '|').join('') + '(?:ArrayList|List|LinkedList|LinkedHashMap|HashMap|TreeMap|Map\\.Entry|Map|LinkedHashSet|HashSet|TreeSet|Set|SortedDictionary|SortedList|SortedSet|KeyValuePair|Pair|ZTuple|Queue|Deque|ArrayDeque|Stack|PriorityQueue|Vector|Collection|Iterable|Iterator|LinkedListNode|SortedMap|NavigableMap|NavigableSet|IDictionary|IList|ISet|IEnumerable' + (typeof jTry === 'function' ? '|Scanner|File|FileReader|FileWriter|BufferedReader|BufferedWriter|PrintWriter|InputStreamReader|OutputStreamWriter|FileInputStream|FileOutputStream|Reader|Writer|Path|StringBuilder|StringBuffer|StreamReader|StreamWriter|TextReader|TextWriter|FileInfo|Exception|\\w+Exception' : '') + ')(?:\\s*<[^;=()]*>)?)(?:\\s*\\[\\s*\\])*';
   s = s.replace(new RegExp('for\\s*\\(\\s*' + T + '\\s+(\\w+)\\s*:', 'g'), 'for (let $1 of ');
   s = s.replace(new RegExp('\\b' + T + '\\s+(\\w+)\\s*(?=[=;,)])', 'g'), 'let $1 ');
   s = s.replace(/\bnew\s+(\w+)\s*<(?:[^<>;=()]|<(?:[^<>;=()]|<[^<>;=()]*>)*>)*>\s*\(/g, 'new $1(');
@@ -468,6 +469,7 @@ function java2jsMasked(s) {
   s = castCall(castCall(s, 'int|long|short|byte', '__int'), 'double|float', 'Number')
        .replace(/\(char\)\s*\(/g, 'String.fromCharCode(').replace(/\(char\)\s*(\w+)/g, 'String.fromCharCode($1)')
        .replace(/\(String\)\s*/g, '');
+  s = s.replace(/\.remove\s*\(\s*(?:Integer\s*\.\s*valueOf\s*\(([^()]*)\)|\((?:Integer|Object)\)\s*([\w.]+))\s*\)/g, (m, a, b) => '.__rmo(' + (a || b) + ')');
   s = s.replace(/\.length\s*\(\s*\)/g, '.length');
   // integer division
   s = s.replace(new RegExp('\\b(\\w+)\\s*\\/=\\s*((?:[^;()]|\\((?:[^;()]|\\([^;()]*\\))*\\))+)(?=[;)])', 'g'), (m, v, e) => (ints.has(v) && !dbls.has(v) ? v + ' = Math.trunc(' + v + ' / (' + e + '))' : m));
@@ -1144,7 +1146,7 @@ function pseudo2js(src) {
       if (sa && sa[2] && sa[3].trim().startsWith('{')) { let y = types[sa[1]] || ''; for (const p of sa[2].match(/\[[^\[\]]*\]|(?:\.|->)\s*[\p{L}\p{N}_]+/gu) || []) { if (p[0] === '[') y = /^(?:arr|ptr):/.test(y) ? y.slice(4) : ''; else { const D = defs.find(d => 'st:' + d.name === y.replace(/^ptr:/, '')), f = D && D.fields.find(f => f.n === p.replace(/^(?:\.|->)\s*/, '')); y = f ? f.t : ''; } } const v = /^st:/.test(y) && pStBrace(sa[3], y.slice(3), defs); if (v) r = pExpr(sa[1] + sa[2]) + ' = ' + v + ';'; }
       // znak u tekstu: s[i] = "x" (tekst se sastavlja iznova)
       const ch1 = ia && ia[2] && ia[3] !== '/=' && (types[ia[1]] === 'string' || !types[ia[1]]) && /^\[((?:[^\[\]]|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*)\]$/.exec(ia[2].trim());
-      if (ch1 && !self.__zbTrP) { const v = ia[1], x = pExpr(ch1[1]); r = 'if (typeof ' + v + " === 'string') " + v + ' = ' + v + '.slice(0, ' + x + ') + (' + pExpr(ia[4]) + ') + ' + v + '.slice((' + x + ') + 1); else ' + r; }
+      if (ch1 && !self.__zbTrP) { const v = ia[1], x = pExpr(ch1[1]); r = 'if (typeof ' + v + " === 'string') " + v + ' = ' + v + '.slice(0, ' + x + ')' + (/^'\\0'$/.test(ia[4].trim().replace(/^\u0001(\d+)\u0001$/, (x, i) => strs[i])) ? '' : ' + (' + pExpr(ia[4]) + ') + ' + v + '.slice((' + x + ') + 1)') + '; else ' + r; }
       if (ia && (types[ia[1]] === 'int' && !ia[2] || types[ia[1]] === 'arr:int' && ia[2])) {
         const lhs = pExpr(ia[1] + (ia[2] || ''));
         r = ia[3] === '/=' ? lhs + ' = __ci(' + lhs + ' / (' + pExpr(ia[4]) + '));' : lhs + ' = __ci(' + pExpr(ia[4]) + ');';
@@ -1413,6 +1415,7 @@ function zbCall2(code, re, f, one) {
 }
 function cs2js(src) {
   let s = stripComments(src.replace(/\r/g, ''));
+  for (const m of s.matchAll(/\w+\s*\[\s*,\s*\]\s+(\w+)/g)) s = s.replace(new RegExp('(?<![\\w.])' + m[1] + '\\s*\\.\\s*Length\\b', 'g'), '__len(' + m[1] + ')');
   s = s.replace(/\$@?"(?:[^"\\\n]|\\.)*"/g, w => w.replace(/\bsizeof\s*\(\s*(\w+)\s*\)/g, (z, t) => 'sizeof("' + ({ uint: 'unsigned int', ulong: 'unsigned long long', ushort: 'unsigned short' }[t] || t) + '")'));
   s = s.replace(/\$@?"(?:[^"\\\n{]|\\.|\{[^{}\n]*\})*"|"(?:[^"\\\n]|\\.)*"|\b(?:(uint|ulong|ushort|short|UInt16|UInt32|UInt64|Int16)\s*\.\s*Parse(?=\s*\()|sizeof\s*\(\s*(\w+)\s*\))/g, (w, p, t) => (p ? 'int.Parse' : t ? 'sizeof("' + ({ uint: 'unsigned int', ulong: 'unsigned long long', ushort: 'unsigned short' }[t] || t) + '")' : w));
   // brojevi s oznakom tipa (izvan navodnika): 2.5f, 3m, 10L → 2.5, 3, 10
@@ -1506,6 +1509,7 @@ function cs2js(src) {
        .replace(/\bMath\s*\.\s*(Sqrt|Pow|Abs|Floor|Max|Min|Sin|Cos|Tan|Asin|Acos|Atan|Atan2|Exp|Log|Log10|Log2|Sign|Cbrt)\s*\(/g, (m, f) => 'Math.' + f[0].toLowerCase() + f.slice(1) + '(')
        .replace(/\bMath\s*\.\s*PI\b/g, 'Math.PI').replace(/\bMath\s*\.\s*E\b/g, 'Math.E');
   // string and list members
+  s = s.replace(/\bArray\s*\.\s*(IndexOf|LastIndexOf|Clear|Copy|Exists|Find|FindIndex|FindLast|FindAll|TrueForAll|ForEach|BinarySearch)\s*\(/g, '__ar$1(').replace(/\b(?:un)?checked\s*(?=\{)/g, '');
   s = s.replace(/\.Length\b/g, '.length')
        .replace(/\.ToUpper\s*\(\s*\)/g, '.toUpperCase()').replace(/\.ToLower\s*\(\s*\)/g, '.toLowerCase()')
        .replace(/\.Trim\s*\(\s*\)/g, '.trim()').replace(/\.Substring\s*\(/g, '.substr(').replace(/\.Contains\s*\(/g, '.contains(')

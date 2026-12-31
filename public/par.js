@@ -127,6 +127,46 @@ const f = function (code, F, G, ...r) {
   if (e0) { if (MEM.size > 200) MEM.clear(); MEM.set(b + '\u0001' + nrm(out), { b: a, c: src }); }
   return out;
 };
-self.ZTranslate.translate = Object.assign(f, f0);
+/* ---------- priprema izvornika ---------- */
+const CODE = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, blank = s => s.replace(CODE, w => w.replace(/[^\n]/g, ' '));
+// zamijeni(&a[++i], &a[j]) ili swap(a[i++], a[j]): promjena indeksa izdvaja se ispred ili iza poziva jer se u drugim jezicima izraz ponavlja
+const incs = src => {
+  let c = src; const re = /(?<![\w.>])(\w+)(\s*\()([^;{}\n]*)\)\s*;/g;
+  for (let g = 0, at = 0; g < 500; g++) {
+    const m = blank(c); re.lastIndex = at; const x = re.exec(m); if (!x) break; at = x.index + x[1].length; if (/^(?:for|while|if|switch|return|printf|scanf|sizeof)$/.test(x[1])) continue;
+    const A = x[3], own = new RegExp('(?:^|[\\s*])' + x[1] + '\\s*\\([^;{}()]*(?:\\*|&)[^;{}()]*\\)\\s*[;{]', 'm').test(m) && !new RegExp('\\breturn\\s+' + x[1] + '\\s*\\(').test(m); if (x[1] !== 'swap' && !(own && /&\s*\w+\s*\[\s*(?:\+\+|--|\w+\s*(?:\+\+|--))/.test(A))) continue;
+    const H = [...A.matchAll(/(?<=\[\s*)(?:(\+\+|--)\s*(\w+)|(\w+)\s*(\+\+|--))(?=\s*\])/g)]; if (!H.length || (A.match(/\+\+|--/g) || []).length !== H.length) continue;
+    const V = H.map(h => h[2] || h[3]); if (V.some(v => (A.match(new RegExp('(?<![\\w.])' + v + '(?!\\w)', 'g')) || []).length > 1)) continue;
+    const bef = m.slice(0, x.index), pc = /(\S)\s*$/.exec(bef), els = /\belse\s*$/.test(bef); if (pc && !/[;{})]/.test(pc[1]) && !els) continue;
+    const st = x.index, a0 = st + x[1].length + x[2].length; let arg = c.slice(a0, a0 + A.length); for (const h of [...H].reverse()) arg = arg.slice(0, h.index) + (h[2] || h[3]) + arg.slice(h.index + h[0].length);
+    const pre = H.filter(h => h[1]).map(h => h[2] + h[1] + ';'), post = H.filter(h => h[4]).map(h => h[3] + h[4] + ';'), call = c.slice(st, a0) + arg + ');', S = [...pre, call, ...post], ls = c.lastIndexOf('\n', st - 1) + 1, ind = /^[ \t]*/.exec(c.slice(ls))[0], brc = pc && pc[1] === ')' || els;
+    const alone = !c.slice(ls, st).trim(); let t; if (!brc) t = S.join(alone ? '\n' + ind : ' '); else t = '{ ' + S.join(' ') + ' }';
+    c = c.slice(0, st) + t + c.slice(st + x[0].length); at = st + t.length;
+  }
+  return c;
+};
+// C: oznaka case traži pravu konstantu, a const int to nije
+const caseC = out => { let c = out; for (const x of [...blank(out).matchAll(/^[ \t]*(?:static )?const (?:int|char|long|long long) (\w+) = (-?\w+|' *');[ \t]*\n/gm)]) if (new RegExp('\\bcase ' + x[1] + '\\s*:').test(out)) { const line = out.slice(x.index, x.index + x[0].length), y = /const [\w ]+? (\w+) = (.+);/.exec(line); if (!y || c.split(line).length !== 2) continue; c = c.replace(line, () => ''); const L = [...c.matchAll(/^#(?:include|define)[^\n]*\n/gm)].pop(), at = L ? L.index + L[0].length : 0; c = c.slice(0, at) + '#define ' + y[1] + ' ' + y[2] + '\n' + c.slice(at); } return c; };
+// C: const char r[100] = ""; strcpy(r, …): tekst koji se puni poslije deklaracije nije const
+const strC = out => out.replace(/\bconst (char (\w+)\[[^\]\n]*\] = "";)/g, (w, d, n) => (new RegExp('\\b(?:strcpy|strcat|sprintf|scanf|fgets)\\([^;\\n]*\\b' + n + '\\b').test(out) ? d : w));
+// C: printf s funkcijom koja vraća tekst (static spremnik) i još jednim pozivom: svaki poziv dobiva svoj printf jer bi drugi mogao pregaziti tekst
+const prnC = out => {
+  const m = blank(out), FT = new Set([...m.matchAll(/^char \*(\w+)\([^;{}]*\)\s*\{/gm)].map(x => x[1])), FA = new Set([...m.matchAll(/^(?!return\b)\w[\w \t*]*?[ *](\w+)\([^;{}]*\)\s*\{/gm)].map(x => x[1])); if (!FT.size) return out;
+  const spl = (s, k) => { const A = []; let d = 0, q = 0; for (let j = 0; j <= k.length; j++) { if (j === k.length || k[j] === ',' && !d) { A.push(s.slice(q, j).trim()); q = j + 1; } else if ('([{'.includes(k[j])) d++; else if (')]}'.includes(k[j])) d--; } return A; };
+  return out.replace(/^([ \t]*)printf\(("(?:[^"\\\n]|\\.)*"), (.*)\);$/gm, (w, ind, fm, rest) => {
+    const A = spl(rest, blank(rest)), has = (a, S) => [...blank(a).matchAll(/(?<![\w.>])(\w+)\(/g)].some(x => S.has(x[1])), U = A.map(a => has(a, FA)); if (U.filter(Boolean).length < 2 || !A.some(a => has(a, FT))) return w;
+    const D = fm.slice(1, -1).match(/%%|%[-+ #0-9.]*(?:ll|l|h|z)?[a-zA-Z]|[^%]+/g) || []; if (D.join('') !== fm.slice(1, -1) || D.filter(x => /^%[^%]/.test(x)).length !== A.length) return w;
+    const S = [{ f: '', a: [], u: false }]; let k = 0; for (const d of D) { let z = S[S.length - 1]; if (!/^%[^%]/.test(d)) { z.f += d; continue; } if (U[k] && z.u) S.push(z = { f: '', a: [], u: false }); z.f += d; z.a.push(A[k]); z.u = z.u || U[k]; k++; }
+    return S.map(z => ind + 'printf("' + z.f + '", ' + z.a.join(', ') + ');').join('\n');
+  });
+};
+// funkcija koju je korisnik nazvao sortiraj nije ugrađena naredba sortiraj
+const SRT = /\b(?:funkcija|procedura|void|def|function|bool|int|cijeli)\s+(?:[\p{L}\w[\]]+\s+)?sortiraj\s*\(/iu, SR = /(?<![\p{L}\w])sortiraj(?=\s*\()/gu;
+const f2 = function (code, F, G, ...r) {
+  const a = L0(F), b = L0(G); if (a === b) return f(code, F, G, ...r); let src = String(code); const srt = SRT.test(blank(src)); if (srt) src = src.replace(SR, 'sortirajNiz_');
+  if ((a === 'cpp' ? b !== 'cpp' : a === 'c' && !/^(?:c|cpp)$/.test(b)) && /\[\s*(?:\+\+|--)|(?:\+\+|--)\s*\]/.test(src)) src = incs(src);
+  let out = f(src === String(code) ? code : src, F, G, ...r); if (b === 'c' && /\bcase [A-Za-z_]/.test(out)) out = caseC(out); if (b === 'c' && /\bconst char \w+\[/.test(out)) out = strC(out); if (b === 'c' && /^char \*\w+\(/m.test(out)) out = prnC(out); return srt ? out.replace(/sortirajNiz_(?=\s*\()/g, 'sortiraj') : out;
+};
+self.ZTranslate.translate = Object.assign(f2, f0);
 self.ZPar = { flat, temps, norm, up, forget: () => MEM.clear() };
 })();

@@ -881,7 +881,7 @@ function typeOf(n, env) {
       if (name === '__tup') return mkTup(n.arguments.map(a => (chArg(bare(a)) ? 'char' : typeOf(a, env) || 'int')));
       if (name === '__new' && n.arguments[0] && n.arguments[0].type === 'Literal') return 'st:' + n.arguments[0].value;
       if (name === '__copy') return typeOf(n.arguments[0], env);
-      if (name === '__cmp3' || name === '.compare' || name === '.compareTo' || name === '.CompareTo') return 'int';
+      if (name === '__cmp3' || name === '.compare' || name === '.compareTo' || name === '.CompareTo' || name === '.localeCompare') return 'int';
       if (name === '__arr') return 'arr:'.repeat(Math.max(1, n.arguments.length - 1)) + (typeOf(n.arguments[0], env) || 'int');
       if (name === '__init') return typeOf(n.arguments[0], env);
       { const rn = isRound(n); if (rn) return rn.nd === undefined && !(TGTL === 'c' && /^(?:c|cpp)$/.test(SRCL) && !/^__(?:ci|int)$/.test(name)) ? 'int' : 'double'; }
@@ -936,7 +936,8 @@ function normalize(stmts) {
   return out;
 }
 let FIXED = new Set(); // declared variables whose type does not change
-function scope(stmts, seed, params = []) {
+let SDEEP = false; // JavaScript: ugniježđeni let/const također određuju tip
+function scope(stmts, seed, params = [], deep = SDEEP) {
   const env = new Map(seed);
   for (const p of params) if (!env.has(p)) env.set(p, undefined);
   const names = [], seen = new Set(params);
@@ -950,7 +951,7 @@ function scope(stmts, seed, params = []) {
     if (n.type === 'UpdateExpression' && n.argument.type === 'Identifier') add(n.argument.name);
     if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === '__addr' && n.arguments[0] && n.arguments[0].type === 'Identifier') add(n.arguments[0].name);
     if (n.type === 'ForOfStatement' && n.left.type === 'Identifier') add(n.left.name);
-    if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && !forOfVars.has(n)) add(n.id.name);
+    if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && !forOfVars.has(n)) { add(n.id.name); if (deep && n.init) assigns.push({ operator: '=', left: n.id, right: n.init }); }
   }));
   // the variable of a for-each loop gets the element type of the array
   const foV = new Set(), foT = () => forOfLoops.forEach(n => {
@@ -976,7 +977,7 @@ function scope(stmts, seed, params = []) {
       const o = a.left.object.name, cur = env.get(o);
       if (cur === 'string') continue; // s[0] = 'H': znak u tekstu
       env.set(o, 'arr:' + join(cur && cur.startsWith('arr:') ? cur.slice(4) : undefined, t || 'int'));
-    } else if (a.left.type === 'MemberExpression' && a.left.computed && t && a.operator === '=') {
+    } else if (a.left.type === 'MemberExpression' && a.left.computed && t && /^[-+*]?=$/.test(a.operator)) {
       // m[i][j] = "x": tip elementa višedimenzionalnog polja
       let q = a.left, k = 0; while (q.type === 'MemberExpression' && q.computed) { q = q.object; k++; }
       const cur = q.type === 'Identifier' ? env.get(q.name) || '' : '', pre = 'arr:'.repeat(k);
@@ -1794,6 +1795,7 @@ function emitProgram(src, ast, fe, to) {
     return !!z && (same(z, end) || (bare(z).type === 'Literal' && end.type === 'Literal' && bare(z).value === end.value));
   };
   const seed = new Map(Object.entries(fe.types || {}));
+  SDEEP = fe.from === 'js' && !fe.fixed;
   FIXED = new Set(fe.fixed ? Object.keys(fe.types || {}) : []);
   // tipovi deklarirani u samoj funkciji imaju prednost pred istoimenima iz drugih funkcija
   const withLocal = (sd, fn) => { const L = fe.ftypes && fe.ftypes[fn]; if (!L) return sd; const m = new Map(sd); for (const k in L) if (!/^(ptr|ref):/.test(L[k])) m.set(k, L[k]); return m; };
@@ -1928,11 +1930,29 @@ function emitProgram(src, ast, fe, to) {
     let ch = false;
     for (const f of funcs) {
       const dp = (fe.fparams && fe.fparams[f.id.name]) || []; if (fe.rets && fe.rets[f.id.name] || dp.some(x => x && !/:$/.test(x)) || !/^(int|double)$/.test(seed.get('fn:' + f.id.name) || '')) continue;
-      const le = new Map(withLocal(seed, f.id.name)); let any = false; f.params.forEach(p => { const t = ptypes[f.id.name + ':' + p.name]; if (/^(?:arr:)*(double|string)$/.test(t || '')) { le.set(p.name, t); any = true; } }); if (!any) continue;
+      const le = new Map(withLocal(seed, f.id.name)); let any = false; f.params.forEach(p => { const t = ptypes[f.id.name + ':' + p.name]; if (/^(?:arr:)*(double|string)$/.test(t || '') || /^arr:/.test(t || '') && /^(?:py|js)$/.test(fe.from || '')) { le.set(p.name, t); any = true; } }); if (!any) continue;
       const fs = scope(normalize(f.body.body), le, f.params.map(p => p.name)); let rt; walk(f.body, n => { if (n !== f && isFn(n)) return false; if (n.type === 'ReturnStatement' && n.argument) rt = join(rt, typeOf(n.argument, fs.env) || 'int'); });
       if (/^(double|string)$/.test(rt || '') && rt !== seed.get('fn:' + f.id.name)) { seed.set('fn:' + f.id.name, rt); ch = true; }
     }
     if (!ch) break; for (const o of [ptypes, pset]) for (const x in o) delete o[x]; M = scope(mainStmts, withLocal(seed, 'main'), [...GLOB]); fromCalls();
+  }
+  // Python i JavaScript: funkcija koja u cjelobrojno polje upisuje decimalne vrijednosti: polje je decimalno i u pozivatelju
+  if (/^(?:py|js)$/.test(fe.from || '') && !fe.fixed) for (let k = 0; k < 4; k++) {
+    let ch = false;
+    for (const f of funcs) {
+      const le = new Map(withLocal(seed, f.id.name)); f.params.forEach(p => { const t = ptypes[f.id.name + ':' + p.name]; if (t) le.set(p.name, t); });
+      if (!f.params.some(p => /^(?:arr:)+int$/.test(le.get(p.name) || ''))) continue; const fs = scope(normalize(f.body.body), le, f.params.map(p => p.name), true);
+      if (f.params.some(p => /^(?:arr:)+double$/.test(fs.env.get(p.name) || '') && /^(?:arr:)+int$/.test(le.get(p.name) || '')) && seed.get('fn:' + f.id.name) === 'int') { let rt; walk(f.body, n => { if (n !== f && isFn(n)) return false; if (n.type === 'ReturnStatement' && n.argument) rt = join(rt, typeOf(n.argument, fs.env) || 'int'); }); if (rt === 'double') seed.set('fn:' + f.id.name, rt); }
+      f.params.forEach((p, i) => {
+        const t = fs.env.get(p.name); if (!/^(?:arr:)+int$/.test(le.get(p.name) || '') || !/^(?:arr:)+double$/.test(t || '')) return; ch = true; ptypes[f.id.name + ':' + p.name] = t;
+        for (const g of [...mainStmts.map(s => [s, null]), ...funcs.map(s => [s.body, s])]) walk(g[0], n => {
+          if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier' || n.callee.name !== f.id.name || !n.arguments[i]) return; const a = bare(n.arguments[i]); if (a.type !== 'Identifier') return;
+          if (g[1] && g[1].params.some(q => q.name === a.name)) { ptypes[g[1].id.name + ':' + a.name] = t; return; }
+          if (GLOB.has(a.name) && !(g[1] && ownN(g[1]).has(a.name))) { seed.set(a.name, t); return; } fe.ftypes = fe.ftypes || {}; const fn = g[1] ? g[1].id.name : 'main'; (fe.ftypes[fn] = fe.ftypes[fn] || {})[a.name] = t;
+        });
+      });
+    }
+    if (!ch) break; M = scope(mainStmts, withLocal(seed, 'main'), [...GLOB]);
   }
   // funkcija usporedbe u sortiranju: parametri su elementi polja
   for (const so of SORTS) {
@@ -2009,7 +2029,7 @@ function emitProgram(src, ast, fe, to) {
     if (!Object.keys(RF).length) return null;
     if (Object.keys(fe.types || {}).some(k => isPR(fe.types[k]))) return null;
     const isCall = n => n && n.type === 'CallExpression' && n.callee.type === 'Identifier' && RF[n.callee.name];
-    const lval = a => { a = bare(a); if (a.type === 'CallExpression' && calleeName(a) === '__addr') a = bare(a.arguments[0]); return a.type === 'Identifier' || (a.type === 'MemberExpression' && a.computed) ? a : null; };
+    const lval = a => { a = bare(a); if (a.type === 'CallExpression' && calleeName(a) === '__addr') a = bare(a.arguments[0]); return a.type === 'Identifier' || (a.type === 'MemberExpression' && (a.computed || STRUCTS.size > 0)) ? a : null; };
     let ok = true;
     // pozivi: samo kao naredba, x = f(…) ili deklaracija s f(…); argumenti za reference su varijable ili elementi polja
     const okCall = c => RF[c.callee.name].every(i => c.arguments[i] && lval(c.arguments[i])) && !c.arguments.some(a => { let x = false; walk(a, n => { if (isCall(n)) x = true; }); return x; });
@@ -2337,6 +2357,12 @@ function emitProgram(src, ast, fe, to) {
   function argEx(a, t, env) {
     // znak kao argument parametra tipa char: 'x' (ne "x")
     if (t === 'char' && (JAVA || CS || C || CPP) && bare(a).type === 'Literal' && typeof bare(a).value === 'string' && bare(a).value.length === 1) return "'" + JSON.stringify(bare(a).value).slice(1, -1).replace(/'/g, "\\'") + "'";
+    // polje zapisano izravno u pozivu: f({1, 2, 3})
+    if ((JAVA || CS || C || CPP) && (/^(?:arr:)+(?:int|double|bool|char|string)$/.test(t) || CPP && t === 'arr:T' && (t = typeOf(bare(a), env))) && bare(a).type === 'ArrayExpression' && !(C && /string$/.test(t))) {
+      const k = t.match(/arr:/g).length, B = T.typeName(t.replace(/^(?:arr:)+/, '')), s = ex(bare(a), env).s; let e0 = bare(a), dm = ''; for (let i = 1; i < k; i++) { e0 = bare(e0.elements[0] || {}); dm += '[' + (e0 && e0.elements ? e0.elements.length : 1) + ']'; }
+      if (JAVA) return 'new ' + B + '[]'.repeat(k) + ' ' + s; if (CS && k === 1) return 'new ' + B + '[] ' + s; if (CS) return /^new\b/.test(s) ? s : 'new ' + B + '[' + ','.repeat(k - 1) + '] ' + s; if (C) return '(' + B + '[]' + dm + ')' + s;
+      if (BOXQ) { const nm = boxName('_polje'); BOXQ.push({ pre: B + ' ' + nm + '[]' + dm + ' = ' + s + ';' }); return nm; }
+    }
     if (!isPR(t)) return JS && isTup(typeOf(a, env)) && /^(Identifier|MemberExpression)$/.test(bare(a).type) ? '[...' + ex(a, env).s + ']' : ex(a, env).s;
     const b = bare(a), addr = b.type === 'CallExpression' && calleeName(b) === '__addr', x = addr ? bare(b.arguments[0]) : b;
     const rt = x.type === 'Identifier' ? env.get(x.name) || '' : '';
@@ -2350,10 +2376,18 @@ function emitProgram(src, ast, fe, to) {
     }
     if (x.type === 'Identifier') return x.name;
     if (first(x)) return bare(x.object).name; // ref p[0] -> p
+    if (BOXM && BOXQ && x.type === 'MemberExpression') {
+      const e = ex(x, env).s, was = BOXQ.find(q => q.e === e); if (was) return was.n; const nm = boxName('_ref');
+      BOXQ.push({ n: nm, e, t: JAVA ? T.typeName(typeOf(x, env) || 'int') : '' }); return nm;
+    }
     if (addr) return ex(a, env).s;
     // element niza kao referenca: kopija u kutiji
     return PY || JS ? '[' + ex(a, env).s + ']' : 'new ' + T.typeName(typeOf(a, env) || 'int') + '[] { ' + ex(a, env).s + ' }';
   }
+  // Java: element polja ili član objekta kao referenca: int[] _ref = {a[i]}; f(_ref); a[i] = _ref[0];
+  var BOXQ, BOXN; const BOXM = JAVA || (PY || JS) && !RTF;
+  function boxName(b) { BOXN = BOXN || new Set(allIds); let k = 1, n = b; while (BOXN.has(n) || FDECL[n]) n = b + ++k; BOXN.add(n); return n; }
+  const boxCall = x => { let r = false; if (BOXM && x) walk(x, n => { if (isFn(n)) return false; if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && FP[n.callee.name]) n.arguments.forEach((a, i) => { if (!isPR(FP[n.callee.name][i])) return; let b = bare(a); if (b.type === 'CallExpression' && calleeName(b) === '__addr') b = bare(b.arguments[0]); if (b.type === 'MemberExpression' && !first(b)) r = true; }); }); return r; };
 
   /* expressions */
   // ostatak: 't' = kao u C-u (predznak djeljenika), 'f' = kao u Pythonu (prema dolje)
@@ -2645,13 +2679,14 @@ function emitProgram(src, ast, fe, to) {
         }
         if ((name === '__addr' || name === '__deref') && REFL && stOf(typeOf(n.arguments[0], env))) return ex(n.arguments[0], env);
         // trostruka usporedba (-1, 0, 1)
-        if (name === '__cmp3') {
-          const [a, b] = n.arguments, t = typeOf(a, env) || 'int', as = ex(a, env), bs = ex(b, env);
+        const cmpM = n.callee.type === 'MemberExpression' && !n.callee.computed && /^(?:compare|compareTo|CompareTo|localeCompare)$/.test(n.callee.property.name) && n.arguments.length === 1 && /^(?:string|int|double|char|bool)$/.test(typeOf(n.callee.object, env) || '');
+        if (name === '__cmp3' || cmpM) {
+          const [a, b] = cmpM ? [n.callee.object, n.arguments[0]] : n.arguments, t = typeOf(a, env) || 'int', as = ex(a, env), bs = ex(b, env);
           if (JAVA) return { s: t === 'string' ? wrap(as, 18) + '.compareTo(' + bs.s + ')' : (t === 'double' ? 'Double' : t === 'char' ? 'Character' : t === 'bool' ? 'Boolean' : 'Integer') + '.compare(' + as.s + ', ' + bs.s + ')', p: 20 };
           if (CS) return { s: wrap(as, 18) + '.CompareTo(' + bs.s + ')', p: 20 };
           if (JS && /^(int|double)$/.test(t)) return { s: wrap(as, 13) + ' - ' + wrap(bs, 14), p: 13 };
           if ((C || CAN(a)) && t === 'string') { need.add(C ? 'string' : 'cstring'); return { s: 'strcmp(' + as.s + ', ' + bs.s + ')', p: 20 }; }
-          if (CPP && t === 'string') return { s: wrap(as, 18) + '.compare(' + bs.s + ')', p: 20 };
+          if (CPP && t === 'string') return { s: (as.s[0] === '"' ? 'string(' + as.s + ')' : wrap(as, 18)) + '.compare(' + bs.s + ')', p: 20 };
           return { s: '(' + as.s + ' > ' + bs.s + ') - (' + as.s + ' < ' + bs.s + ')', p: 13 };
         }
         // Java: poziv lambde kroz funkcijsko sučelje
@@ -3256,16 +3291,24 @@ function emitProgram(src, ast, fe, to) {
     const s = ex(node, env);
     return k ? wrap(s, 13) + (k > 0 ? ' + ' : ' - ') + Math.abs(k) : s.s;
   };
-  function stmts(list, env, ind) {
+  function stmts(list, env, ind) { const q = BOXQ; BOXQ = BOXM || CPP ? [] : null; try { return stmtsB(list, env, ind); } finally { BOXQ = q; } }
+  function stmtsB(list, env, ind) {
     const out = [];
-    let tr = null;
+    let tr = null, bs = 0;
+    const boxEnd = () => { if (!BOXQ || !BOXQ.length) return; const Q = BOXQ.splice(0); out.splice(bs, 0, ...Q.map(q => ind + (q.pre ? q.pre : JAVA ? q.t + '[] ' + q.n + ' = {' + q.e + '};' : (JS ? 'const ' : '') + q.n + ' = [' + q.e + ']' + (JS ? ';' : '')))); out.push(...Q.filter(q => !q.pre).map(q => ind + q.e + ' = ' + q.n + '[0]' + (PY ? '' : ';'))); };
     const doTrail = () => { if (tr) { prot.delete(tr.st.loc.start.line); trail(tr.st, out, tr.idx); tr = null; } };
     for (let i = 0; i < list.length; i++) {
       let st = list[i];
       curInd = ind;
       // i = a; while (i < b) { …; i++; } → for (i = a; i < b; i++) (tako ga Python dobiva iz for petlje)
       if (!PY) { const fw = whileToFor(st, list[i + 1]); if (fw) { st = fw; i++; } }
-      doTrail();
+      doTrail(); boxEnd();
+      // uvjet ili povratna vrijednost s takvim pozivom najprije se izračuna u pomoćnu varijablu
+      if (BOXM && /^(?:IfStatement|ReturnStatement|SwitchStatement)$/.test(st.type)) {
+        const k = st.type === 'IfStatement' ? 'test' : st.type === 'SwitchStatement' ? 'discriminant' : 'argument';
+        if (boxCall(st[k])) { const t = typeOf(st[k], env) || (k === 'test' ? 'bool' : 'int'), nm = boxName(k === 'test' ? '_uvjet' : '_rez'); bs = out.length; out.push(ind + (JAVA ? T.typeName(t) + ' ' : JS ? 'const ' : '') + nm + ' = ' + ex(st[k], env).s + (PY ? '' : ';')); boxEnd(); env.set(nm, t); st = { ...st, [k]: { type: 'Identifier', name: nm, start: st[k].start, end: st[k].end } }; }
+      } else if (BOXM && /^(?:While|DoWhile|For)Statement$/.test(st.type) && (boxCall(st.test) || boxCall(st.update))) throw new Error('element polja kao referenca u uvjetu petlje ovdje se ne prevodi; pozovi funkciju u zasebnoj naredbi');
+      bs = out.length;
       if (st.loc) { flush(st.loc.start.line, ind, out); tr = { st, idx: out.length }; prot.add(st.loc.start.line); }
       if (INLST.has(st)) {
         const v = INLST.get(st), t = env.get(v);
@@ -3603,6 +3646,9 @@ function emitProgram(src, ast, fe, to) {
           if (PY) out.push(...block('for ' + v + ' in ' + arr, bodyOf(st.body), env, ind));
           else if (PS) out.push(...block('za svaki ' + v + ' u ' + arr + ' činiti', bodyOf(st.body), env, ind));
           else if (JS) out.push(...block('for (const ' + v + ' of ' + arr + ')', bodyOf(st.body), env, ind));
+          // znakovi teksta: tip varijable je char
+          else if (t === 'string' && (CS || JAVA || CPP)) out.push(...block(CS ? 'foreach (char ' + v + ' in ' + arr + ')' : 'for (char ' + v + ' : ' + (JAVA ? wrap(ex(st.right, env), 18) + '.toCharArray()' : /^"/.test(arr) ? 'string(' + arr + ')' : arr) + ')', bodyOf(st.body), env, ind));
+          else if (t === 'string' && C) { need.add('string'); out.push(ind + 'for (int ' + v + '_i = 0; ' + v + '_i < (int)strlen(' + arr + '); ' + v + '_i++)', ind + '{', ind + U + 'char ' + v + ' = ' + arr + '[' + v + '_i];', ...stmts(bodyOf(st.body), env, ind + U), ind + '}'); }
           else if (CS) out.push(...block('foreach (' + T.typeName(t.replace('arr:', '')) + ' ' + v + ' in ' + arr + ')', bodyOf(st.body), env, ind));
           else if (JAVA || (CPP && !(st.right.type === 'Identifier' && curLen.has(st.right.name)))) out.push(...block('for (' + T.typeName(t.replace('arr:', '')) + ' ' + v + ' : ' + arr + ')', bodyOf(st.body), env, ind));
           else if (C || CPP) {
@@ -3655,7 +3701,7 @@ function emitProgram(src, ast, fe, to) {
         default: out.push(ind + src.slice(st.start, st.end));
       }
     }
-    doTrail();
+    doTrail(); boxEnd();
     return out;
   }
 
@@ -3907,6 +3953,7 @@ function emitProgram(src, ast, fe, to) {
     const b = bare(x), k = ex(n, env), lit = b.type === 'Literal' && typeof b.value === 'string' ? b.value : null, ch = lit !== null && lit.length === 1 || typeOf(b, env) === 'char';
     const s = ex(b, env), N = bare(n).type === 'Literal' ? bare(n).value : null;
     const q = lit !== null && lit.length === 1 ? "'" + (lit === "'" ? "\\'" : lit === '"' ? '"' : JSON.stringify(lit).slice(1, -1)) + "'" : s.s;
+    if (N === 1 && lit === null && typeOf(b, env) === 'char') { if (PY || JS) return s; if (JAVA) return { s: 'String.valueOf(' + s.s + ')', p: 20 }; if (CS) return { s: wrap(s, 18) + '.ToString()', p: 20 }; }
     if (PY) return { s: wrap(s, 14) + ' * ' + wrap(k, 15), p: 14 };
     if (JS) return { s: wrap(s, 18) + '.repeat(' + k.s + ')', p: 18 };
     if (PS) return { s: 'ponovi(' + (ch ? q : s.s) + ', ' + k.s + ')', p: 20 };
@@ -5342,6 +5389,8 @@ function translate0(code, from, to, old) {
   ternStmt(ast, to, from); widAst(ast);
   // String.format("%.2f", x) i x.ToString("F2") → x.toFixed(2)
   walk(ast, n => {
+    // C#: x.ToString() → String(x)
+    if (from === 'cs' && n.type === 'CallExpression' && !n.arguments.length && n.callee.type === 'MemberExpression' && !n.callee.computed && n.callee.property.name === 'ToString') { n.arguments = [n.callee.object]; n.callee = { ...n.callee.property, type: 'Identifier', name: 'String' }; return; }
     if (n.type !== 'CallExpression' || !n.arguments.length) return; const c = n.callee, a0 = bare(n.arguments[0]), q = a0.type === 'Literal' && typeof a0.value === 'string' ? a0.value : '', num = v => ({ ...a0, value: +v, raw: String(+v) });
     if (c.type === 'Identifier' && c.name === '__fmt' && n.arguments.length === 2 && /^%\.\d+f$/.test(q)) { n.callee = { ...c, type: 'MemberExpression', computed: false, optional: false, object: n.arguments[1], property: { ...c, name: 'toFixed' } }; n.arguments = [num(q.slice(2, -1))]; }
     else if (c.type === 'MemberExpression' && !c.computed && c.property.name === 'ToString' && /^(?:[FN]\d*|0\.0+)$/.test(q) && n.arguments.length <= 2) { c.property.name = 'toFixed'; n.arguments = [num(/^0/.test(q) ? q.length - 2 : q.slice(1) || 2)]; }
@@ -5415,5 +5464,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-02b' };
+self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-02c' };
 })();

@@ -1550,5 +1550,22 @@ self.ZRj = {
   "ovakav argument za polje pokazivača ¤ ne prevodi se": "this kind of argument for the pointer array ¤ is not translated",
   "polje pokazivača na retke s tri ili više dimenzija ne prevodi se (¤)": "an array of row pointers with three or more dimensions cannot be translated (¤)",
   "ovakav indeks polja pokazivača na retke ne prevodi se": "this kind of index in an array of row pointers cannot be translated",
-  "dva polja pokazivača na retke istog imena ne prevode se (¤)": "two arrays of row pointers with the same name cannot be translated (¤)"
+  "dva polja pokazivača na retke istog imena ne prevode se (¤)": "two arrays of row pointers with the same name cannot be translated (¤)",
+  "ovakav uvjet petlje": "this kind of loop condition",
+  "ispis cijele liste objekata": "printing a whole list of objects",
+  "prioritetni red objekata": "a priority queue of objects",
+  "prioritetni red s ovom usporedbom": "a priority queue with this comparison",
+  "ova uporaba reda ili stoga zasad se ne prevodi": "this use of a queue or stack is not translated yet",
+  "switch nad tekstom bez naredbe break": "a switch on text without break",
+  "ulančana dodjela liste": "chained assignment of a list",
+  "popis izveden iz dvije petlje": "a comprehension with two loops",
+  "red od ovih vrijednosti": "a queue of these values",
+  "forEach nad mapom": "forEach over a map",
+  "indeks stoga ili prioritetnog reda": "indexing a stack or priority queue",
+  "prolaz po stogu ili prioritetnom redu": "iterating over a stack or priority queue",
+  "Arrays.copyOf druge duljine": "Arrays.copyOf with a different length",
+  "operator // s negativnim brojem": "the // operator with a negative number",
+  "spajanje znakova u tekst (join)": "joining characters into text (join)",
+  "element polja kao referenca u uvjetu petlje ovdje se ne prevodi; pozovi funkciju u zasebnoj naredbi": "an array element passed by reference in a loop condition is not translated here; call the function in a separate statement",
+  "funkcija ¤ ima naziv pomoćne funkcije; preimenuj je": "the function ¤ has the same name as a helper function; rename it"
 };

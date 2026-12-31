@@ -168,6 +168,8 @@ function raise(out, b, o) {
   const callRe = [...FN.keys()].sort((x, y) => y.length - x.length).map(esc).join('|');
   const upR = BS.size ? RX('\\.(?:' + [...BS].map(esc).join('|') + ')' + IE) : null, upd = s => (upR ? s.replace(upR, '') : s);
   const names = q => new Set((q ? [...q.fn.ps.map(p => p.match(RX('(' + W + '+)$', 'u'))[1]), ...[...q.fn.body.join('\n').matchAll(RX('(?<![.\\p{L}\\p{N}_])' + '(?:' + W + '|[\\]>])[\\]>]* +(' + W + '+) *(?==[^=]|;|:)'))].map(x => x[1])] : []));
+  // tijelo klase zajedno s metodama definiranim izvan nje (string B::opis() { … })
+  const BOD = new Map(), bodyOf = c => { let s = BOD.get(c.n); if (s === undefined) { s = src.slice(c.P.a, c.P.end); for (const x of src.matchAll(RX(ID + esc(c.n) + '\\s*::\\s*[~\\p{L}_][^;{}]*\\{'))) { let i = x.index + x[0].length, d = 1; for (; i < src.length && d; i++) d += src[i] === '{' ? 1 : src[i] === '}' ? -1 : 0; s += '\n' + src.slice(x.index + x[0].length, i); } BOD.set(c.n, s); } return s; };
   function rw(t, q, self) {
     const c = q && q.c, me = self || (q && !q.stat ? (q.kind === 'st' ? null : '_this') : null);
     if (callRe) { const re = RX(ID + '(' + callRe + ')\\('); for (let g = 0; g < 5000; g++) {
@@ -193,7 +195,7 @@ function raise(out, b, o) {
       // d.Osnovna::ispis(): poziv točno te verzije
       if (base && ob !== '_this' && !op && desc(d.c.n).some(y => y.M.M.some(m => (m.on || m.n) === (d.m.on || d.m.n))) && RX('(?:\\.|->)\\s*' + esc(d.c.n) + '\\s*::\\s*' + esc(d.m.on || d.m.n) + '\\s*\\(', 'u').test(src)) { if (T4) throw new JErr('poziv ' + d.c.n + '::' + (d.m.on || d.m.n) + ' nad objektom izvedene klase ne prevodi se u ' + NM[b] + ': izvan klase uvijek se poziva nadjačana metoda'); put(PY ? d.c.n + '.' + n + '(' + [ob, ...a].join(', ') + ')' : d.c.n + '.prototype.' + n + '.call(' + [ob, ...a].join(', ') + ')'); continue; }
       const inh = c && ob === '_this' && d.c !== c && anc(c.n).includes(d.c);
-      if (inh && base && RX(ID + '(?:' + anc(c.n).slice(1).map(a => esc(a.n)).join('|') + ')\\s*::\\s*' + (op ? 'operator' : esc(d.m.n)) + '', 'u').test(src.slice(c.P.a, c.P.end)) && [c, ...desc(c.n), ...anc(c.n)].some(y => y !== d.c && y.M.M.some(m => (m.on || m.n) === (d.m.on || d.m.n)))) rc = PY ? 'super()' : CS ? 'base' : 'super';
+      if (inh && base && RX(ID + '(?:' + anc(c.n).slice(1).map(a => esc(a.n)).join('|') + ')\\s*::\\s*' + (op ? 'operator' : esc(d.m.n)) + '', 'u').test(bodyOf(c)) && [c, ...desc(c.n), ...anc(c.n)].some(y => y !== d.c && y.M.M.some(m => (m.on || m.n) === (d.m.on || d.m.n)))) rc = PY ? 'super()' : CS ? 'base' : 'super';
       else if (ob === '_this' && T4) rc = ''; put((rc === 'super()' && c.more.length ? (a.unshift('self'), d.c.n + '.') : rc ? par(rc) + '.' : '') + (d.m.br && vani(d, q) ? brN(d, q) : n) + '(' + a.join(', ') + ')');
     } }
     // sliceanje: X._public_Lik.kopija()
@@ -225,7 +227,9 @@ function raise(out, b, o) {
     const body = q => rw(q.fn.body.join('\n'), q).split('\n').filter((l, i, X) => X.length > 1 || l.trim());
     const emit = (hd, B, pre) => { gap(); if (pre) L.push(...pre); if (PY) L.push(I + 'def ' + hd + ':', ...(B.some(l => l.trim()) ? B : [I + I + 'pass'])); else if (CS) L.push(I + hd, I + '{', ...B, I + '}'); else L.push(I + hd + ' {', ...B, I + '}'); };
     const pinit = () => FL.filter(x => !x.al).map(x => I + I + 'self.' + x.t + ' = ' + rw(x.kf.d, { c, kind: 'm', fn: { ps: [], body: [] } }) + cmt(x));
-    const accM = (q, p) => (T4 ? (JV ? { public: 'public ', private: seenCall(c, q.m) ? '' : 'private ', protected: 'protected ' }[q.m.acc] : { public: 'public ', private: seenCall(c, q.m) ? 'internal ' : 'private ', protected: 'protected ' }[q.m.acc]) : '');
+    // nadjačana metoda u C#-u i Javi mora biti jednako vidljiva kao u osnovnoj klasi
+    const accF = q => { const n = q.m.on || q.m.n; if (q.m.st || q.m.ct || !q.m.vt && !anc(c.n).slice(1).some(a => a.M.M.some(m => (m.vt || m.pv || q.m.ov || m.acc !== 'private' && q.m.acc !== 'public') && !m.st && !m.ct && (m.on || m.n) === n))) return q.m.acc; const A = [...anc(c.n), ...desc(c.n)].flatMap(k => k.M.M.filter(m => !m.st && (m.on || m.n) === n).map(m => m.acc)); return A.includes('public') ? 'public' : A.includes('protected') ? 'protected' : q.m.acc; };
+    const accM = (q, p) => (T4 ? (JV ? { public: 'public ', private: seenCall(c, q.m) ? '' : 'private ', protected: 'protected ' }[accF(q)] : { public: 'public ', private: seenCall(c, q.m) ? 'internal ' : 'private ', protected: 'protected ' }[accF(q)]) : '');
     const supI = (c, B) => (c.more.length ? [c.base, ...c.more].map(b => B.find(l => l.startsWith(I + I + b + '.__init__(self')) || (anc(b).some(x => x.cts.length || x.M.F.some(f => !f.st)) ? I + I + b + '.__init__(self)' : null)).filter(Boolean) : [I + I + 'super().__init__()']);
     /* konstruktori */
     if (!T4 && (c.multi || !c.cts.length)) { const bs = c.base && C.has(c.base); if (JS) { /* početne vrijednosti stoje uz atribute */ } else if (FL.length || bs) emit('__init__(self)', [...(bs ? supI(c, []) : []), ...pinit()]); }

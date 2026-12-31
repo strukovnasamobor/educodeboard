@@ -155,7 +155,7 @@ onmessage = async e => {
 const handle = async e => {
   self.ENP = !!(e.data && e.data.en);
   let { code, input } = e.data;
-  const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang;
+  const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang; PSX = lang === 'pseudo';
   const SRC0 = IZS = code;
   { let z = null; try { if (lang === 'pseudo' && self.ZMapR.has(code)) { const q = self.ZMapR.run(code); if (!e.data.check) code = q; } UPV = lang === 'cpp' && self.ZUpt.has(code); if (lang === 'cpp') code = self.ZUpt.prep(self.ZRed.prep(self.ZLam.prep(code)), self.ZIzn.has(code, lang) || e.data.check); z = self.ZIzn.run(code, lang); } catch (x) { if (!x || !x.izn) throw x;
       const m = String(x.message).replace(/ \(redak (\d+)\)$/, ''), l = +(/ \(redak (\d+)\)$/.exec(x.message) || [0, 1])[1], M = m[0].toUpperCase() + m.slice(1) + '.';
@@ -308,8 +308,10 @@ const JSN = ['require', 'module', 'exports'];
 /* ---------- std::string za JSCPP (C++) ----------
    vrijednost: { members: {}, a: [znakovi kao char vrijednosti] } */
 const isStrT = t => !!(t && t.type === 'class' && t.name === 'string');
+let PSX = false; // izvodi se pseudokod
+const zCut = s => { if (PSX) while (s.v.a.length && s.v.a[s.v.a.length - 1].v === 0) s.v.a.pop(); return s; }; // znak '\0' na kraju nije dio teksta
 function strOf(rt, x) {
-  if (isStrT(x.t)) return x.v.a.map(c => String.fromCharCode(c.v)).join('');
+  if (isStrT(x.t)) return zCut(x).v.a.map(c => String.fromCharCode(c.v)).join('');
   if (rt.isStringType && rt.isArrayType(x) && rt.isCharType(x.t.eleType)) return rt.getStringFromCharArray(x);
   if (rt.isPrimitiveType(x) && rt.isCharType(x.t)) return String.fromCharCode(x.v);
   rt.raiseException('vrijednost ' + rt.makeValueString(x) + ' nije tekst (string)');
@@ -356,7 +358,8 @@ self.__zbStringLoad = rt => {
   if (rt.__zbStrT) return;
   const T = rt.__zbStrT = { type: 'class', name: 'string' };
   const I = n => rt.val(rt.intTypeLiteral, n), B = v => rt.val(rt.boolTypeLiteral, v ? 1 : 0), S = x => strOf(rt, x);
-  const idx = (s, i, what) => { const k = i.v; if (!(k >= 0 && k < s.v.a.length)) rt.raiseException(what + ': indeks ' + k + ' je izvan teksta duljine ' + s.v.a.length); return k; };
+  // pseudokod: upis znaka odmah iza kraja teksta produljuje tekst (b[i] = … u praznom tekstu)
+  const idx = (s, i, what) => { const k = i.v; if (PSX) zCut(s); if (PSX && what === 'operator[]' && k === s.v.a.length) s.v.a.push(...strChars(rt, '\0')); if (!(k >= 0 && k < s.v.a.length)) rt.raiseException(what + ': indeks ' + k + ' je izvan teksta duljine ' + s.v.a.length); return k; };
   const op = f => ({ default: f });
   const cmp = f => op((r, a, b) => { const x = S(a), y = S(b); return B(f(x < y ? -1 : x > y ? 1 : 0)); });
   const handlers = {
@@ -369,7 +372,7 @@ self.__zbStringLoad = rt => {
     'o(&)': op((r, x, y) => { if (y !== undefined) rt.raiseException('& nije definiran za string'); return rt.val(rt.normalPointerType(T), rt.makeNormalPointerValue(x)); })
   };
   const methods = {
-    length: s => I(s.v.a.length), size: s => I(s.v.a.length), empty: s => B(!s.v.a.length),
+    length: s => I(zCut(s).v.a.length), size: s => I(zCut(s).v.a.length), empty: s => B(!s.v.a.length),
     at: (s, i) => s.v.a[idx(s, i, 'at')],
     front: s => s.v.a[0], back: s => s.v.a[s.v.a.length - 1],
     substr: (s, p, n) => { const t = S(s), a = p ? p.v : 0; if (a > t.length) rt.raiseException('substr: početak ' + a + ' je izvan teksta'); return mkStr(rt, n ? t.substr(a, n.v) : t.substr(a)); },
@@ -445,6 +448,7 @@ self.__zbStringLoad = rt => {
   if (h && !h.__zbPtr) {
     const base = h.default;
     h.default = function (r, l, x) {
+      if (PSX && x && x.t && isStrT(x.t)) zCut(x);
       if (x && x.t && rt.isPointerType(x.t) && !(rt.isArrayType(x) && rt.isCharType(x.t.eleType))) {
         l.v.ostream.write(zbAddr(rt, x, '0'));
         return l;
@@ -1978,6 +1982,7 @@ function javaDoubles(js, code) {
     const out = SW.enter(n), LD = { 'list:double': '__jdA', 'map:double': '__jdM' };
     if (n.type === 'BinaryExpression' && n.operator === '+' && ty(n) === 'string') { for (const x of [n.left, n.right]) { const t = ty(x); if (t === 'double') wrap(x, '__jd'); else if (LD[t]) wrap(x, LD[t]); } }
     if (n.type === 'AssignmentExpression' && n.operator === '+=' && ty(n.left) === 'string' && ty(n.right) === 'double') wrap(n.right, '__jd');
+    if (n.type === 'NewExpression' && n.callee.name === 'String' && n.arguments.length) { ins.push([n.arguments[0].start, '__jcs(']); ins.push([n.arguments[n.arguments.length - 1].end, ')']); }
     if (n.type === 'CallExpression') {
       const c = n.callee, nm = c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed && c.object.type === 'Identifier' ? c.object.name + '.' + c.property.name : '';
       if (/^(__println|__print|String\.valueOf|Double\.toString)$/.test(nm) && n.arguments[0]) { const t = ty(n.arguments[0]); if (t === 'double') wrap(n.arguments[0], '__jd'); else if (LD[t] && nm !== 'Double.toString') wrap(n.arguments[0], LD[t]); }
@@ -2023,22 +2028,25 @@ class Pair {
   toString() { return String(this.k) + '=' + String(this.v); }
   equals(o) { return o instanceof Pair && o.k === this.k && o.v === this.v; }
 }
+const APU = Array.prototype.push, zfind = (a, f) => { const i = a.findIndex(x => f(x)); return i >= 0 ? a[i] : typeof a[0] === 'number' ? 0 : null; };
 class ArrayList extends Array {
   // new ArrayList<>(kolekcija) kopira; new ArrayList<>(n) je samo kapacitet (prazna lista)
-  constructor(...a) { super(); if (a.length === 1 && a[0] && typeof a[0] !== 'number' && typeof a[0][Symbol.iterator] === 'function') this.push(...a[0]); else if (a.length > 1) this.push(...a); }
-  add(i, x) { if (arguments.length === 2) this.splice(i, 0, x); else this.push(i); return true; }
+  constructor(...a) { super(); if (a.length === 1 && a[0] && typeof a[0] !== 'number' && typeof a[0][Symbol.iterator] === 'function') APU.call(this, ...a[0]); else if (a.length > 1) APU.call(this, ...a); }
+  add(i, x) { if (arguments.length === 2) this.splice(i, 0, x); else APU.call(this, i); return true; }
   get(i) { if (i < 0 || i >= this.length) throw new Error('IndexOutOfBoundsException: Index ' + i + ' out of bounds for length ' + this.length); return this[i]; }
   set(i, x) { const o = this[i]; this[i] = x; return o; }
   size() { return this.length; }
   isEmpty() { return this.length === 0; }
   contains(x) { return this.includes(x) || this.some(y => jeq(x, y)); }
-  remove(i) { if (typeof i === 'number' && (i < 0 || i >= this.length)) throw new Error('IndexOutOfBoundsException: Index ' + i + ' out of bounds for length ' + this.length); return this.splice(i, 1)[0]; }
+  iterator() { return ziter(this, i => { this.splice(i, 1); }); }
+  __rmo(x) { const i = this.findIndex(y => jeq(x, y)); if (i >= 0) this.splice(i, 1); return i >= 0; }
+  remove(i) { if (typeof i !== 'number') return this.__rmo(i); if (typeof i === 'number' && (i < 0 || i >= this.length)) throw new Error('IndexOutOfBoundsException: Index ' + i + ' out of bounds for length ' + this.length); return this.splice(i, 1)[0]; }
   clear() { this.length = 0; }
-  addAll(i, c) { if (arguments.length === 2) this.splice(i, 0, ...c); else this.push(...i); return true; }
+  addAll(i, c) { if (arguments.length === 2) this.splice(i, 0, ...c); else APU.call(this, ...i); return true; }
   equals(o) { return Array.isArray(o) && o.length === this.length && this.every((x, i) => jeq(x, o[i])); }
   indexOf(x, k) { return super.indexOf(x, k) >= 0 || !(x && typeof x === 'object') ? super.indexOf(x, k) : this.findIndex(y => jeq(x, y)); }
-  removeAll(c) { const n = this.length, k = this.filter(x => ![...c].some(y => jeq(x, y))); this.length = 0; this.push(...k); return this.length !== n; }
-  removeIf(f) { const n = this.length, k = this.filter(x => !f(x)); this.length = 0; this.push(...k); return this.length !== n; }
+  removeAll(c) { const n = this.length, k = this.filter(x => ![...c].some(y => jeq(x, y))); this.length = 0; APU.call(this, ...k); return this.length !== n; }
+  removeIf(f) { const n = this.length, k = this.filter(x => !f(x)); this.length = 0; APU.call(this, ...k); return this.length !== n; }
   replaceAll(f) { for (let i = 0; i < this.length; i++) this[i] = f(this[i]); }
   stream() { return jstream(this); }
   getFirst() { return this.get(0); }
@@ -2056,7 +2064,7 @@ class ArrayList extends Array {
   }
   toString() { return jstr(this); }
   // C# List<T>
-  Add(x) { this.push(x); }
+  Add(x) { APU.call(this, x); }
   get Count() { return this.length; }
   Insert(i, x) { this.splice(i, 0, x); }
   RemoveAt(i) { this.splice(i, 1); }
@@ -2065,11 +2073,12 @@ class ArrayList extends Array {
   // Sort(), Sort(usporedba), Sort(od, koliko, usporedba)
   Sort(a, n, c) { if (typeof a === 'number') jsort(this, a, a + n, c && (c.Compare || c)); else jsort(this, a); }
   Reverse(a, n) { if (a === undefined) this.reverse(); else this.splice(a, n, ...Array.prototype.slice.call(this, a, a + n).reverse()); }
-  AddRange(c) { this.push(...c); }
+  AddRange(c) { APU.call(this, ...c); }
   InsertRange(i, c) { this.splice(i, 0, ...c); }
   RemoveRange(i, n) { if (i < 0 || n < 0 || i + n > this.length) throw new Error('System.ArgumentException: RemoveRange(' + i + ', ' + n + ') uz ' + this.length + ' elemenata'); this.splice(i, n); }
   RemoveAll(f) { const n = this.length; this.removeIf(f); return n - this.length; }
   GetRange(i, n) { return new ArrayList(Array.prototype.slice.call(this, i, i + n)); }
+  Find(f) { return zfind(this, f); } FindLast(f) { return zfind([...this].reverse(), f); } FindIndex(f) { return this.findIndex(x => f(x)); } FindLastIndex(f) { return this.findLastIndex(x => f(x)); } FindAll(f) { return ArrayList.from(this.filter(x => f(x))); } Exists(f) { return this.some(x => f(x)); } TrueForAll(f) { return this.every(x => f(x)); } ForEach(f) { this.forEach(x => f(x)); } LastIndexOf(x) { return this.lastIndexOf(x); } BinarySearch(x) { return JRT.Arrays.binarySearch(this, x); }
   Max() { return Math.max(...this); }
   Min() { return Math.min(...this); }
 }
@@ -2079,10 +2088,11 @@ for (const [k, f] of Object.entries({
   Sum(g) { return this.reduce((a, b) => a + (g ? g(b) : b), 0); }, __count(g) { return g ? this.filter(x => g(x)).length : this.length; },
   All(g) { return this.every(x => g(x)); }, Any(g) { return g ? this.some(x => g(x)) : this.length > 0; },
   Where(g) { return ArrayList.from(this.filter(x => g(x))); }, Select(g) { return ArrayList.from([...this].map(x => g(x))); },
-  ToList() { return new ArrayList([...this]); }, ToArray() { return [...this]; }, Average() { return this.reduce((a, b) => a + b, 0) / this.length; },
+  ToList() { return new ArrayList([...this]); }, ToArray() { return [...this]; }, Average(g) { return this.reduce((a, b) => a + (g ? g(b) : b), 0) / this.length; },
   OrderBy(g) { const r = new ArrayList([...this]); jsort(r, (a, b) => cmp(g(a), g(b))); return r; }, OrderByDescending(g) { const r = new ArrayList([...this]); jsort(r, (a, b) => cmp(g(b), g(a))); return r; },
   First() { return this[0]; }, Last() { return this[this.length - 1]; }, Take(n) { return new ArrayList([...this].slice(0, n)); }, Skip(n) { return new ArrayList([...this].slice(n)); },
-  Distinct() { return new ArrayList([...new Set(this)]); }, SequenceEqual(b) { return jeq([...this], [...b]); }
+  Distinct() { return new ArrayList([...new Set(this)]); }, FirstOrDefault(f) { return zfind([...this], f || (() => true)); }, Concat(b) { return new ArrayList([...this, ...b]); }, Union(b) { return new ArrayList([...new Set([...this, ...b])]); }, Except(b) { const S = new Set(b); return new ArrayList([...new Set(this)].filter(x => !S.has(x))); }, Intersect(b) { const S = new Set(b); return new ArrayList([...new Set(this)].filter(x => S.has(x))); },
+  Aggregate(...z) { return z.length > 1 ? this.reduce((s, x) => z[1](s, x), z[0]) : [...this].reduce((s, x) => z[0](s, x)); }, contains(x) { return this.some(y => jeq(x, y)); }, SequenceEqual(b) { return jeq([...this], [...b]); }
 })) Object.defineProperty(Array.prototype, k, { value: f, writable: true, configurable: true, enumerable: false });
 class HashMap extends Map {
   put(k, v) { const o = super.get(k); this.set(k, v); return o === undefined ? null : o; }
@@ -2126,6 +2136,44 @@ const RED = { // redoslijed ključeva
   upis(X, k) { const f = X.__c || cmp, L = X.__k; let a = 0, b = L.length; while (a < b) { const h = (a + b) >> 1; if (f(L[h], k) < 0) a = h + 1; else b = h; } return [a, a < L.length && f(L[a], k) === 0]; },
   prazno(w) { throw new Error('NoSuchElementException: ' + w + ' je prazan'); }
 };
+// red, stog, dek i prioritetni red (Java i C#)
+const ziter = (X, del) => { let L = [...X], i = 0, k = 0; return { hasNext: () => i < L.length, next: () => { if (i >= L.length) throw new ZExc('NoSuchElementException'); k++; return L[i++]; }, remove: () => { del(--k, L[i - 1]); }, __it: true }; };
+HashSet.prototype.iterator = function () { return ziter(this, (i, x) => this.delete(x)); };
+class ZDeq extends ArrayList {
+  __p() { if (!this.length) throw new ZExc(this.__e || 'NoSuchElementException'); }
+  offer(x) { APU.call(this, x); return true; } offerLast(x) { APU.call(this, x); return true; } offerFirst(x) { this.unshift(x); return true; } addLast(x) { APU.call(this, x); } addFirst(x) { this.unshift(x); }
+  poll() { return this.length ? this.shift() : null; } pollFirst() { return this.poll(); } pollLast() { return this.length ? super.pop() : null; } peek() { return this.length ? this[0] : null; } peekFirst() { return this.peek(); } peekLast() { return this.length ? this[this.length - 1] : null; }
+  element() { this.__p(); return this[0]; } getFirst() { this.__p(); return this[0]; } getLast() { this.__p(); return this[this.length - 1]; } removeFirst() { this.__p(); return this.shift(); } removeLast() { this.__p(); return super.pop(); }
+  push(x) { this.unshift(x); } pop() { return this.removeFirst(); } remove(x) { return arguments.length ? super.remove(x) : this.removeFirst(); } descendingIterator() { return ziter([...this].reverse(), i => { this.splice(this.length - 1 - i, 1); }); }
+}
+class ZArrDeq extends ZDeq { remove(x) { return arguments.length ? this.__rmo(x) : this.removeFirst(); } }
+class ZStack extends ArrayList {
+  push(x) { APU.call(this, x); return x; } pop() { if (!this.length) throw new ZExc('EmptyStackException'); return super.pop(); } peek() { if (!this.length) throw new ZExc('EmptyStackException'); return this[this.length - 1]; } empty() { return !this.length; } search(x) { const i = this.lastIndexOf(x); return i < 0 ? -1 : this.length - i; }
+}
+// binarna gomila s istim redoslijedom elemenata kao u Javi
+class ZPQ extends ZDeq {
+  constructor(a, b) { super(); const c = usp(b) || usp(a); Object.defineProperty(this, '__c', { value: c || a && a.__c || cmp, writable: true }); if (a && !c && typeof a[Symbol.iterator] === 'function') { for (const x of a) APU.call(this, x); for (let i = (this.length >> 1) - 1; i >= 0; i--) this.__dn(i, this[i]); } }
+  __up(k, x) { while (k > 0) { const p = (k - 1) >> 1; if (this.__c(x, this[p]) >= 0) break; this[k] = this[p]; k = p; } this[k] = x; }
+  __dn(k, x) { const n = this.length; while (k < n >> 1) { let c = 2 * k + 1; if (c + 1 < n && this.__c(this[c], this[c + 1]) > 0) c++; if (this.__c(x, this[c]) <= 0) break; this[k] = this[c]; k = c; } this[k] = x; }
+  add(x) { APU.call(this, x); this.__up(this.length - 1, x); return true; } offer(x) { return this.add(x); } addAll(c) { for (const x of [...c]) this.add(x); return true; }
+  poll() { if (!this.length) return null; const r = this[0], x = Array.prototype.pop.call(this); if (this.length) this.__dn(0, x); return r; }
+  remove(x) { if (!arguments.length) { this.__p(); return this.poll(); } const i = this.findIndex(y => jeq(x, y)); if (i < 0) return false; const z = Array.prototype.pop.call(this); if (i < this.length) { this.__dn(i, z); if (this[i] === z) this.__up(i, z); } return true; }
+}
+// C#: Queue, Stack, LinkedList i PriorityQueue<T, P>
+const csEmpty = w => { throw new ZExc('InvalidOperationException', w + ' empty.'); };
+class CQueue extends ArrayList { Enqueue(x) { APU.call(this, x); } Dequeue() { if (!this.length) csEmpty('Queue'); return this.shift(); } Peek() { if (!this.length) csEmpty('Queue'); return this[0]; } }
+class CStack extends ArrayList { Push(x) { APU.call(this, x); } Pop() { if (!this.length) csEmpty('Stack'); return super.pop(); } Peek() { if (!this.length) csEmpty('Stack'); return this[this.length - 1]; } *[Symbol.iterator]() { for (let i = this.length - 1; i >= 0; i--) yield this[i]; } }
+class CLinked extends ArrayList {
+  AddLast(x) { APU.call(this, x); } AddFirst(x) { this.unshift(x); } RemoveFirst() { if (!this.length) csEmpty('The LinkedList is'); this.shift(); } RemoveLast() { if (!this.length) csEmpty('The LinkedList is'); super.pop(); }
+  __nd(i) { const L = this; return i < 0 || i >= L.length ? null : { get Value() { return L[i]; }, set Value(v) { L[i] = v; }, get Next() { return L.__nd(i + 1); }, get Previous() { return L.__nd(i - 1); } }; }
+  get First() { return this.__nd(0); } get Last() { return this.__nd(this.length - 1); }
+}
+class CPQ extends ArrayList {
+  constructor(a) { super(); Object.defineProperty(this, '__c', { value: usp(a) || cmp }); Object.defineProperty(this, '__r', { value: [] }); }
+  Enqueue(x, p) { let k = this.length; APU.call(this, x); this.__r.push(p); while (k > 0) { const q = (k - 1) >> 2; if (this.__c(p, this.__r[q]) >= 0) break; this[k] = this[q]; this.__r[k] = this.__r[q]; k = q; } this[k] = x; this.__r[k] = p; }
+  Dequeue() { if (!this.length) csEmpty('Queue'); const r = this[0], x = super.pop(), p = this.__r.pop(), n = this.length; let k = 0; if (n) { for (let i; (i = 4 * k + 1) < n; k = i) { for (let j = i + 1, e = Math.min(i + 4, n); j < e; j++) if (this.__c(this.__r[j], this.__r[i]) < 0) i = j; if (this.__c(p, this.__r[i]) <= 0) break; this[k] = this[i]; this.__r[k] = this.__r[i]; } this[k] = x; this.__r[k] = p; } return r; }
+  Peek() { if (!this.length) csEmpty('Queue'); return this[0]; } Clear() { this.length = 0; this.__r.length = 0; }
+}
 class TreeMap extends HashMap {
   constructor(a) { super(); this.__c = usp(a); if (a && a instanceof Map) { this.__c = a.__c || null; for (const [k, v] of a) this.set(k, v); } }
   __n(k) { if (k === null || k === undefined) throw new Error('NullPointerException'); const [i, h] = RED.upis(this, k); return h ? this.__k[i] : k; }
@@ -2143,7 +2191,8 @@ class TreeSet extends HashSet {
   clear() { this.__k = []; super.clear(); } values() { return (this.__k || []).slice()[Symbol.iterator](); } keys() { return this.values(); } [Symbol.iterator]() { return this.values(); } forEach(f) { [...this].forEach(x => f(x)); }
   first() { return this.__k && this.__k.length ? this.__k[0] : RED.prazno('TreeSet'); } last() { return this.__k && this.__k.length ? this.__k[this.__k.length - 1] : RED.prazno('TreeSet'); }
   pollFirst() { if (!this.size()) return null; const x = this.__k[0]; this.delete(x); return x; } pollLast() { if (!this.size()) return null; const x = this.last(); this.delete(x); return x; }
-  floor(k) { return TreeMap.prototype.floorKey.call(this, k); } ceiling(k) { return TreeMap.prototype.ceilingKey.call(this, k); } lower(k) { return TreeMap.prototype.lowerKey.call(this, k); } higher(k) { return TreeMap.prototype.higherKey.call(this, k); } descendingSet() { return [...this.__k].reverse(); }
+  floor(k) { return TreeMap.prototype.floorKey.call(this, k); } ceiling(k) { return TreeMap.prototype.ceilingKey.call(this, k); } lower(k) { return TreeMap.prototype.lowerKey.call(this, k); } higher(k) { return TreeMap.prototype.higherKey.call(this, k); } headSet(k, q) { return this.__rg(x => { const c = (this.__c || cmp)(x, k); return c < 0 || q && !c; }); } tailSet(k, q = true) { return this.__rg(x => { const c = (this.__c || cmp)(x, k); return c > 0 || q && !c; }); } subSet(a, b) { const f = this.__c || cmp; return this.__rg(x => f(x, a) >= 0 && f(x, b) < 0); } __rg(f) { const r = new TreeSet(this.__c || undefined); for (const x of this) if (f(x)) r.add(x); return r; }
+  descendingSet() { return [...this.__k].reverse(); }
 }
 // Java: Set.of(…), Map.of(…), Map.Entry.comparingByValue()
 for (const [K, k, f] of [[Set, 'of', (...a) => new HashSet(a)], [Map, 'of', (...a) => { const m = new HashMap(); for (let i = 0; i + 1 < a.length; i += 2) m.put(a[i], a[i + 1]); return m; }], [Map, 'Entry', { comparingByKey: c => (a, b) => (c || cmp)(a.getKey(), b.getKey()), comparingByValue: c => (a, b) => (c || cmp)(a.getValue(), b.getValue()) }]]) Object.defineProperty(K, k, { value: f, configurable: true, writable: true });
@@ -2177,6 +2226,9 @@ const jsort = (a, x, y, c) => {
   const part = a.slice(x, y).sort(f); part.forEach((v, k) => { a[x + k] = v; });
 };
 // tok (Arrays.stream): boxed().sorted(usporedba).mapToInt(…).toArray()
+// Comparator.comparing(f).reversed().thenComparing(g)
+const zcmp = f => Object.assign(f, { reversed: () => zcmp((a, b) => f(b, a)), thenComparing: g => { const h = g.length === 2 ? g : (a, b) => cmp(g(a), g(b)); return zcmp((a, b) => f(a, b) || h(a, b)); }, thenComparingInt: g => zcmp((a, b) => f(a, b) || cmp(g(a), g(b))) });
+const zcby = (g, c) => zcmp((a, b) => (c || cmp)(g(a), g(b)));
 const jstream = a => {
   a = [...a];
   const st = {
@@ -2195,19 +2247,19 @@ const jstream = a => {
 };
 Number.prototype.compareTo = function (o) { return cmp(+this, +o); };
 const JRT = {
-  ArrayList, List: ArrayList, Collectors: { toList: () => null }, HashMap, HashSet, LinkedList: ArrayList, TreeMap, TreeSet, LinkedHashMap: HashMap, LinkedHashSet: HashSet, SortedDictionary: TreeMap, SortedSet: TreeSet, __csc, __cord, Pair, ZTuple,
+  ArrayList, List: ArrayList, Collectors: { toList: () => null }, HashMap, HashSet, LinkedList: ZDeq, Queue: ZDeq, Deque: ZDeq, ArrayDeque: ZArrDeq, Stack: ZStack, PriorityQueue: ZPQ, Vector: ZStack, TreeMap, TreeSet, LinkedHashMap: HashMap, LinkedHashSet: HashSet, SortedDictionary: TreeMap, SortedSet: TreeSet, __csc, __cord, Pair, ZTuple,
   __tup: (...a) => new ZTuple(a), __tcp: v => tcp(v), __tcmp: (a, b) => tcmp(a, b), __tupn: (n, ...a) => new ZTuple(a, n), __tn: (t, n) => new ZTuple(t instanceof ZTuple ? t.__it : [t], n),
   __int: v => Math.trunc(typeof v === 'string' && v.length === 1 ? v.charCodeAt(0) : v), __ord: v => (typeof v === 'string' ? v.charCodeAt(0) : v),
   __arr: (def, ...d) => { const mk = k => Array.from({ length: d[k] }, () => (k + 1 < d.length ? mk(k + 1) : def)); return mk(0); },
-  __println: (v = '') => out(jstr(v) + '\n'),
-  __jd: jd, __jdA: a => (Array.isArray(a) ? a.map(x => (typeof x === 'number' ? jd(x) : x)) : a), __jdM: m => (m instanceof Map ? new Map([...m].map(([k, x]) => [k, typeof x === 'number' ? jd(x) : x])) : m),
+  __println: (v = '') => out(jstr(jcs(v)) + '\n'),
+  __jcs: jcs, __jd: jd, __jdA: a => (Array.isArray(a) ? a.map(x => (typeof x === 'number' ? jd(x) : x)) : a), __jdM: m => (m instanceof Map ? new Map([...m].map(([k, x]) => [k, typeof x === 'number' ? jd(x) : x])) : m),
   __print: v => out(jstr(v)),
   __printf: (f, ...a) => out(fmt(f, ...a)),
   __fmt: fmt,
   Integer: { parseInt: s => { const n = parseInt(s, 10); if (!/^[-+]?\d+$/.test(String(s))) throw new Error('NumberFormatException: For input string: "' + s + '"'); return n; }, MAX_VALUE: 2147483647, MIN_VALUE: -2147483648, compare: cmp, toString: (n, r) => n.toString(r), valueOf: Number, toBinaryString: n => (n >>> 0).toString(2) },
   Double: { parseDouble: s => { const n = Number(String(s).trim() || 'x'); if (isNaN(n)) throw new Error('NumberFormatException: For input string: "' + s + '"'); return n; }, MAX_VALUE: Number.MAX_VALUE, valueOf: Number, compare: cmp },
   Boolean: Object.assign(x => Boolean(x), { compare: (a, b) => cmp(+a, +b), parseBoolean: x => String(x).toLowerCase() === 'true' }),
-  Comparator: { reverseOrder: () => (x, y) => cmp(y, x), naturalOrder: () => cmp },
+  Comparator: { reverseOrder: () => zcmp((x, y) => cmp(y, x)), naturalOrder: () => zcmp((x, y) => cmp(x, y)), comparing: zcby, comparingInt: zcby, comparingDouble: zcby, comparingLong: zcby },
   sizeof: t => ({ byte: 1, char: 2, bool: 1, short: 2, 'unsigned short': 2, int: 4, 'unsigned int': 4, float: 4, decimal: 16 })[t] || 8,
   Short: { parseShort: s => parseInt(s, 10), MAX_VALUE: 32767, MIN_VALUE: -32768, compare: cmp },
   Long: { parseLong: s => parseInt(s, 10), MAX_VALUE: Number.MAX_SAFE_INTEGER, compare: cmp },
@@ -2225,7 +2277,9 @@ const JRT = {
     setAll: (a, f) => { a.forEach((_, i) => { a[i] = f(i); }); },
     fill: (a, v) => (v instanceof ZTuple ? a.forEach((_, i) => { a[i] = new ZTuple(v.__it.slice(), v.__nm); }) : a.fill(v), undefined),
     asList: (...a) => ArrayList.from(a.length === 1 && Array.isArray(a[0]) ? a[0] : a),
-    stream: (a, x, y) => jstream(x === undefined ? a : a.slice(x, y))
+    stream: (a, x, y) => jstream(x === undefined ? a : a.slice(x, y)),
+    binarySearch: (a, x, y, z) => { let l = 0, h = a.length - 1; if (z !== undefined) { l = x; h = y - 1; x = z; } while (l <= h) { const s = (l + h) >> 1, c = cmp(a[s], x); if (!c) return s; if (c < 0) l = s + 1; else h = s - 1; } return -l - 1; },
+    equals: (a, b) => jeq(a, b), deepEquals: (a, b) => jeq(a, b), deepToString: a => { const f = x => (Array.isArray(x) ? '[' + Array.from(x, f).join(', ') + ']' : jstr(x)); return f(a); }
   },
   Collections: {
     nCopies: (n, x) => new ArrayList(Array.from({ length: n }, () => x)), singleton: x => new ArrayList([x]), emptyList: () => new ArrayList(),
@@ -2266,11 +2320,14 @@ Object.assign(String.prototype, {
   equalsIgnoreCase(o) { return this.toLowerCase() === String(o).toLowerCase(); },
   contains(o) { return this.includes(o); },
   isEmpty() { return this.length === 0; },
-  compareTo(o) { return this < o ? -1 : this > o ? 1 : 0; },
+  compareTo(o) { o = String(o); const n = Math.min(this.length, o.length); if (XL === 'java') { for (let i = 0; i < n; i++) if (this[i] !== o[i]) return this.charCodeAt(i) - o.charCodeAt(i); return this.length - o.length; } return this < o ? -1 : this > o ? 1 : 0; },
   toCharArray() { return this.split(''); }, Reverse() { return [...this].reverse(); }, All(g) { return [...this].every(x => g(x)); }, Any(g) { return g ? [...this].some(x => g(x)) : this.length > 0; }
 });
-String.valueOf = v => jstr(v);
+// char[] u tekst: new String(z), String.valueOf(z), println(z)
+function jcs(v, o, n) { if (!Array.isArray(v) || v instanceof ArrayList || !v.length || !v.every(x => typeof x === 'string' && x.length <= 1)) return v; return (o === undefined ? v : v.slice(o, o + n)).join(''); }
+String.valueOf = v => jstr(jcs(v));
 String.join = (d, a) => [...a].join(d);
+String.Concat = (...a) => (a.length === 1 && typeof a[0] !== 'string' && a[0] && a[0][Symbol.iterator] ? [...a[0]] : a).map(x => (x === null || x === undefined ? '' : String(x))).join('');
 
 /* ---------- C# runtime (on top of the Java one) ---------- */
 const csstr = v => v === true ? 'True' : v === false ? 'False' : v === null || v === undefined ? '' : Array.isArray(v) ? 'System.Int32[]' : String(v);
@@ -2306,7 +2363,7 @@ function csEnv(input) {
   const bad = s => { throw new Error('System.FormatException: The input string \'' + s + '\' was not in a correct format.'); };
   return {
     ...JRT, ...CFILES,
-    List: ArrayList,
+    List: ArrayList, Queue: CQueue, Stack: CStack, LinkedList: CLinked, PriorityQueue: CPQ,
     Enumerable: { Repeat: (x, n) => new ArrayList(Array.from({ length: n }, () => x)), Range: (a, n) => new ArrayList(Array.from({ length: n }, (_, i) => a + i)) },
     __cv: csCopy,
     __stArr: (C, n) => Array.from({ length: Math.max(0, n) }, () => new C()),
@@ -2318,10 +2375,12 @@ function csEnv(input) {
     __pi: s => { if (s === null || s === undefined) throw new Error('System.ArgumentNullException: nema više ulaza (dodaj podatke u polje Ulaz)'); const t = String(s).trim(); if (typeof s === 'number') return Math.round(s); if (!/^[-+]?\d+$/.test(t)) bad(s); return parseInt(t, 10); },
     __pd: s => { if (s === null || s === undefined) throw new Error('System.ArgumentNullException: nema više ulaza (dodaj podatke u polje Ulaz)'); if (typeof s === 'number') return s; const t = String(s).trim().replace(',', '.'); if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t)) bad(s); return parseFloat(t); },
     __pb: s => String(s).trim().toLowerCase() === 'true',
-    __s: csstr, __padw: (s, w) => (w < 0 ? String(s).padEnd(-w) : String(s).padStart(w)), __fx: csfx, __csf: csformat,
+    __bs: x => (x === true ? 'True' : x === false ? 'False' : x), __len: a => (Array.isArray(a) && Array.isArray(a[0]) ? a.reduce((s, x) => s + (Array.isArray(x) ? x.length : 0), 0) : a.length), __s: csstr, __padw: (s, w) => (w < 0 ? String(s).padEnd(-w) : String(s).padStart(w)), __fx: csfx, __csf: csformat,
     __join: (d, a, ...r) => (r.length ? [a, ...r] : [...a]).map(csstr).join(d),
     __empty: s => s === null || s === undefined || s === '',
     __cmp3: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+    __arIndexOf: (a, x) => [...a].findIndex(y => jeq(x, y)), __arLastIndexOf: (a, x) => [...a].map(y => jeq(x, y)).lastIndexOf(true), __arClear: (a, i = 0, n = a.length) => a.fill(typeof a[0] === 'number' ? 0 : typeof a[0] === 'boolean' ? false : null, i, i + n), __arCopy: (a, i, b, j, n) => { if (b === undefined || !Array.isArray(b)) { n = b; b = i; i = j = 0; } a.slice(i, i + n).forEach((v, k) => { b[j + k] = v; }); },
+    __arExists: (a, f) => a.some(x => f(x)), __arFind: zfind, __arFindLast: (a, f) => zfind([...a].reverse(), f), __arFindIndex: (a, f) => a.findIndex(x => f(x)), __arFindAll: (a, f) => a.filter(x => f(x)), __arTrueForAll: (a, f) => a.every(x => f(x)), __arForEach: (a, f) => a.forEach(x => f(x)), __arBinarySearch: (a, x) => JRT.Arrays.binarySearch(a, x),
     __rev: (a, i, n) => { if (i === undefined) a.reverse(); else a.splice(i, n, ...a.slice(i, i + n).reverse()); },
     // Math.Round: polovice na parni broj, ili od nule uz MidpointRounding.AwayFromZero
     __round: (x, d = 0, m) => {
@@ -2420,6 +2479,24 @@ function csErr(x) {
   return 'Unhandled exception. ' + (/^System\./.test(m) ? m : 'System.Exception: ' + m.replace(/^(\w+Exception): /, '$1: '));
 }
 // C# struct je vrijednost: dodjela, argument, povratna vrijednost i element polja dobivaju kopiju
+// C#: logička vrijednost u spajanju teksta piše se True ili False ("" + a.Contains(3)); bool + … drukčije ne postoji
+function csBool(js, code) {
+  if (!/\+/.test(js)) return js;
+  if (!self.acorn) importScripts('acorn.js');
+  let ast; try { ast = acorn.parse(js, { ecmaVersion: 'latest', allowReturnOutsideFunction: true }); } catch { return js; }
+  const B = new Set([...maskC(code).matchAll(/\bbool\s+(\w+)/g)].map(m => m[1])), eds = [];
+  const M = /^(?:contains|has|startsWith|endsWith|equals|isEmpty|ContainsKey|ContainsValue|Any|All|Exists|TrueForAll|Remove|Add|TryAdd|SequenceEqual|SetEquals|IsSubsetOf|IsSupersetOf|Overlaps)$/;
+  const isB = n => { n = n.type === 'ParenthesizedExpression' ? n.expression : n; switch (n.type) { case 'Literal': return typeof n.value === 'boolean'; case 'LogicalExpression': return n.operator !== '??'; case 'UnaryExpression': return n.operator === '!'; case 'BinaryExpression': return /^(?:[=!]==?|[<>]=?|instanceof)$/.test(n.operator); case 'Identifier': return B.has(n.name); case 'MemberExpression': return !n.computed && B.has(n.property.name); case 'CallExpression': { const c = n.callee, k = c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? c.property.name : ''; return B.has(k) || c.type === 'MemberExpression' && M.test(k) || /^__(?:arExists|arTrueForAll|empty|emptyw|bop)$/.test(k); } case 'ConditionalExpression': return isB(n.consequent) && isB(n.alternate); } return false; };
+  (function go(n) {
+    if (!n || typeof n.type !== 'string') return;
+    if (n.type === 'BinaryExpression' && n.operator === '+') for (const x of [n.left, n.right]) if (isB(x)) eds.push([x.start, '__bs('], [x.end, ')']);
+    if (n.type === 'AssignmentExpression' && n.operator === '+=' && isB(n.right)) eds.push([n.right.start, '__bs('], [n.right.end, ')']);
+    for (const k in n) { const c = n[k]; if (Array.isArray(c)) c.forEach(go); else if (c && typeof c.type === 'string') go(c); }
+  })(ast);
+  eds.sort((a, b) => b[0] - a[0] || (a[1] === ')' ? 1 : 0) - (b[1] === ')' ? 1 : 0));
+  for (const [p, t] of eds) js = js.slice(0, p) + t + js.slice(p);
+  return js;
+}
 function csVals(js, code) {
   const V = [...new Set([...maskC(code).matchAll(/\bstruct\s+(\w+)/g)].map(m => m[1]))];
   if (!V.length) return js;
@@ -2487,7 +2564,7 @@ const ixChk = js => { if (!IZJ) return js; if (!self.acorn) importScripts('acorn
   return E.length ? edit(js, E.map((e, i) => [...e, i]).sort((a, b) => a[0] - b[0] || a[3] - b[3])) : js; };
 self.__ix = (a, i) => { if (Array.isArray(a) && typeof i === 'number' && (i < 0 || i >= a.length)) throw XL === 'cs' ? (a.constructor === Array ? new ZExc('IndexOutOfRangeException') : new ZExc('ArgumentOutOfRangeException', 'Index was out of range. Must be non-negative and less than the size of the collection.')) : new ZExc('ArrayIndexOutOfBoundsException', 'Index ' + i + ' out of bounds for length ' + a.length); return i; };
 const jsOf = (code, lang) => ixChk(jsOf0(code, lang));
-const jsOf0 = (code, lang) => { code = statDef(code, lang); self.__zbOO = lang; try { return lang === 'cs' ? jOps(ZTip.narrow(csVals(csRefs(code, jChars(cs2js(ZTip.narrowCast(code, 'cs')), code)).js, code), code, 'cs')) : ZTip.narrow(javaDoubles(jChars(java2js(ZTip.narrowCast(code, 'java')), code), code), code, 'java'); } finally { self.__zbOO = null; } };
+const jsOf0 = (code, lang) => { code = statDef(code, lang); self.__zbOO = lang; try { return lang === 'cs' ? jOps(ZTip.narrow(csBool(csVals(csRefs(code, jChars(cs2js(ZTip.narrowCast(code, 'cs')), code)).js, code), code), code, 'cs')) : ZTip.narrow(javaDoubles(jChars(java2js(ZTip.narrowCast(code, 'java')), code), code), code, 'java'); } finally { self.__zbOO = null; } };
 function runCs(code, input) {
   const js = jsOf(code, 'cs'), R = csEnv(input), names = envNames(Object.keys(R), js);
   const hasMain = /function\s+main\s*\(/.test(js);
@@ -4398,7 +4475,7 @@ async function checkSyn(lang, code) {
   self.__zbOO = lang === 'java' || lang === 'cs' ? lang : null;
   try {
     if (lang === 'java') js = javaDoubles(jChars(java2js(code), code), code);
-    else if (lang === 'cs') js = csVals(csRefs(code, jChars(cs2js(code), code)).js, code);
+    else if (lang === 'cs') js = csBool(csVals(csRefs(code, jChars(cs2js(code), code)).js, code), code);
     else if (lang === 'pseudo') js = pseudo2js(code);
   } catch (x) { return []; } finally { self.__zbOO = null; }
   if (!self.acorn) importScripts('acorn.js');

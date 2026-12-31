@@ -288,7 +288,7 @@ const wrap = tr => (code, from, to, old) => {
   let I; try { I = take(String(code), F); } catch (e) { I = { code, N: null }; }
   const src = mem !== undefined ? mem : I.code, bk = BACK.get(O + '\n' + String(code).trim() + '\n' + F); if (bk !== undefined) return bk;
   const out = tr(src, from, to, old); if (typeof out !== 'string') return out;
-  let r; try { r = give(out, O, I.N, F); } catch (e) { return out; }
+  let r; try { r = give(out, O, I.N, F).replace(/(\b_string_ponovi\()const (?=char c, int n\))/g, '$1'); } catch (e) { return out; }
   if (I.code !== code && O !== F) { if (BACK.size > 200) BACK.clear(); BACK.set(F + '\n' + r.trim() + '\n' + O, code); }
   if (r !== out) { if (MEM.size > 200) MEM.clear(); MEM.set(O + '\n' + r.trim(), out); }
   return r;

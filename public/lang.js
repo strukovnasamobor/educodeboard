@@ -1005,7 +1005,64 @@ function pTernEq(t) {
   for (const i of [...new Set(E)].sort((a, b) => b - a)) t = t.slice(0, i) + '==' + t.slice(i + 1);
   return t;
 }
+// znak u računanju kao u C++-u: c - '0', z + c - 48, znak d = c + 1 → kod_znaka(c) - 48, znak(kod_znaka(c) + 1);
+// znakovi (tekst) se i dalje spajaju: "a" + c
+// md: 'run' izvođenje, 'tr' prijevod s kod_znaka, 'src' prijevod u jezike u kojima znak - '0' već računa (mijenja se samo znak + znak)
+function psChars(src, md) {
+  const unk = md === 'run', nat = md === 'src';
+  if (!/'(?:[^'\\]|\\.)'|(?<![\p{L}\p{N}_])(?:znak|znakovi)(?![\p{L}\p{N}_])/u.test(src)) return src;
+  const G = Object.create(null), FR = Object.create(null); let V = G, ret = null, dp = 0, main = false, FO = null; try { FO = psFiles(src); } catch { FO = null; } if (FO) return src;
+  const clean = l => { const q = l.replace(/"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?/g, m => m[0] + '\u0001'.repeat(Math.max(0, m.length - 2)) + (m.length > 1 ? m[0] : '')), c = pComment(q.replace(/["'][^"']*["']?/g, m => '\u0001'.repeat(m.length))); return c >= 0 ? q.slice(0, c) : q; };
+  const N = src.split('\n'), tyV = n => V[n] || G[n] || '?', elT = t => (t === 'string' ? 'char' : t.startsWith('arr:') ? t.slice(4) : '?');
+  const FH = l => { const h = l.trim().replace(/;\s*$/, '').replace(/\s*\{$/, '').match(PFUNC_RE); return h; };
+  for (const l of N) { const h = FH(clean(l)); if (h) FR[h[2]] = h[1] ? ptype(h[1]) : '?'; }
+  const KW = /^(?:izlaz|ispis|vrati|je|onda|do|činiti|ciniti|čini|cini|korakom|u|ako|dok|za|svaki|I|ili|ILI|ne|NE|inače|inace|obriši|obrisi|novi)$/u;
+  // članovi izraza: niz oznaka; zagrade su jedan član s već obrađenim sadržajem
+  const lex = s => { const T = []; let i = 0; while (i < s.length) { let m; const r = s.slice(i);
+    if ((m = /^\s+/.exec(r))) { T.push({ k: 'ws', s: m[0] }); }
+    else if ((m = /^"(?:[^"\\]|\\.)*"?|^'(?:[^'\\]|\\.)*'?/.exec(r))) T.push({ k: 'str', s: m[0], t: /^'(?:[^'\\]|\\.)'$/.test(m[0]) ? 'char' : /^"(?:[^"\\]|\\.)"$/.test(m[0]) ? 'one' : 'string' });
+    else if ((m = /^\d+(?:\.\d+)?(?:[eE][-+]?\d+)?/.exec(r)) || (m = /^0[xX][\da-fA-F]+/.exec(r))) T.push({ k: 'num', s: m[0], t: 'num' });
+    else if ((m = new RegExp('^' + ID, 'u').exec(r))) T.push(KW.test(m[0]) ? { k: 'cut', s: m[0] } : /^(?:div|mod)$/i.test(m[0]) ? { k: 'mul', s: m[0] } : { k: 'id', s: m[0], t: /^(?:istina|laž|laz)$/.test(m[0]) ? '?' : tyV(m[0]) });
+    else if ('([{'.includes(r[0])) { let d = 0, j = i; for (; j < s.length; j++) { if (s[j] === '"' || s[j] === "'") { const q = /^"(?:[^"\\]|\\.)*"?|^'(?:[^'\\]|\\.)*'?/.exec(s.slice(j)); j += q[0].length - 1; continue; } if ('([{'.includes(s[j])) d++; else if (')]}'.includes(s[j]) && !--d) break; } const x = E(s.slice(i + 1, j)); m = [s.slice(i, j + 1)]; T.push({ k: r[0], s: r[0] + x.s + (s[j] || ''), t: x.t }); }
+    else if ((m = /^(?:\+\+|--|\+=|-=|\*=|\/=|%=|->|:=|←|<=|>=|==|!=|<>|&&|\|\||\/\/)/.exec(r)) || (m = [r[0]])) T.push({ k: /^[+-]$/.test(m[0]) ? 'add' : /^(?:\*|\/|\/\/|%)$/.test(m[0]) ? 'mul' : /^(?:<=|>=|==|!=|<>|<|>|≤|≥|≠|=)$/.test(m[0]) ? 'cmp' : m[0] === '.' || m[0] === '->' ? 'dot' : /^(?:\+\+|--)$/.test(m[0]) ? 'inc' : 'cut', s: m[0] });
+    i += m[0].length; } return T; };
+  const text = A => A.map(x => x.s).join(''), wrap = A => { const s = text(A); if (nat) return s; const b = /^\s*/.exec(s)[0], z = /\s*$/.exec(s.slice(b.length))[0]; return b + 'kod_znaka(' + s.slice(b.length, s.length - z.length).replace(/^\(([\s\S]*)\)$/, (q, x) => (A.filter(y => y.k !== 'ws').length === 1 ? x : q)) + ')' + z; };
+  // tip jednog činioca
+  const fac = A => { const B = A.filter(x => x.k !== 'ws'); if (!B.length) return '?'; let i = 0, t; while (B[i] && (B[i].k === 'add' || B[i].s === '!' || B[i].s === '&')) i++; if (i) return B[0].k === 'add' && B[1] && B[1].k === 'num' ? 'num' : '?'; const h = B[0]; if (h.k === 'str' || h.k === 'num') t = h.t; else if (h.k === '(') t = h.t; else if (h.k === 'id') t = h.t; else return '?';
+    for (i = 1; i < B.length; i++) { const x = B[i]; if (x.k === '(' && i === 1 && h.k === 'id') t = /^(?:cijeli|decimalni|realni|kod_znaka|duljina|apsolutno|korijen|potencija|zaokruži|slučajni|min|max)$/.test(h.s) ? (/^(?:min|max|apsolutno)$/.test(h.s) ? '?' : 'num') : h.s === 'znak' ? 'char' : h.s === 'znakovi' ? 'string' : FR[h.s] || '?'; else if (x.k === '[') t = elT(t); else return '?'; } return t === 'int' || t === 'double' || t === 'float' ? 'num' : t; };
+  const split = (A, k) => { const R = [[]]; let pv = null; for (const x of A) { if (x.k === k && (k !== 'add' || pv && pv.k !== 'mul' && pv.k !== 'add')) { R.push(x, []); } else R[R.length - 1].push(x); if (x.k !== 'ws') pv = x; } return R; };
+  const term = A => { const R = split(A, 'mul'); if (R.length === 1) return { s: text(A), t: fac(A), A }; const T = R.map((x, i) => (i % 2 ? null : fac(x))); const num = T.includes('num') || T.filter(x => x === 'char').length > 1; return { s: R.map((x, i) => (i % 2 ? x.s : num && T[i] === 'char' ? wrap(x) : text(x))).join(''), t: T.includes('string') ? 'string' : 'num', A }; };
+  const chain = A => { const R = split(A, 'add'); if (R.length === 1) return { ...term(A), A }; const P = R.map((x, i) => (i % 2 ? null : term(x))), Q = P.filter(Boolean), minus = R.some((x, i) => i % 2 && x.s === '-'), one = Q.some((q, i) => q.t === 'one' && (i && R[2 * i - 1].s === '-' || R[2 * i + 1] && R[2 * i + 1].s === '-')); if (minus && one) for (const q of Q) if (q.t === 'one') { q.t = 'char'; const x = q.A.find(y => y.k === 'str'); if (x.s !== '"\'"') x.s = "'" + x.s.slice(1, -1) + "'"; q.s = text(q.A); }
+    // dva znaka ili teksta u navodnicima na početku: u drugim se jezicima inače ne bi spojili
+    if (!unk && Q.some(q => q.t === 'string' || q.t === 'one')) { const zn = i => { P[i].s = P[i].s.replace(/^(\s*)([\s\S]*?)(\s*)$/, '$1znakovi($2)$3'); }, L = i => /^\s*"(?:[^"\\]|\\.)*"\s*$/.test(P[i].s); if (Q.some(q => q.t === 'string')) R.forEach((x, i) => { if (!(i % 2) && i && P[i].t === 'num' && R[i - 1].s === '+') zn(i); }); if (Q[0].t === 'char') zn(0); else if (L(0)) { if (Q[1].t === 'char') zn(2); else while (R.length > 2 && L(0) && L(2)) { P[0].s = P[0].s.replace(/"\s*$/, () => '') + P[2].s.replace(/^\s*"/, () => ''); P[0].A = [{ k: 'str', s: P[0].s, t: 'string' }]; R.splice(1, 2); P.splice(1, 2); } } }
+    if (Q.some(q => q.t === 'string' || q.t === 'one')) return { s: R.map((x, i) => (i % 2 ? x.s : P[i].s)).join(''), t: 'string' }; if (!Q.some(q => q.t === 'char')) return { s: R.map((x, i) => (i % 2 ? x.s : P[i].s)).join(''), t: Q.every(q => q.t === 'num') || minus ? 'num' : '?' };
+    if (!minus && !Q.some(q => q.t === 'num')) return !unk && Q.every(q => q.t === 'char') ? { s: R.map((x, i) => (i % 2 ? x.s : i ? P[i].s : P[i].s.replace(/^(\s*)([\s\S]*?)(\s*)$/, '$1znakovi($2)$3'))).join(''), t: 'string' } : { s: R.map((x, i) => (i % 2 ? x.s : P[i].s)).join(''), t: '?' };
+    return { s: R.map((x, i) => (i % 2 ? x.s : P[i].t === 'char' || unk && P[i].t === '?' && !/^\s*[-+!]/.test(P[i].s) ? wrap(P[i].A) : P[i].s)).join(''), t: 'num' }; };
+  const cmp = A => { const R = split(A, 'cmp'); if (R.length === 1) return chain(A); const P = R.map((x, i) => (i % 2 ? null : chain(x))), num = P.some(p => p && p.t === 'num') && P.some(p => p && p.t === 'char'); return { s: R.map((x, i) => (i % 2 ? x.s : num && P[i].t === 'char' ? wrap(x) : P[i].s)).join(''), t: '?' }; };
+  const E = s => { const R = split(lex(s), 'cut'); if (R.length === 1) return cmp(R[0]); return { s: R.map((x, i) => (i % 2 ? x.s : cmp(x).s)).join(''), t: '?' }; };
+  const rhs = (e, ty) => { const x = E(e), w = f => /^\s*/.exec(x.s)[0] + f + '(' + x.s.trim() + ')'; return nat ? x.s : ty === 'char' && x.t === 'num' ? w('znak') : /^(?:int|double|float)$/.test(ty) && x.t === 'char' ? w('kod_znaka') : x.s; };
+  const LV = '(' + ID + '(?:\\s*\\[[^\\n=]*?\\])*)', lt = l => { let t = tyV(new RegExp('^' + ID, 'u').exec(l)[0]); for (const x of lex(l)) if (x.k === '[') t = elT(t); return t; };
+  const decl = (m2, ty, set) => pSplit(m2).map(p => { const d = new RegExp('^(\\s*)(' + ID + ')((?:\\s*\\[[^\\]]*\\])*)(\\s*(?:=|:=|←)\\s*)?([\\s\\S]*)$', 'u').exec(p); if (!d) return p; const k = (d[3].match(/\[/g) || []).length; let t = ty; for (let i = 0; i < k; i++) t = t === 'char' && i === 0 ? 'string' : 'arr:' + t; set[d[2]] = t; return d[4] ? d[1] + d[2] + (k ? d[3].replace(/\[([^\]]*)\]/g, (q, x) => '[' + E(x).s + ']') : '') + d[4] + (k || /^\s*\{/.test(d[5]) ? d[5] : rhs(d[5], t)) : p; }).join(', ');
+  const vecT = w => { const v = /^vektor\s*<\s*([\s\S]+)\s*>$/u.exec(w.trim()); if (v) return 'arr:' + vecT(v[1]); try { return ptype(w.trim()) || '?'; } catch { return '?'; } };
+  return N.map(raw => {
+    const cl = clean(raw), body = raw.slice(0, cl.length), com = raw.slice(cl.length), m0 = /^(\s*(?:\}\s*)?)([\s\S]*?)(\s*;?\s*\{?\s*)$/.exec(body), t = m0[2]; let m, r = t; const h = FH(cl);
+    if (h) { V = Object.create(null); ret = FR[h[2]]; for (const p of pParams(h[3])) if (p.type) V[p.name] = p.arr ? (p.type === 'char' ? 'string' : 'arr:' + p.type) : p.type; return raw; }
+    if (/^po[čc]etak$/iu.test(t)) { V = Object.create(null); ret = null; main = true; return raw; }
+    if (!t || /^(?:kraj|struktura|klasa|union|unija)(?![\p{L}\p{N}_])/iu.test(t)) return raw;
+    if ((m = new RegExp('^(vektor\\s*<[^=;()]*>)\\s*([\\s\\S]+)$', 'u').exec(t))) { const ty = vecT(m[1]); for (const p of pSplit(m[2])) { const d = new RegExp('^\\s*(' + ID + ')', 'u').exec(p); if (d) V[d[1]] = ty; } return raw; }
+    const PT = t.match(PTYPE_RE);
+    if (PT && !/^(?:=|:=|←|\.|\[|->|\(|\*)/.test(PT[2])) { const ty = ptype(PT[1]); if (/^(?:tup<|st:|file)/.test(ty)) return raw; const at = t.length - PT[2].length; if (t.endsWith(PT[2])) r = t.slice(0, at) + decl(PT[2], ty, V); }
+    else if ((m = new RegExp('^za\\s+svaki\\s+(' + ID + ')\\s+u\\s+([\\s\\S]+?)\\s+' + CINITI + '$', 'iu').exec(t))) { V[m[1]] = elT(E(m[2]).t); }
+    else if ((m = new RegExp('^za\\s+(' + ID + ')\\s*(?:=|:=|←)\\s*([\\s\\S]+?)\\s+do\\s', 'iu').exec(t))) { const q = E(m[2]).t; V[m[1]] = q === 'char' ? 'char' : 'int'; if (q !== 'char') r = E(t).s; }
+    else if ((m = /^(vrati\s+)([\s\S]+)$/iu.exec(t))) r = m[1] + rhs(m[2], ret || '?');
+    else if ((m = new RegExp('^' + LV + '(\\s*)(\\+\\+|--|\\+=|-=|(?<![=!<>])=(?!=)|:=|←)(\\s*)([\\s\\S]*)$', 'u').exec(t))) { const L = m[1], ty = lt(L), l2 = E(L).s; if (nat && /^(?:\+\+|--|[-+]=)$/.test(m[3])) r = t; else if (/^(?:\+\+|--)$/.test(m[3])) r = ty === 'char' && !m[5] ? l2 + ' = znak(kod_znaka(' + l2 + ') ' + m[3][0] + ' 1)' : t; else if (/^[-+]=$/.test(m[3])) { const x = E(m[5]); r = ty === 'char' ? l2 + ' = znak(kod_znaka(' + l2 + ') ' + m[3][0] + ' ' + (x.t === 'char' ? 'kod_znaka(' + x.s + ')' : /^[\p{L}\p{N}_.]+$|^kod_znaka\([^()]*\)$/u.test(x.s) || m[3] === '+=' ? x.s : '(' + x.s + ')') + ')' : l2 + m[2] + m[3] + m[4] + (/^(?:int|double|float)$/.test(ty) && x.t === 'char' ? 'kod_znaka(' + x.s + ')' : x.s); } else { r = l2 + m[2] + m[3] + m[4] + rhs(m[5], ty); if (ty === '?' && /^[\p{L}\p{N}_]+$/u.test(L)) { const q = E(m[5]).t; if (q === 'num' || q === 'char' || q === 'string') V[L] = q === 'num' ? (/^\s*-?\d+\s*$/.test(m[5]) ? 'int' : '?') : q; } } }
+    else r = E(t).s;
+    return r === t ? raw : m0[1] + r + m0[3] + com;
+  }).join('\n');
+}
+self.psChars = psChars;
 function pseudo2js(src) {
+  if (!self.__zbTrP) src = psChars(src, 'run');
   src = psInts(src, true);
   src = psFNorm(src);
   const types = pseudoTypes(src), PSD = pStructPre(src), defs = PSD.defs, FO = psFiles(src), isF = v => FO && types[v] === 'file';
@@ -1121,6 +1178,7 @@ function pseudo2js(src) {
     else if ((m = t.match(new RegExp('^za\\s+(' + ID + ')\\s*(?:=|:=|←)\\s*(.+?)\\s+do\\s+(.+?)(?:\\s+korakom\\s+(.+?))?\\s+' + CINITI + '$', 'iu')))) {
       A().add(m[1]);
       const k = m[4] ? pExpr(m[4]) : '', neg = /^\s*-/.test(k);
+      if (/^\s*(?:\u0001\d+\u0001)\s*$/.test(m[2]) && /^'/.test(strs[+/\d+/.exec(m[2])[0]])) r = 'for (' + m[1] + ' = ' + pExpr(m[2]) + '; ' + m[1] + (neg ? ' >= ' : ' <= ') + '(' + pExpr(m[3]) + '); ' + m[1] + ' = __chr(kod_znaka(' + m[1] + ') + ' + (k ? '(' + k + ')' : '1') + '))'; else
       r = 'for (' + m[1] + ' = ' + pExpr(m[2]) + '; ' + m[1] + (neg ? ' >= ' : ' <= ') + '(' + pExpr(m[3]) + '); ' + m[1] + (k ? ' += ' + k : '++') + ')';
     }
     else if ((m = t.match(new RegExp('^dok\\s+(?:je\\s+)?(.+?)\\s+' + CINITI + '$', 'iu')))) r = 'while (' + pExpr(m[1], true) + ')';

@@ -6,15 +6,17 @@
 const bad = (m, l) => { const e = new Error(m + (l ? ' (redak ' + l + ')' : '')); e.lst = true; throw e; };
 const T = (k, e) => (e !== undefined ? { k, e } : { k }), INT = T('int'), DBL = T('dbl'), BOOL = T('bool'), CHR = T('chr'), STR = T('str'), VOID = T('void'), vec = e => ({ k: 'vec', e: e || null });
 const isV = t => !!t && t.k === 'vec', isN = t => !!t && /^(int|dbl|bool)$/.test(t.k), isTx = t => !!t && /^(str|chr)$/.test(t.k);
-const same = (a, b) => a === b || !!a && !!b && a.k === b.k && (a.k !== 'vec' || same(a.e, b.e));
+const same = (a, b) => a === b || !!a && !!b && a.k === b.k && (a.k !== 'vec' || same(a.e, b.e)) && (a.k !== 'tup' || a.ts.length === b.ts.length && a.ts.every((x, k) => same(x, b.ts[k])));
+const isT = t => !!t && t.k === 'tup', tupT = ts => ({ k: 'tup', ts });
 function join(a, b, l) {
   if (!a) return b; if (!b) return a; if (same(a, b)) return a;
   if (isV(a) && isV(b)) return vec(join(a.e, b.e, l));
+  if (isT(a) && isT(b)) return a.ts.length === b.ts.length ? tupT(a.ts.map((x, k) => join(x, b.ts[k], l))) : bad('n-torke u istoj listi ili varijabli nemaju jednak broj vrijednosti', l);
   if (isN(a) && isN(b)) return a.k === 'dbl' || b.k === 'dbl' ? DBL : INT;
   if (isTx(a) && isTx(b)) return STR; if (a.k === 'chr' && b.k === 'int' || a.k === 'int' && b.k === 'chr') return a;
   return bad('ista varijabla ili lista sadrži vrijednosti različitih vrsta (' + tn(a) + ', ' + tn(b) + ')', l);
 }
-const tn = t => (!t ? '?' : { int: 'cijeli broj', dbl: 'decimalni broj', bool: 'logička vrijednost', chr: 'znak', str: 'tekst', void: 'bez vrijednosti', vec: 'lista' }[t.k]);
+const tn = t => (!t ? '?' : { int: 'cijeli broj', dbl: 'decimalni broj', bool: 'logička vrijednost', chr: 'znak', str: 'tekst', void: 'bez vrijednosti', vec: 'lista', tup: 'n-torka' }[t.k]);
 const op = (n, a, l, x) => ({ k: 'op', n, a, l, ...x }), num = (v, l) => ({ k: 'num', s: String(v), l }), str = (v, l) => ({ k: 'str', v, l });
 const CMPO = /^(==|!=|<|>|<=|>=)$/;
 const unesc = s => s.replace(/\\(u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|\r?\n|.)/g, (m, c) => (/^u\{/.test(c) ? String.fromCodePoint(parseInt(c.slice(2, -1), 16)) : /^[ux][\da-fA-F]/.test(c) ? String.fromCharCode(parseInt(c.slice(1), 16)) : { n: '\n', t: '\t', r: '\r', 0: '\0', b: '\b' }[c] !== undefined ? { n: '\n', t: '\t', r: '\r', 0: '\0', b: '\b' }[c] : /^\r?\n$/.test(c) ? '' : c));
@@ -484,11 +486,12 @@ function toCpp(code, from) {
     if (!e || !t) return; if (e.k === 'call' && e.fn && isV(t) && isV(e.fn.ret)) { const n = join(e.fn.ret, t, e.l); if (!same(n, e.fn.ret)) { e.fn.ret = n; chg = true; } return; } if (e.k === 'id' && e.v) setV(e.v, t, e.l); else if (e.k === 'idx') { const o = ty(e.o); if (!isTx(o)) setT(e.o, vec(t)); } else if (e.k === 'list' || e.k === 'op') e.nt = join(e.nt || null, t, e.l);
   };
   const LT = e => (e.a.length ? e.a.map(x => (x.k === 'star' ? (ty(x.e) || {}).e : ty(x))).reduce((a, b) => join(a, b, e.l), null) : null);
-  const itT = (it, l) => { if (it.k === 'op' && it.n === 'range') { it.a.forEach(ty); return INT; } const t = ty(it); if (!t) return null; if (t.k === 'str') return CHR; if (isV(t)) return t.e; return bad('petlja se ne može kretati kroz ovu vrijednost (' + tn(t) + ')', l); };
+  const itT = (it, l) => { if (it.k === 'tup') it.k = 'list'; if (it.k === 'op' && it.n === 'range') { it.a.forEach(ty); return INT; } const t = ty(it); if (!t) return null; if (t.k === 'str') return CHR; if (isV(t)) return t.e; return bad('petlja se ne može kretati kroz ovu vrijednost (' + tn(t) + ')', l); };
   const eachT = (vs, it, l) => { // for i, x in enumerate(a); for a, b in zip(x, y)
-    const set = (x, t) => { const v = x.k ? x.v : x; if (x.k === 'tup') bad('ugniježđeno raspakiranje se ne prevodi', l); if (v) setV(v, t, l); };
+    const set = (x, t) => { const v = x.k ? x.v : x; if (x.k === 'tup') { unp(x.a, t); return; } if (v) setV(v, t, l); };
+    const unp = (xs, t) => { if (!t) return; if (!isT(t)) bad('raspakiranje u petlji se prevodi samo za n-torke', l); if (t.ts.length !== xs.length) bad('broj varijabli i vrijednosti nije isti', l); xs.forEach((x, k) => set(x, t.ts[k])); };
     if (vs.length === 1) return set(vs[0], itT(it, l));
-    if (it.k === 'op' && it.n === 'enumerate' && vs.length === 2) { set(vs[0], INT); set(vs[1], itT(it.a[0], l)); return; } if (it.k === 'op' && it.n === 'zip' && vs.length === it.a.length) { it.a.forEach((x, k) => set(vs[k], itT(x, l))); return; } return bad('raspakiranje u petlji se prevodi samo uz enumerate i zip', l);
+    if (it.k === 'op' && it.n === 'enumerate' && vs.length === 2) { set(vs[0], INT); set(vs[1], itT(it.a[0], l)); return; } if (it.k === 'op' && it.n === 'zip' && vs.length === it.a.length) { it.a.forEach((x, k) => set(vs[k], itT(x, l))); return; } unp(vs, itT(it, l)); return;
   };
   const lamT = (f, ts) => { const q = lamOf(f); f.L = f.L || q; const z = f.L; ts.forEach((t, k) => z.v[k] && t && setV(z.v[k], t, f.l)); if (z.call) { z.call.ps.forEach((p, k) => ts[k] && setV(p.v, ts[k], f.l)); return z.call.ret; } if (z.b) return bad('funkcija od više naredbi kao argument se ne prevodi', f.l); return ty(z.e); };
   const ty = e => { if (!e) return null; const t = ty0(e); if (t) e.t0 = t; return e.t0 || null; };
@@ -497,11 +500,11 @@ function toCpp(code, from) {
     switch (e.k) {
       case 'raw': return e.t0;
       case 'num': return /[.eE]/.test(e.s) && !/^-?0x/i.test(e.s) ? DBL : INT; case 'str': case 'fstr': if (e.k === 'fstr') e.p.forEach(q => q.e && ty(q.e)); return STR; case 'chr': return CHR; case 'bool': return BOOL;
-      case 'id': return e.v ? e.v.t : null; case 'sc': return T('sc'); case 'tup': a.forEach(ty); return bad('n-torka se uz liste i funkcije nad tekstom ne prevodi', l);
+      case 'id': return e.v ? e.v.t : null; case 'sc': return T('sc'); case 'tup': return tupT(a.map(ty));
       case 'list': { if (e.a.length === 1 && e.a[0].k === 'star') { const q = ty(e.a[0].e); if (q && q.k === 'str') { const x = e.a[0].e; e.k = 'op'; e.n = 'chars'; e.a = [x]; return ty(e); } } const t = join(LT(e), e.nt && isV(e.nt) ? e.nt.e : null, l); if (e.t && isV(e.t)) return join(e.t, vec(t), l); return vec(t); }
       case 'comp': e.fs.forEach(q => { eachT(q.v, q.it, l); if (q.c) ty(q.c); }); return vec(ty(e.e));
       case 'cond': ty(e.c); return join(ty(a), ty(e.b), l); case 'un': ty(a); return e.op === '!' ? BOOL : ty(a); case 'inc': return ty(a); case 'asg': { const t = ty(e.b); if (a.k === 'idx') ty(a); setT(a, t); return ty(a); }
-      case 'idx': { ty(e.i); const t = ty(e.o); return !t ? null : t.k === 'str' || JS && t.k === 'chr' && e.i.k === 'num' && e.i.s === '0' ? CHR : isV(t) ? t.e : bad('[ ] se ne može primijeniti na ovu vrijednost (' + tn(t) + ')', l); }
+      case 'idx': { ty(e.i); const t = ty(e.o); return !t ? null : t.k === 'str' || JS && t.k === 'chr' && e.i.k === 'num' && e.i.s === '0' ? CHR : isV(t) ? t.e : isT(t) ? t.ts[tupI(e.i, t, l)] : bad('[ ] se ne može primijeniti na ovu vrijednost (' + tn(t) + ')', l); }
       case 'mem': return bad('.' + e.n + ' se ne prevodi', l); case 'lam': return null; case 're': return bad('regularni izraz se ne prevodi', l);
       case 'call': { const f = e.fn; if (a.length + Object.keys(a.kw || {}).length > f.ps.length) bad('funkcija ' + f.n + ' ima ' + f.ps.length + ' parametara', l); f.ps.forEach((p, k) => { const x = a[k] || a.kw && a.kw[p.n] || p.d; if (!x) bad('nedostaje argument ' + p.n + ' funkcije ' + f.n, l); const t = ty(x); if (t) setV(p.v, t, l); if (isV(p.v.t)) setT(x, p.v.t); }); return f.ret; }
       case 'bin': {
@@ -514,7 +517,9 @@ function toCpp(code, from) {
     }
     return bad('izraz se ne prevodi (' + e.k + ')', l);
   };
+  const tupI = (i, t, l) => { const k = i.k === 'num' ? Number(i.s) : i.k === 'un' && i.op === '-' && i.a.k === 'num' ? -i.a.s : NaN, j = k < 0 ? k + t.ts.length : k; return Number.isInteger(j) && j >= 0 && j < t.ts.length ? j : bad('indeks n-torke mora biti broj manji od broja vrijednosti', l); };
   const tyOp = (e, a, l) => {
+    if (e.n === 'contains' && a[0].k === 'tup') a[0].k = 'list';
     const t0 = a[0] && !/^(lam|star)$/.test(a[0].k) && !/^(enumerate|zip)$/.test(e.n) ? ty(a[0]) : null, rest = () => a.slice(1).forEach(x => x && x.k !== 'lam' && ty(x));
     switch (e.n) {
       case 'print': a.forEach(x => ty(x.k === 'star' ? x.e : x)); [e.sep, e.end].forEach(x => x && ty(x)); return VOID;
@@ -528,7 +533,7 @@ function toCpp(code, from) {
       case 'rep': rest(); return t0 && isV(t0) ? t0 : STR; case 'findif': lamT(e.f, [t0 && t0.e]); return t0 && t0.e; case 'reduce': { const t = join(t0 && t0.e, a[2] ? ty(a[2]) : null, l); const r = lamT(a[1], [t, t0 && t0.e]); return join(t, r, l); }
       case 'push': if (t0 && t0.k === 'str') { rest(); return VOID; } a.slice(1).forEach(x => setT(a[0], x.k === 'star' ? ty(x.e) : vec(ty(x)))); rest0(a); return VOID; case 'insert': rest(); if (!(t0 && t0.k === 'str')) setT(a[0], vec(ty(a[2]))); return VOID; case 'fill': rest(); setT(a[0], vec(ty(a[1]))); return t0 || VOID; case 'extend': rest(); setT(a[0], ty(a[1]) && ty(a[1]).k === 'str' ? vec(CHR) : ty(a[1])); return VOID; case 'splice': rest(); a.slice(3).forEach(x => setT(a[0], vec(ty(x)))); return VOID;
       case 'pop': case 'popAt': rest(); return isV(t0) ? t0.e : null; case 'rem': rest(); return isV(t0) ? t0.e : null; case 'remV': case 'cut': rest(); if (CS && t0 && t0.k === 'str') return STR; return VOID; case 'remif': lamT(e.f, [t0 && t0.e]); return VOID; case 'foreach': lamT2(a[1], t0, l); return VOID; case 'reverse': return t0; case 'revr': rest(); return VOID; case 'slset': rest(); if (isV(ty(a[3]))) setT(a[0], ty(a[3]).e); return VOID; case 'lset': rest(); return VOID; case 'sort': if (e.cmp) lamT(e.cmp, [t0 && t0.e, t0 && t0.e]); if (e.key) lamT(e.key, [t0 && t0.e]); return t0; case 'swap': rest(); return VOID; case 'clear': case 'exit': case 'nop': case 'delAt': rest(); return VOID;
-      case 'enumerate': case 'zip': return bad(e.n + ' se prevodi samo u petlji for', l);
+      case 'enumerate': return vec(tupT([INT, itT(a[0], l)])); case 'zip': return vec(tupT(a.map(x => itT(x, l))));
     }
     return bad(e.n + ' se ne prevodi', l);
   };
@@ -539,7 +544,7 @@ function toCpp(code, from) {
     for (const s of b) {
       if (s.k === 'decl') { if (s.e) { const t = ty(s.e); if (!s.t) setV(s.v, t, s.l); else if (isV(s.v.t) && isV(t)) { setV(s.v, t, s.l); setT(s.e, s.v.t); } } if (s.e && isV(s.v.t)) setT(s.e, s.v.t); }
       else if (s.k === 'asg') {
-        if (s.a.k === 'tup' || s.a.k === 'list') { const A = s.a.a; if (s.b.k === 'tup' || s.b.k === 'list') { if (s.b.a.length !== A.length) bad('broj varijabli i vrijednosti nije isti', s.l); A.forEach((x, k) => { const t = ty(s.b.a[k]); if (x.k === 'idx') ty(x); setT(x, t); }); } else { const t = ty(s.b); A.forEach(x => { if (t && t.k === 'str') setT(x, CHR); else if (isV(t)) setT(x, t.e); }); } }
+        if (s.a.k === 'tup' || s.a.k === 'list') { const A = s.a.a; if (s.b.k === 'tup' || s.b.k === 'list') { if (s.b.a.length !== A.length) bad('broj varijabli i vrijednosti nije isti', s.l); A.forEach((x, k) => { const t = ty(s.b.a[k]); if (x.k === 'idx') ty(x); setT(x, t); }); } else { const t = ty(s.b); A.forEach(x => { if (t && t.k === 'str') setT(x, CHR); else if (isV(t)) setT(x, t.e); }); if (isT(t)) { if (t.ts.length !== A.length) bad('broj varijabli i vrijednosti nije isti', s.l); A.forEach((x, k) => setT(x, t.ts[k])); } } }
         else { const t = ty(s.b), o = s.op.slice(0, -1); if (s.a.k === 'idx') ty(s.a); if (o === '') { setT(s.a, t); if (isV(ty(s.a))) setT(s.b, ty(s.a)); } else { const x = ty(s.a); if (isV(x) && PY && o === '+') setT(s.a, t && t.k === 'str' ? vec(CHR) : t); else if (o === 'div') setT(s.a, DBL); else if (t && x && !(isTx(x) && isN(t))) setT(s.a, isTx(x) && isTx(t) ? STR : t); } }
       }
       else if (s.k === 'each') { eachT(s.v, s.it, s.l); stT(s.b); }
@@ -565,15 +570,22 @@ function toCpp(code, from) {
   /* ----- ispis u C++-u ----- */
   const taken = new Set([...F.keys()]); all.forEach(f => { names(f.b).forEach(n => taken.add(n)); f.ps.forEach(q => taken.add(q.n)); });
   const fresh = b => { let n = b, k = 2; while (taken.has(n) || RW.test(n)) n = b + k++; taken.add(n); return n; };
-  const ct = (t, l) => { if (!t) return bad('vrsta podatka se ne može odrediti (prazna lista ili varijabla bez vrijednosti)', l); if (t.k === 'vec') { inc.add('vector'); return 'vector<' + ct(t.e || INT, l) + '>'; } if (t.k === 'str') inc.add('string'); return { int: 'int', dbl: 'double', bool: 'bool', chr: 'char', str: 'string', void: 'void' }[t.k] || bad('ova vrsta podatka se ne prevodi', l); };
+  const ct = (t, l) => { if (!t) return bad('vrsta podatka se ne može odrediti (prazna lista ili varijabla bez vrijednosti)', l); if (t.k === 'vec') { inc.add('vector'); return 'vector<' + ct(t.e || INT, l) + '>'; } if (t.k === 'tup') { inc.add(t.ts.length === 2 ? 'utility' : 'tuple'); return (t.ts.length === 2 ? 'pair<' : 'tuple<') + t.ts.map(x => ct(x, l)).join(', ') + '>'; } if (t.k === 'str') inc.add('string'); return { int: 'int', dbl: 'double', bool: 'bool', chr: 'char', str: 'string', void: 'void' }[t.k] || bad('ova vrsta podatka se ne prevodi', l); };
   const R = (s, p = 20) => ({ s, p }), W = (r, p) => (r.p < p ? '(' + r.s + ')' : r.s), sf = (n, a) => { sfs.add(n); inc.add('string'); return R(n + '(' + a.join(', ') + ')'); };
   const q1 = (s, q) => q + [...s].map(c => (c === '\n' ? '\\n' : c === '\t' ? '\\t' : c === '\r' ? '\\r' : c === '\0' ? '\\0' : c === '\\' || c === q ? '\\' + c : c)).join('') + q, qs = s => q1(s, '"'), qc = s => q1(s, "'");
   let pre = []; const nn = x => { x = x || {}; if (x.k === 'num') return !/^-/.test(x.s); if (x.k === 'op') return /^(len|ord|count|abs)$/.test(x.n); if (x.k === 'id') return !!(x.v && x.v.nn); if (x.k === 'bin' && /^(\+|\*|\/\/|mod|%|\/)$/.test(x.op)) return nn(x.a) && nn(x.b); return false; };
   const lit1 = e => e.k === 'str' && [...e.v].length === 1 && e.v.charCodeAt(0) < 128;
   const addN = (e, k) => { const r = ex(e); if (e.k === 'num') return String(Number(e.s) + k); if (!k) return r.s; const m = /^(.*) ([+-]) (\d+)$/.exec(r.s); if (m && r.p === 11 && !/[(]/.test(m[1])) { const v = (m[2] === '-' ? -1 : 1) * m[3] + k; return !v ? m[1] : m[1] + (v < 0 ? ' - ' : ' + ') + Math.abs(v); } return W(r, 11) + (k < 0 ? ' - ' : ' + ') + Math.abs(k); };
+  // n-torka: {a, b}; vrijednost na mjestu k
+  const tupE = (e, t) => R('{' + e.a.map((x, k) => (isV(t.ts[k]) ? hold(x) : cvB(x, t.ts[k]).s)).join(', ') + '}');
+  const cvB = (x, t) => (x.k === 'tup' && isT(t) ? tupE(x, t) : cv(x, t)); // unutar liste dovoljno je {a, b}
+  const tupG = (s, t, k) => (t.ts.length === 2 ? s + (k ? '.second' : '.first') : 'get<' + k + '>(' + s + ')');
+  const tupP = (s, t, out) => { out.push('"("'); t.ts.forEach((x, k) => { if (k) out.push('", "'); const v = tupG(s, t, k); if (isT(x)) tupP(v, x, out); else if (isV(x)) bad('ispis n-torke s listom se ne prevodi'); else if (isTx(x)) out.push('"\'"', v, '"\'"'); else if (x.k === 'bool') out.push('(' + v + ' ? "True" : "False")'); else out.push(v); }); out.push('")"'); return out; };
+  // spojeni susjedni tekstovi u ispisu
+  const mrg = a => { const r = []; a.forEach(x => { const z = r[r.length - 1]; if (z && /^"/.test(x) && /^"/.test(z)) r[r.length - 1] = z.slice(0, -1) + x.slice(1); else r.push(x); }); return r; };
   // vrijednost pretvorena u tip t
   const cv = (e, t) => {
-    const f = ty(e); if (!t || !f || same(f, t)) return ex(e);
+    const f = ty(e); if (t && f && isT(t) && e.k === 'tup') { const n = fresh('par'), r = []; decl(n, t, e, r); pre.push(...r); return R(n); } if (!t || !f || same(f, t)) return ex(e);
     if (t.k === 'chr' && f.k === 'str') { if (e.k === 'str' && lit1(e)) return R(qc(e.v)); return R(W(ex(e), 14) + '[0]', 14); }
     if (t.k === 'str') { if (f.k === 'chr') return e.k === 'chr' ? R(qs(e.v)) : R('string(1, ' + ex(e).s + ')'); if (f.k === 'bool') return R(W(ex(e), 4) + ' ? ' + (PY ? '"True" : "False"' : CS ? '"True" : "False"' : '"true" : "false"'), 3); if (isN(f)) { inc.add('string'); return R('to_string(' + ex(e).s + ')'); } }
     if (t.k === 'int' && f.k === 'dbl') return R('(int)' + W(ex(e), 13), 13); if (isV(t) && isV(f) && e.k === 'list') { e.t = t; e.t0 = t; return ex(e); }
@@ -594,29 +606,32 @@ function toCpp(code, from) {
     const r = f !== null && f !== undefined ? sf('decimale', [ex(e).s, f]) : ex(e); return { r, w, left, z, t: f ? STR : t };
   };
   const pieces = (e, out) => { const t = ty(e); if (e.k === 'fstr') { e.p.forEach(q => (typeof q === 'string' ? out.push({ s: q }) : q.spec || q.wd ? out.push({ f: fmtP(q.e, q.spec, q.wd, e.l) }) : pieces(q.e, out))); return out; } if (e.k === 'str') out.push({ s: e.v }); else if (e.k === 'bin' && e.op === '+' && t && t.k === 'str') { pieces(e.a, out); pieces(e.b, out); } else if (e.k === 'op' && e.n === 'str' && ty(e.a[0]) && !isV(ty(e.a[0])) && ty(e.a[0]).k !== 'bool' && !(isN(ty(e.a[0])) && false)) pieces(e.a[0], out); else if (e.k === 'op' && e.n === 'show') out.push({ e: e.a[0] }); else out.push({ e }); return out; };
-  const prV = t => { const k = JSON.stringify(t); if (prt.has(k)) return prt.get(k).n; const n = fresh(prt.size ? 'ispisi_polje_' + { int: 'int', dbl: 'double', bool: 'bool', chr: 'char', str: 'string', vec: 'vector' }[t.e.k] : 'ispisi_polje'); const I = '    ', q = PY || JS ? "'" : '', el = t.e, L = ['void ' + n + '(' + ct(t) + ' &a)', '{', I + 'cout << "[";', I + 'for (int i = 0; i < a.size(); i++)', I + '{', I + I + 'if (i > 0)', I + I + I + 'cout << ", ";']; prt.set(k, { n, L }); if (isV(el)) L.push(I + I + prV(el) + '(a[i]);'); else if (isTx(el) && q) L.push(I + I + 'cout << "\'" << a[i] << "\'";'); else if (el.k === 'bool') L.push(I + I + 'cout << (a[i] ? ' + (PY || CS ? '"True" : "False"' : '"true" : "false"') + ');'); else L.push(I + I + 'cout << a[i];'); L.push(I + '}', I + 'cout << "]";', '}'); if (isV(el)) { const x = prt.get(k); prt.delete(k); prt.set(k, x); } return n; };
+  const prV = t => { const k = JSON.stringify(t); if (prt.has(k)) return prt.get(k).n; const n = fresh(prt.size ? 'ispisi_polje_' + { int: 'int', dbl: 'double', bool: 'bool', chr: 'char', str: 'string', vec: 'vector', tup: 'parova' }[t.e.k] : 'ispisi_polje'); const I = '    ', q = PY || JS ? "'" : '', el = t.e, L = ['void ' + n + '(' + ct(t) + ' &a)', '{', I + 'cout << "[";', I + 'for (int i = 0; i < a.size(); i++)', I + '{', I + I + 'if (i > 0)', I + I + I + 'cout << ", ";']; prt.set(k, { n, L }); if (isV(el)) L.push(I + I + prV(el) + '(a[i]);'); else if (isT(el)) L.push(I + I + 'cout << ' + mrg(tupP('a[i]', el, [])).join(' << ') + ';'); else if (isTx(el) && q) L.push(I + I + 'cout << "\'" << a[i] << "\'";'); else if (el.k === 'bool') L.push(I + I + 'cout << (a[i] ? ' + (PY || CS ? '"True" : "False"' : '"true" : "false"') + ');'); else L.push(I + I + 'cout << a[i];'); L.push(I + '}', I + 'cout << "]";', '}'); if (isV(el)) { const x = prt.get(k); prt.delete(k); prt.set(k, x); } return n; };
   const outP = (P, nl, l) => { // dijelovi ispisa → naredbe cout
     const L = [], M2 = []; P.forEach(p => { const z = M2[M2.length - 1]; if (p.s !== undefined && z && z.s !== undefined) z.s += p.s; else M2.push({ ...p }); }); let c = []; const fl = nlx => { if (nlx && c.length === 0) L.push('cout << endl;'); else if (c.length) L.push('cout << ' + c.join(' << ') + (nlx ? ' << endl' : '') + ';'); c = []; };
     for (const p of M2) {
       if (p.s !== undefined) { if (p.s) c.push(qs(p.s)); continue; }
       if (p.f) { const f = p.f; if (f.w) { inc.add('iomanip'); c.push(...(f.left ? ['left'] : []), 'setw(' + f.w + ')', ...(f.z ? ["setfill('0')"] : [])); } c.push(W(f.r, 11), ...(f.w && f.left ? ['right'] : []), ...(f.w && f.z ? ["setfill(' ')"] : [])); continue; }
       const t = ty(p.e); if (isV(t)) { const n = prV(t.e ? t : vec(INT)), h = hold(p.e); fl(false); L.push(...pre.splice(0)); L.push(n + '(' + h + ');'); continue; }
+      if (isT(t)) { const g = hold(p.e, 'par'); c.push(...tupP(g, t, [])); continue; }
       const cn = p.e.k === 'cond', r = cn ? null : ex(p.e); if (cn) { const x = ex({ ...p.e }); c.push('(' + x.s + ')'); } else if (t && t.k === 'bool') c.push('(' + W(r, 4) + ' ? ' + (PY || CS ? '"True" : "False"' : '"true" : "false"') + ')'); else c.push(W(r, 11));
     }
-    fl(nl); return L;
+    c = mrg(c); fl(nl); return L;
   };
   const lamC = (f, l) => { const z = f.L || lamOf(f); if (z.b) bad('funkcija od više naredbi kao argument se ne prevodi', l); if (z.call) return x => ({ s: z.call.out + '(' + x + ')', p: 20 }); return (x, y) => { const o = [z.v[0] && z.v[0].out, z.v[1] && z.v[1].out]; if (z.v[0]) z.v[0].out = x; if (z.v[1] && y) z.v[1].out = y; const P = pre.length, r = ex(z.e); if (pre.length > P) bad('ovakav izraz unutar funkcije se ne prevodi', l); if (z.v[0]) z.v[0].out = o[0]; if (z.v[1]) z.v[1].out = o[1]; return r; }; };
   const lnm = (f, d) => { const z = f.L || lamOf(f); return z.v[0] ? z.v[0].out : d; };
   // petlja for iz Pythona i drugih jezika; vraća { h: zaglavlje, in: naredbe na početku tijela }
   const vt = v => (isV(v.t) ? ct(v.t) + ' &' : ct(v.t || INT) + ' ');
   const eachH = (vs, it, l) => {
-    const V = vs.map(x => (x.k ? x.v : x)), out = V.filter(v => !v.loop), inn = []; const nmL = (v, d) => (v.loop ? v.out : fresh(v.n + 'k')); void d0;
+    const V = vs.map(x => (x.k ? x.v : x)), out = V.filter(v => v && !v.loop), inn = []; const nmL = (v, d) => (v.loop ? v.out : fresh(v.n + 'k')); void d0;
     const post = (v, n) => { if (!v.loop) inn.push(v.out + ' = ' + n + ';'); }; void out;
     if (it.k === 'op' && it.n === 'range') { const [a, b, c] = it.a, v = V[0], n = nmL(v), s = c.k === 'num' ? Number(c.s) : null; v.nn = nn(a) && s > 0 && !nas.get(v); post(v, n); if (s === null) return { h: 'for (int ' + n + ' = ' + ex(a).s + '; ' + W(ex(c), 9) + ' > 0 ? ' + n + ' < ' + W(ex(b), 10) + ' : ' + n + ' > ' + W(ex(b), 10) + '; ' + n + ' += ' + ex(c).s + ')', inn }; return { h: 'for (int ' + n + ' = ' + ex(a).s + '; ' + n + (s < 0 ? ' > ' : ' < ') + W(cv(b, INT), 10) + '; ' + (s === 1 ? n + '++' : s === -1 ? n + '--' : n + (s < 0 ? ' -= ' : ' += ') + Math.abs(s)) + ')', inn }; }
-    if (it.k === 'op' && (it.n === 'enumerate' || it.n === 'zip')) { const zip = it.n === 'zip', L = (zip ? it.a : [it.a[0]]).map(x => hold(x)), n = zip ? fresh('i') : nmL(V[0]), ls = L.map((x, k) => x + (isV(ty(zip ? it.a[k] : it.a[0])) ? '.size()' : '.length()')); if (!zip) { if (it.a[1] || it.a.kw && it.a.kw.start) bad('enumerate s početkom se ne prevodi', l); post(V[0], n); V[0].nn = true; } (zip ? V : [V[1]]).forEach((v, k) => inn.push((v.loop ? vt(v) : '') + v.out + ' = ' + L[k] + '[' + n + '];')); return { h: 'for (int ' + n + ' = 0; ' + ls.map(x => n + ' < ' + x).join(' && ') + '; ' + n + '++)', inn }; }
+    if (it.k === 'op' && (it.n === 'enumerate' && V.length === 2 || it.n === 'zip' && V.length === it.a.length)) { const zip = it.n === 'zip', L = (zip ? it.a : [it.a[0]]).map(x => hold(x)), n = zip ? fresh('i') : nmL(V[0]), ls = L.map((x, k) => x + (isV(ty(zip ? it.a[k] : it.a[0])) ? '.size()' : '.length()')); if (!zip) { if (it.a[1] || it.a.kw && it.a.kw.start) bad('enumerate s početkom se ne prevodi', l); post(V[0], n); V[0].nn = true; } (zip ? vs : [vs[1]]).forEach((v, k) => bindT(v, L[k] + '[' + n + ']', ty(zip ? it.a[k] : it.a[0]).e, inn)); return { h: 'for (int ' + n + ' = 0; ' + ls.map(x => n + ' < ' + x).join(' && ') + '; ' + n + '++)', inn }; }
     if (it.k === 'op' && (it.n === 'rev' || it.n === 'copy') && it.n === 'rev') { const s = hold(it.a[0]), v = V[0], k = fresh('i'); inn.push((v.loop ? vt(v) : '') + v.out + ' = ' + s + '[' + k + '];'); return { h: 'for (int ' + k + ' = ' + s + (isV(ty(it.a[0])) ? '.size()' : '.length()') + ' - 1; ' + k + ' >= 0; ' + k + '--)', inn }; }
+    if (V.length > 1) { const t = ty(it).e, s = hold(it), F1 = V.every((v, k) => v && v.loop && v.t && t.ts[k] && same(v.t, t.ts[k])) && new Set(V.map(v => v.out)).size === V.length; if (F1) return { h: 'for (auto [' + V.map(v => v.out).join(', ') + '] : ' + s + ')', inn }; const n = fresh('par'); vs.forEach((x, k) => bindT(x, tupG(n, t, k), t.ts[k], inn)); return { h: 'for (' + ct(t) + ' ' + n + ' : ' + s + ')', inn }; }
     const v = V[0], n = nmL(v), s = hold(it, ty(it) && ty(it).k === 'str' ? 'tekst' : 'lista'), t = ty(it).k === 'str' ? CHR : ty(it).e; post(v, n); if (v.loop && t && v.t && !same(t, v.t) && isTx(t)) { const m = fresh('z'); inn.push('string ' + n + ' = string(1, ' + m + ');'); return { h: 'for (char ' + m + ' : ' + s + ')', inn }; } return { h: 'for (' + (isV(t) ? ct(t) + ' &' : ct(t || INT, l) + ' ') + n + ' : ' + s + ')', inn };
   };
+  const bindT = (x, s, t, inn) => { if (x.k === 'tup') { x.a.forEach((y, k) => bindT(y, tupG(s, t, k), t.ts[k], inn)); return; } const v = x.k ? x.v : x; inn.push((v.loop ? vt(v) : '') + v.out + ' = ' + s + ';'); };
   const d0 = 0;
   const IN = '    ', nest = (h, b) => (b.length === 1 && !/^\s/.test(b[0]) ? [h, IN + b[0]] : [h, '{', ...b.map(x => IN + x), '}']);
   // deklaracija s vrijednošću: vector iz raspona, comprehension, unosa …
@@ -635,6 +650,7 @@ function toCpp(code, from) {
       // for … in …: vrijednosti jedna po jedna
       const chain = (fs, k, body) => { if (k === fs.length) return body(); const q = fs[k], P2 = pre; pre = []; const h = eachH(q.v, q.it, l), up = pre; pre = P2; if (k) { if (up.length) bad('ovakav izraz se ne prevodi', l); } else put(...up); let b = chain(fs, k + 1, body); if (q.c) { const P3 = pre; pre = []; const c = cnd(q.c).s, u = pre; pre = P3; b = [...u, ...nest('if (' + c + ')', b)]; } return nest(h.h, [...h.inn, ...b]); };
       const add = x => { const P2 = pre; pre = []; const r = []; const tt = ty(x); if (isV(tt) && !(x.k === 'id' || x.k === 'idx')) { const m = fresh('redak_'); decl(m, t.e, x, r); r.push(n + '.push_back(' + m + ');'); } else { const s = rd(x, t.e, r); r.push(...pre, n + '.push_back(' + s + ');'); } pre = P2; return r; };
+      if (o === 'zip' || o === 'enumerate') { if (!e.a.length) bad('zip bez lista se ne prevodi', l); if (o === 'enumerate' && (e.a[1] || e.a.kw && e.a.kw.start)) bad('enumerate s početkom se ne prevodi', l); const A = e.a.map(x => hold(x)), i = fresh('i'), at = (k, u) => { const w = ty(e.a[k]), g = A[k] + '[' + i + ']'; return isV(w) || u.k !== 'str' ? g : 'string(1, ' + g + ')'; }; clr(); put(...nest('for (int ' + i + ' = 0; ' + A.map((x, k) => i + ' < ' + x + (isV(ty(e.a[k])) ? '.size()' : '.length()')).join(' && ') + '; ' + i + '++)', [n + '.push_back({' + (o === 'zip' ? A.map((x, k) => at(k, t.e.ts[k])) : [i, at(0, t.e.ts[1])]).join(', ') + '});'])); taken.delete(i); return fin(); }
       if (e.k === 'comp') { clr(); const b = chain(e.fs, 0, () => add(e.e)); put(...b); return fin(); }
       if (o === 'mapT') { const v = mkV('x', null, { loop: true }), it = e.a[0]; v.t = itT(it, l); v.out = fresh('x'); const x = op(e.f, [{ k: 'id', n: 'x', v, l }], l); clr(); put(...chain([{ v: [v], it, c: null }], 0, () => add(x))); taken.delete(v.out); return fin(); }
       if (o === 'map' || o === 'filter') { const f = e.a[1].L || lamOf(e.a[1]), v = f.v[0] || mkV('x'); if (!f.v[0]) v.out = fresh('x'); v.loop = true; if (f.v.length > 1) bad(o + ' s indeksom se ne prevodi', l); clr(); const id = { k: 'id', n: v.n, v, l }; if (!v.t) v.t = itT(e.a[0], l); const val = f.call ? { k: 'call', fn: f.call, f: { k: 'id', n: f.call.n }, a: [id], l } : f.e; if (o === 'map') put(...chain([{ v: [v], it: e.a[0] }], 0, () => add(val))); else put(...chain([{ v: [v], it: e.a[0], c: val }], 0, () => add(id))); return fin(); }
@@ -652,7 +668,7 @@ function toCpp(code, from) {
       if ((o === 'reverse' || o === 'sort') && !/^(id|idx)$/.test(e.a[0].k)) { decl(n, t, e.a[0], L, isNew); put(...stE({ ...e, a: [{ k: 'raw', s: n, t0: t }, ...e.a.slice(1)] })); return fin(); }
       if (o === 'reverse' || o === 'sort') { put(...stE(e)); put(D + n + ' = ' + ex(e.a[0]).s + ';'); return fin(); }
     }
-    const s = cv(e, t).s; put(D + n + ' = ' + s + ';'); fin();
+    const s = (isNew ? cvB : cv)(e, t).s; if (isNew || s !== n) put(D + n + ' = ' + s + ';'); fin();
   };
   const bw = s => (/^[\w.()[\]]+$/.test(s) ? s : '(' + s + ')');
   // vector<T>(n, x) i ugniježđeni oblici: [0] * n, [[0] * m for _ in range(n)], new int[n][m]
@@ -664,9 +680,9 @@ function toCpp(code, from) {
     if (e.k === 'comp' && e.fs.length === 1 && !e.fs[0].c && e.fs[0].it.k === 'op' && e.fs[0].it.n === 'range') { const r = e.fs[0].it, v = e.fs[0].v[0]; let dep = false; walk(e.e, x => { if (x.k === 'id' && x.v === v || x.k === 'op' && /^(input|tok|pop)$/.test(x.n) || x.k === 'call') dep = true; }); if (dep || !(r.a[0].k === 'num' && r.a[0].s === '0' && r.a[2].k === 'num' && r.a[2].s === '1')) return null; const x = e.e; if (isV(ty(x))) { const f = x.k === 'list' ? (x.a.length ? null : '()') : vfill(x, t.e); return f ? '(' + ex(r.a[1]).s + (f === '()' ? '' : ', ' + ct(t.e) + f) + ')' : null; } return '(' + ex(r.a[1]).s + ', ' + cv(x, t.e).s + ')'; }
     return null;
   };
-  const sortS = (n, t, e, R) => { inc.add('algorithm'); if (e.cmp) { const f = lamC(e.cmp, e.l), T1 = isV(t.e) || t.e.k === 'str' ? 'const ' + ct(t.e) + ' &' : ct(t.e) + ' ', vn = k => (e.cmp.v[k].n && !taken.has(e.cmp.v[k].n) ? e.cmp.v[k].n : fresh('xy'[k])), a = vn(0), b = vn(1); const s = f(a, b).s; taken.delete(a); taken.delete(b); return ['sort(' + (R || n + '.begin(), ' + n + '.end()') + ', [](' + T1 + a + ', ' + T1 + b + ') { return ' + s + '; });']; } if (R) { if (e.rev && !(e.rev.k === 'bool' && !e.rev.v)) e = { ...e, rev: null, dn: true }; if (!e.key) return ['sort(' + R + (e.dn ? ', greater<' + ct(t.e) + '>()' : '') + ');']; } const RV = e.rev && !(e.rev.k === 'bool' && !e.rev.v), rv = RV; if (e.rev && e.rev.k !== 'bool') bad('reverse mora biti True ili False', e.l); if (e.js && isN(t.e)) { /* sort() bez usporedbe u JavaScriptu uspoređuje kao tekst */ }if (e.key) { const f = lamC(e.key, e.l), rv = e.dn || RV, T1 = isV(t.e) ? 'const ' + ct(t.e) + ' &' : ct(t.e) + ' ', a = fresh('x'), b = fresh('y'), A = f(a), B = f(b); taken.delete(a); taken.delete(b); return ['sort(' + (R || n + '.begin(), ' + n + '.end()') + ', [](' + T1 + a + ', ' + T1 + b + ') { return ' + W(A, 9) + (rv ? ' > ' : ' < ') + W(B, 10) + '; });']; } return ['sort(' + n + (rv ? '.rbegin(), ' + n + '.rend());' : '.begin(), ' + n + '.end());')]; };
+  const sortS = (n, t, e, R) => { inc.add('algorithm'); if (e.cmp) { const f = lamC(e.cmp, e.l), T1 = isV(t.e) || isT(t.e) || t.e.k === 'str' ? 'const ' + ct(t.e) + ' &' : ct(t.e) + ' ', vn = k => (e.cmp.v[k].n && !taken.has(e.cmp.v[k].n) ? e.cmp.v[k].n : fresh('xy'[k])), a = vn(0), b = vn(1); const s = f(a, b).s; taken.delete(a); taken.delete(b); return ['sort(' + (R || n + '.begin(), ' + n + '.end()') + ', [](' + T1 + a + ', ' + T1 + b + ') { return ' + s + '; });']; } if (R) { if (e.rev && !(e.rev.k === 'bool' && !e.rev.v)) e = { ...e, rev: null, dn: true }; if (!e.key) return ['sort(' + R + (e.dn ? ', greater<' + ct(t.e) + '>()' : '') + ');']; } const RV = e.rev && !(e.rev.k === 'bool' && !e.rev.v), rv = RV; if (e.rev && e.rev.k !== 'bool') bad('reverse mora biti True ili False', e.l); if (e.js && isN(t.e)) { /* sort() bez usporedbe u JavaScriptu uspoređuje kao tekst */ }if (e.key) { const f = lamC(e.key, e.l), rv = e.dn || RV, T1 = isV(t.e) || isT(t.e) ? 'const ' + ct(t.e) + ' &' : ct(t.e) + ' ', a = fresh('x'), b = fresh('y'), kt = (e.key.L || lamOf(e.key)).e, KT = kt && kt.k === 'tup', A = KT || f(a), B = KT || f(b); taken.delete(a); taken.delete(b); if (KT) { const G = kt.a.map(x => lamC({ k: 'lam', v: (e.key.L || lamOf(e.key)).v, e: x }, e.l)).map(g => [g(a), g(b)]), cs = G.map(([p, q], k) => (k < G.length - 1 ? W(p, 9) + ' != ' + W(q, 9) + ' ? ' : '') + W(p, 10) + (rv ? ' > ' : ' < ') + W(q, 10)); return ['sort(' + (R || n + '.begin(), ' + n + '.end()') + ', [](' + T1 + a + ', ' + T1 + b + ') { return ' + cs.join(' : ') + '; });']; } return ['sort(' + (R || n + '.begin(), ' + n + '.end()') + ', [](' + T1 + a + ', ' + T1 + b + ') { return ' + W(A, 9) + (rv ? ' > ' : ' < ') + W(B, 10) + '; });']; } return ['sort(' + n + (rv ? '.rbegin(), ' + n + '.rend());' : '.begin(), ' + n + '.end());')]; };
   // unos unutar izraza: a.append(int(input()))
-  const rd = (e, t, r) => { if (e.k === 'op' && (e.n === 'tok' || e.n === 'input' || /^(int|flt|num)$/.test(e.n) && e.a[0].k === 'op' && e.a[0].n === 'input')) { const n = fresh(t.k === 'str' ? 'tekst' : 'broj'); taken.delete(n); decl(n, t.k === 'str' && ty(e).k !== 'str' ? ty(e) : t, e, r); return n; } return cv(e, t).s; };
+  const rd = (e, t, r) => { if (e.k === 'op' && (e.n === 'tok' || e.n === 'input' || /^(int|flt|num)$/.test(e.n) && e.a[0].k === 'op' && e.a[0].n === 'input')) { const n = fresh(t.k === 'str' ? 'tekst' : 'broj'); taken.delete(n); decl(n, t.k === 'str' && ty(e).k !== 'str' ? ty(e) : t, e, r); return n; } return cvB(e, t).s; };
   const ex = e => {
     const l = e.l;
     switch (e.k) {
@@ -674,8 +690,9 @@ function toCpp(code, from) {
       case 'cond': { const t = ty(e); return R(W(cnd(e.c), 4) + ' ? ' + W(cv(e.a, t), 4) + ' : ' + W(cv(e.b, t), 3), 3); }
       case 'un': if (e.op === '!') return neg(e.a); return R(e.op + W(ex(e.a), 13), 13); case 'inc': return e.pre ? R(e.op + W(ex(e.a), 13), 13) : R(W(ex(e.a), 14) + e.op, 14);
       case 'asg': return R(W(ex(e.a), 13) + ' ' + e.op + ' ' + cv(e.b, ty(e.a)).s, 2);
-      case 'idx': if (JS && ty(e.o) && ty(e.o).k === 'chr') return ex(e.o); return R(W(vl(e.o), 14) + '[' + idxS(e.o, e.i, e.py) + ']', 14);
-      case 'list': { const t = ty(e), u = e.t || t; return R('{' + e.a.map(x => (x.k === 'list' ? ex({ ...x, t: u.e, t0: u.e }).s : isV(u.e) && x.k !== 'id' && x.k !== 'idx' ? hold(x) : cv(x, u.e).s)).join(', ') + '}'); }
+      case 'tup': return cv(e, ty(e));
+      case 'idx': if (isT(ty(e.o))) { const s = /^(id|idx|raw)$/.test(e.o.k) ? ex(e.o).s : hold(e.o, 'par'); return R(tupG(s, ty(e.o), tupI(e.i, ty(e.o), l)), 14); } if (JS && ty(e.o) && ty(e.o).k === 'chr') return ex(e.o); return R(W(vl(e.o), 14) + '[' + idxS(e.o, e.i, e.py) + ']', 14);
+      case 'list': { const t = ty(e), u = e.t || t; return R('{' + e.a.map(x => (x.k === 'list' ? ex({ ...x, t: u.e, t0: u.e }).s : isV(u.e) && x.k !== 'id' && x.k !== 'idx' ? hold(x) : cvB(x, u.e).s)).join(', ') + '}'); }
       case 'comp': return R(hold(e)); case 'fstr': { const P = pieces(e, []); return cat(P, l); }
       case 'call': { const f = e.fn; return R(f.out + '(' + f.ps.map((p, k) => { const x = e.a[k] || e.a.kw && e.a.kw[p.n] || p.d; if (isV(p.v.t)) return hold(x); return cv(x, p.v.t).s; }).join(', ') + ')'); }
       case 'bin': return binE(e); case 'op': return opE(e, e.a, l);
@@ -784,6 +801,7 @@ function toCpp(code, from) {
         if (s.a.k === 'tup' || s.a.k === 'list') {
           const A = s.a.a, B = s.b; if (B.k === 'tup' || B.k === 'list') { if (swapQ(A, B.a)) { inc.add('algorithm'); return ['swap(' + ex(A[0]).s + ', ' + ex(A[1]).s + ');']; } const N = A.map(x => new Set([rootV(x)])); const dep = B.a.some((b, k) => { let r = false; walk(b, x => { if (x.k === 'id') for (let j = 0; j < k; j++) if (N[j].has(x.v)) r = true; }); return r; }); if (dep) { const T1 = B.a.map((b, k) => { const n = fresh('novi'); decl(n, ty(A[k]), b, L); return n; }); A.forEach((x, k) => L.push(...(s.dv && s.dv.has(x.v) ? [ct(x.v.t) + ' '] : ['']).map(z => z + ex(x).s + ' = ' + T1[k] + ';'))); return L; } A.forEach((x, k) => asgS(x, B.a[k], L, s.dv && s.dv.has(x.v))); return L; }
           if (B.k === 'op' && (B.n === 'words' || B.n === 'mapT' || B.n === 'split' || B.n === 'map' && lamOf(B.a[1]).e && /^(int|flt|num|str)$/.test(lamOf(B.a[1]).e.n || ''))) { const w = B.n === 'mapT' || B.n === 'map' ? B.a[0] : B; if (w.k === 'op' && /^(words|split)$/.test(w.n) && w.a[0].k === 'op' && w.a[0].n === 'input' && (w.n === 'words' || w.a[1].v === ' ')) { if (s.dv) { const G = new Map(); s.dv.forEach(v => { const c = ct(v.t); G.set(c, [...(G.get(c) || []), v.out]); }); G.forEach((n, c) => L.push(c + ' ' + n.join(', ') + ';')); } if (w.a[0].a[0]) L.push(...outP(pieces(w.a[0].a[0], []), false, l)); L.push('cin >> ' + A.map(x => ex(x).s).join(' >> ') + ';'); return L; } }
+          if (isT(ty(B))) { const t = ty(B); if (s.dv && A.every((x, k) => x.k === 'id' && s.dv.has(x.v) && same(x.v.t, t.ts[k]))) { const c = ex(B).s; return [...pre.splice(0), 'auto [' + A.map(x => x.v.out).join(', ') + '] = ' + c + ';']; } const h = hold(B, 'par'), z = pre.splice(0); return [...z, ...A.map((x, k) => (s.dv && s.dv.has(x.v) ? ct(x.v.t) + ' ' : '') + ex(x).s + ' = ' + tupG(h, t, k) + ';')]; }
           const P = pre; pre = []; const h = hold(B); L.push(...pre); pre = P; A.forEach((x, k) => L.push((s.dv && s.dv.has(x.v) ? ct(x.v.t) + ' ' : '') + ex(x).s + ' = ' + h + '[' + k + '];')); return L;
         }
         if (s.op === '=') { asgS(s.a, s.b, L, s.dv && s.dv.has(s.a.v)); return L; }
@@ -794,7 +812,7 @@ function toCpp(code, from) {
       }
       case 'expr': if (s.e.k === 'op') return stE(s.e); return stE(s.e);
       case 'del': { const e = s.e; if (e.k === 'idx') return stE(op('popAt', [e.o, e.i], l)); if (e.k === 'op' && e.n === 'slice') { const n = ex(e.a[0]).s; return e.a[2] ? [n + '.erase(' + n + '.begin() + ' + bw(bnd(e.a[0], e.a[1])) + ', ' + n + '.begin() + ' + bw(bnd(e.a[0], e.a[2])) + ');'] : [n + '.resize(' + bnd(e.a[0], e.a[1]) + ');']; } return bad('del se ovdje ne prevodi', l); }
-      case 'return': { if (!s.e) return [cur === M ? 'return 0;' : 'return;']; const t = cur.ret; if (isV(t) && s.e.k !== 'id') { const n = hold(s.e.k === 'list' ? { ...s.e, t, t0: t } : s.e, 'rezultat'); return ['return ' + n + ';']; } if (t.k === 'void') return [...stE(s.e), 'return;']; return ['return ' + cv(s.e, t).s + ';']; }
+      case 'return': { if (!s.e) return [cur === M ? 'return 0;' : 'return;']; const t = cur.ret; if (isV(t) && s.e.k !== 'id') { const n = hold(s.e.k === 'list' ? { ...s.e, t, t0: t } : s.e, 'rezultat'); return ['return ' + n + ';']; } if (t.k === 'void') return [...stE(s.e), 'return;']; if (isT(t) && s.e.k === 'tup') return ['return ' + tupE(s.e, t).s + ';']; return ['return ' + cv(s.e, t).s + ';']; }
       case 'if': { const c = cnd(s.c).s, up = pre; pre = []; L.push(...up, 'if (' + c + ')', ...bod(s.a)); if (s.b && s.b.length) { if (s.b.length === 1 && s.b[0].k === 'if') { const q = st(s.b[0]); const x = q.findIndex(z => /^if \(/.test(z)); lastL = Math.max(lastL, s.b[0].l || 0); if (x === 0) { q[0] = 'else ' + q[0]; L.push(...q); } else L.push('else', '{', ...q.map(z => IN + z), '}'); } else L.push('else', ...bod(s.b)); } return L; }
       case 'while': { if (s.c.k === 'op' && s.c.n === 'more') { const f = s.b[0]; const x = f && (f.k === 'decl' ? f.e : f.k === 'asg' ? f.b : null); if (!x || x.k !== 'op' || !/^(tok|input)$/.test(x.n)) bad('hasNext se prevodi kad je čitanje prva naredba u petlji', l); const t = f.k === 'decl' ? f.v.out : ex(f.a).s; const r = x.n === 'tok' ? 'cin >> ' + t : 'getline(cin, ' + t + ')'; if (f.k === 'decl') L.push(ct(f.v.t) + ' ' + t + ';'); lastL = f.l; return [...L, 'while (' + r + ')', ...bod(s.b.slice(1))]; } const c = cnd(s.c), up = pre; pre = []; if (up.length) return ['while (true)', '{', ...up.map(x => IN + x), IN + 'if (!' + W(c, 13) + ')', IN + IN + 'break;', ...blk(s.b).map(x => IN + x), '}']; return ['while (' + c.s + ')', ...bod(s.b)]; }
       case 'do': { const b = blk(s.b), c = cnd(s.c).s, up = pre; pre = []; return ['do', '{', ...b.map(x => IN + x), ...up.map(x => IN + x), '} while (' + c + ');']; }
@@ -808,7 +826,7 @@ function toCpp(code, from) {
   /* ----- Python: gdje se varijabla deklarira ----- */
   if (PY) for (const f of all) {
     const occ = new Map(); const see = (v, p) => { if (!f.vars.has(v)) return; if (!occ.has(v)) occ.set(v, []); occ.get(v).push(p); };
-    const go = (b, path) => b.forEach((s, k) => { const p = [...path, { b, s }]; heads(s).forEach(e => walk(e, x => { if (x.k === 'id' && x.v) see(x.v, p); })); if (s.k === 'each') s.v.forEach(x => x.v && see(x.v, p)); subB(s).forEach(x => go(x, p)); void k; }); go(f.b, []);
+    const go = (b, path) => b.forEach((s, k) => { const p = [...path, { b, s }]; heads(s).forEach(e => walk(e, x => { if (x.k === 'id' && x.v) see(x.v, p); })); if (s.k === 'each') { const q = x => (x.k === 'tup' ? x.a.forEach(q) : x.v && see(x.v, p)); s.v.forEach(q); } subB(s).forEach(x => go(x, p)); void k; }); go(f.b, []);
     occ.forEach((ps, v) => {
       let d = 0; while (ps.every(p => p[d] && p[d].b === ps[0][d].b) && (d + 1 < Math.min(...ps.map(p => p.length))) && ps.every(p => p[d].s === ps[0][d].s && p[d + 1].b === ps[0][d + 1].b)) d++;
       const at = ps[0].slice(0, d + 1), b = at[d].b, idx = Math.min(...ps.map(p => b.indexOf(p[d].s))); let S = b[idx], B = b; const own = x => (x.k === 'id' ? x.v === v : /^(tup|list)$/.test(x.k) && x.a.some(own)); let use0 = false; if (S.k === 'asg') walk(S.b, x => { if (x.k === 'id' && x.v === v) use0 = true; });
@@ -829,7 +847,7 @@ function toCpp(code, from) {
   cur = M; lastL = Math.max(0, (main[0] || { l: 1 }).l - 1); if (!fns.length) lastL = 0; const mb = blk(main); for (const [k, q] of [...com].sort((x, y) => x[0] - y[0])) if (!comU.has(k) && q.own && k > lastL && PY) { mb.push('// ' + q.t); comU.add(k); }
   const HL = self.ZDyn.sfText([...sfs].filter(n => SFNS.includes(n))); if (/vector</.test(HL)) inc.add('vector'); if (sfs.has('decimale')) inc.add('cstdio');
   const PV = [...prt.values()].map(x => x.L.join('\n'));
-  const ORD = ['iostream', 'iomanip', 'cstdio', 'cstdlib', 'cctype', 'cmath', 'algorithm', 'numeric', 'string', 'vector'];
+  const ORD = ['iostream', 'iomanip', 'cstdio', 'cstdlib', 'cctype', 'cmath', 'algorithm', 'numeric', 'string', 'tuple', 'utility', 'vector'];
   return ORD.filter(x => inc.has(x)).map(x => '#include <' + x + '>').join('\n') + '\nusing namespace std;\n\n' + (G.length ? G.join('\n') + '\n\n' : '') + (HL ? HL + '\n\n' : '') + (PV.length ? PV.join('\n\n') + '\n\n' : '') + (FL.length ? FL.map(x => x.join('\n')).join('\n\n') + '\n\n' : '') + ['int main()', '{', ...mb.map(x => (x ? IN + x : x)), ...(/^return/.test(mb[mb.length - 1] || '') ? [] : [IN + 'return 0;']), '}'].join('\n') + '\n';
 }
 const SFNS = ['velika_slova', 'mala_slova', 'dio', 'nadji', 'bez_razmaka', 'zamijeni', 'broj_pojava', 'pocinje_s', 'zavrsava_s', 'obrnuto', 'podijeli', 'rijeci', 'spoji', 'samo_znamenke', 'samo_slova', 'veliko_slovo', 'malo_slovo', 'decimale'], SFN = new RegExp('^(' + SFNS.join('|') + ')$');

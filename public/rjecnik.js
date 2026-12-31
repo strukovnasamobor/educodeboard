@@ -1567,5 +1567,10 @@ self.ZRj = {
   "operator // s negativnim brojem": "the // operator with a negative number",
   "spajanje znakova u tekst (join)": "joining characters into text (join)",
   "element polja kao referenca u uvjetu petlje ovdje se ne prevodi; pozovi funkciju u zasebnoj naredbi": "an array element passed by reference in a loop condition is not translated here; call the function in a separate statement",
-  "funkcija ¤ ima naziv pomoćne funkcije; preimenuj je": "the function ¤ has the same name as a helper function; rename it"
+  "funkcija ¤ ima naziv pomoćne funkcije; preimenuj je": "the function ¤ has the same name as a helper function; rename it",
+  "n-torke u istoj listi ili varijabli nemaju jednak broj vrijednosti": "tuples in the same list or variable do not have the same number of values",
+  "raspakiranje u petlji se prevodi samo za n-torke": "unpacking in a loop is translated only for tuples",
+  "indeks n-torke mora biti broj manji od broja vrijednosti": "a tuple index must be a number smaller than the number of values",
+  "ispis n-torke s listom se ne prevodi": "printing a tuple that contains a list is not translated",
+  "zip bez lista se ne prevodi": "zip without lists is not translated"
 };

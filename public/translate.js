@@ -5280,7 +5280,7 @@ function translate0(code, from, to, old) {
     if (o) return o.from === to ? o.code : /^(?:c|cpp|pseudo)$/.test(o.from) ? self.ZDyn.translate(o.code, o.from, to) : translate0(o.code, o.from, to);
     // liste promjenjive duljine i funkcije nad tekstom: preko C++-a s vector i string (lst.js)
     if (self.ZLst && !noLst && self.ZLst.uses(code, from)) {
-      let x1; try { const c = self.ZLst.toCpp(code, from), r = to === 'cpp' ? c : self.ZDyn.translate(c, 'cpp', to, c); self.ZDyn.remember(to, r, code, from); return r; }
+      let x1; try { const c = self.ZLst.toCpp(code, from), r = to === 'cpp' ? c : /\b(?:pair|tuple)</.test(c) && self.ZPar ? (d => (to === 'c' ? self.ZPar.left(d) : d))(self.ZDyn.translate(self.ZPar.prep(c, to), 'cpp', to, c)) : self.ZDyn.translate(c, 'cpp', to, c); self.ZDyn.remember(to, r, code, from); return r; }
       catch (x) { x1 = x.lst ? x : new Error(x.dyn ? String(x.message).replace(/\s*\(redak \d+\)\s*$/, '') : 'ovaj zapis liste ili teksta se ne prevodi'); }
       // zapis bez lista promjenjive duljine (parovi, klase): prijašnji put, ali samo kad u prijevodu ne ostane tuđa metoda
       noLst = true; let r; try { r = translate0(code, from, to, old); } catch (y) { throw /nema parove/.test(y.message) ? y : x1; } finally { noLst = false; }
@@ -5289,6 +5289,7 @@ function translate0(code, from, to, old) {
     // širina ispisa: preko C++-a sa setw
     if (to !== 'cpp' && !widB && WIDR[from] && WIDR[from].test(code)) { widB = true; let c = ''; try { c = translate0(code, from, 'cpp'); } catch (x) { /* prijašnji put */ } finally { widB = false; } if (/\bsetw\(/.test(c)) return translate0(c, 'cpp', to); }
     const raw = code; code = strNorm(code, from);
+    if (from === 'pseudo') { const c2 = self.psChars ? self.psChars(code, 'tr') : code; if (self.psChars && self.psChars(code, 'run') !== code || /(?<![\p{L}\p{N}_])za\s+[\p{L}_][\p{L}\p{N}_]*\s*(?:=|:=|←)\s*'/u.test(code)) try { return self.ZDyn.translate(/^(?:js|py)$/.test(to) || !self.psChars ? c2 : self.psChars(code, 'src'), from, to, raw); } catch (x) { if (!x.dyn) throw x; } }
     if (self.ZDyn.uses(code, from)) try { return self.ZDyn.translate(code, from, to, raw); } catch (x) { if (x.dyn && !/\b(?:new|malloc|calloc|realloc|delete|novi)\b/.test(code)) x.message = x.message.replace(' uz dinamičku memoriju', ''); throw x; }
     // C: "a" + f(x) gdje f vraća tekst: stari prevoditelj to ne zna složiti
     if (to === 'c' && from !== 'c') { const ms = stMask(code), F = [...ms.matchAll(/(?:^|\n)[ \t]*(?:(?:public|private|internal|static)[ \t]+)*(?:funkcija[ \t]+)?(?:string|String|znakovi)[ \t]+([\p{L}_][\p{L}\p{N}_]*)[ \t]*\(/gu)].map(x => x[1]); if (F.length && new RegExp('\\([^;\\n]*(?:\\+\\s*(?:' + F.join('|') + ')\\s*\\(|(?<![\\p{L}\\p{N}_])(?:' + F.join('|') + ')\\s*\\([^;()]*\\)\\s*\\+)', 'u').test(ms)) try { return self.ZDyn.translate(code, from, to, raw); } catch (x) { /* prijašnji put */ } }
@@ -5464,5 +5465,5 @@ function usesFiles(lang, code) {
   const m = String(code).replace(lang === 'py' ? /(["'])\1\1[\s\S]*?\1{3}|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#.*/g : /\/\*[\s\S]*?\*\/|\/\/.*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, ' ');
   return lang === 'py' ? /(?<![\w.])open\s*\(/.test(m) && !/\bdef\s+open\b/.test(m) : lang === 'c' || lang === 'cpp' ? /\b(?:[io]?fstream|FILE)\b/.test(m) : lang === 'java' ? /\b(?:File|FileReader|FileWriter|FileInputStream|FileOutputStream|Files)\b|\bnew\s+PrintWriter\s*\(/.test(m.replace(/^\s*import\b.*$/gm, '')) : lang === 'cs' ? /\bFile\s*\.\s*[A-Z]|\b(?:StreamReader|StreamWriter|FileInfo|FileStream)\b/.test(m) : false;
 }
-self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-02c' };
+self.ZTranslate = { translate: ((f, z) => (...a) => { const r = f(...a); return r.includes(z) ? r.split(z).join('\\0') : r; })(self.ZTip ? self.ZPok.wrap(self.ZTip.wrap(translate)) : translate, String.fromCharCode(0)), toJs, c2js, py2js, pyLines, fnSigs, usesFiles, version: '2027-01-02d' };
 })();

@@ -55,7 +55,7 @@ function norm(src, b) {
   const inner = t => t.slice(t.indexOf('<') + 1, t.lastIndexOf('>')), V = new Map(), cut = (a, z, t) => { code = code.slice(0, a) + t + code.slice(z); m = mask(code); };
   for (const x of m.matchAll(/\b(?:pair|tuple)\s*</g)) {
     let d = 0, k = x.index + x[0].length - 1; for (; k < m.length; k++) { if (m[k] === '<') d++; else if (m[k] === '>' && !--d) break; else if (/[;{}()]/.test(m[k])) { k = m.length; } } if (k >= m.length) continue;
-    const t = code.slice(x.index, k + 1); let e = k + 1, dd = 0; for (; e < m.length; e++) { if ('([{'.includes(m[e])) dd++; else if (')]}'.includes(m[e])) { if (--dd < 0) break; } else if (m[e] === ';' && !dd) break; }
+    const t = code.slice(x.index, k + 1); let e = k + 1, dd = 0; for (; e < m.length; e++) { if (m[e] === '{' && !dd && /\)\s*(?:const\s*)?$/.test(m.slice(k, e))) break; if ('([{'.includes(m[e])) dd++; else if (')]}'.includes(m[e])) { if (--dd < 0) break; } else if (m[e] === ';' && !dd) break; }
     const par = m[e] === ')'; let s = k + 1; dd = 0; for (let i = s; i <= e; i++) { if (i < e && '([{'.includes(m[i])) dd++; else if (i < e && ')]}'.includes(m[i])) dd--; if (i === e || m[i] === ',' && !dd) { const y = /^\s*&?\s*(\w+)\s*((?:\[[^\]]*\])*)/.exec(m.slice(s, i)); if (y) V.set(y[1], { t, n: (y[2].match(/\[/g) || []).length }); s = i + 1; if (par) break; } }
   }
   // pair<int, int>{a, b} i pair<int, int>(a, b) kao izraz → make_pair(a, b)
@@ -168,5 +168,5 @@ const f2 = function (code, F, G, ...r) {
   let out = f(src === String(code) ? code : src, F, G, ...r); if (b === 'c' && /\bcase [A-Za-z_]/.test(out)) out = caseC(out); if (b === 'c' && /\bconst char \w+\[/.test(out)) out = strC(out); if (b === 'c' && /^char \*\w+\(/m.test(out)) out = prnC(out); return srt ? out.replace(/sortirajNiz_(?=\s*\()/g, 'sortiraj') : out;
 };
 self.ZTranslate.translate = Object.assign(f2, f0);
-self.ZPar = { flat, temps, norm, up, forget: () => MEM.clear() };
+self.ZPar = { prep: (c, b) => { c = flat(c); if (/^(?:c|pseudo)$/.test(b)) c = temps(c, 'pseudo'); return norm(c, b); }, left, flat, temps, norm, up, forget: () => MEM.clear() };
 })();

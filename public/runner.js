@@ -2856,7 +2856,7 @@ function readsToEnd(lang, code) {
   if (lang === 'cs') return /\bReadToEnd\b|\.\s*Peek\s*\(/.test(s) || (/\bRead(?:Line)?\s*\(/.test(s) && /\bnull\b|\?\?|\?\./.test(s));
   if (lang === 'js') return /\breadFileSync\b|\.\s*on\s*\(/.test(s) || (/\b(?:prompt|input|readline)\s*\(/.test(s) && /\b(?:null|undefined)\b/.test(s));
   if (lang === 'py') return /\bEOFError\b|\bsys\s*\.\s*stdin\b/.test(s);
-  return /\bima_ulaza\s*\(\s*\)|\bima_ulaza\b(?!\s*\()/.test(s);
+  return /\b__ucn\b|(?<!\p{L})učitano\s*\(\s*\)/u.test(s) || /\bima_ulaza\s*\(\s*\)|\bima_ulaza\b(?!\s*\()/.test(s);
 }
 // Enter iza zadnjeg podatka: gdje se čita znak po znak on je dio ulaza, a gdje se čita redak po redak nije novi (prazan) redak
 function needInput(lang, code, input) {

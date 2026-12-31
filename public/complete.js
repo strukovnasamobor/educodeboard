@@ -867,7 +867,7 @@
 
   /* ---------- biblioteka za odabrani prijedlog ----------
      #include, using, import ili require dodaje se na početak programa ako ga još nema */
-  const LX = { cpp: { exception: 'exception', runtime_error: 'stdexcept', logic_error: 'stdexcept', invalid_argument: 'stdexcept', out_of_range: 'stdexcept', domain_error: 'stdexcept', length_error: 'stdexcept', overflow_error: 'stdexcept', underflow_error: 'stdexcept', range_error: 'stdexcept', unique_ptr: 'memory', shared_ptr: 'memory', make_unique: 'memory', make_shared: 'memory', move: 'utility', list: 'list', forward_list: 'forward_list' }, c: { bool: 'stdbool.h' } };
+  const LX = { cpp: { exception: 'exception', runtime_error: 'stdexcept', logic_error: 'stdexcept', invalid_argument: 'stdexcept', out_of_range: 'stdexcept', domain_error: 'stdexcept', length_error: 'stdexcept', overflow_error: 'stdexcept', underflow_error: 'stdexcept', range_error: 'stdexcept', unique_ptr: 'memory', shared_ptr: 'memory', make_unique: 'memory', make_shared: 'memory', move: 'utility', list: 'list', forward_list: 'forward_list', remove: 'algorithm' }, c: { bool: 'stdbool.h' } };
   const PK = {}; // ime → paket ili prostor imena
   for (const [l, p, ns] of [
     ['java', 'java.util', 'ArrayList LinkedList HashMap TreeMap HashSet TreeSet LinkedHashMap LinkedHashSet List Map Set Scanner Random Arrays Collections Stack Queue Deque ArrayDeque PriorityQueue Iterator'], ['java', 'java.io', 'File FileReader FileWriter BufferedReader BufferedWriter PrintWriter IOException FileNotFoundException InputStreamReader FileInputStream FileOutputStream'], ['java', 'java.nio.file', 'Files Paths Path'],
@@ -882,7 +882,7 @@
       for (const n of ids) {
         const h = own(LX[lang], n) ? LX[lang][n] : own(ZLib.of, n) ? ZLib.of[n] : ''; if (!h || lang === 'c' && !ZLib.CN[h] && !/\.h$/.test(h)) continue;
         if (!/^(?:c(?!pp)|math|std)/.test(h) || lang === 'cpp' && !own(ZLib.CN, h)) std = true;
-        if (all || I.has(h) || [...I].some(x => (' ' + (ZLib.H[x] || '') + ' ').includes(' ' + n + ' ')) || n === 'abs' && I.has('cmath') || h === 'exception' && I.has('stdexcept')) continue;
+        if (all || I.has(h) || !own(LX[lang], n) && [...I].some(x => (' ' + (ZLib.H[x] || '') + ' ').includes(' ' + n + ' ')) || n === 'abs' && I.has('cmath') || h === 'exception' && I.has('stdexcept')) continue;
         R.add('#include <' + (lang === 'c' ? ZLib.CN[h] || h : h) + '>');
       }
       if (lang === 'cpp' && std && !/\busing\s+namespace\s+std\b|\bstd\s*::/.test(m)) R.add('using namespace std;');

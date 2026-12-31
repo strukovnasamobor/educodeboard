@@ -83,7 +83,7 @@ const clo = (m, i) => { const o = m[i], c = { '(': ')', '[': ']', '{': '}' }[o];
 const opn = (m, i) => { const c = m[i], o = { ')': '(', ']': '[', '}': '{' }[c]; let d = 0; for (; i >= 0; i--) if (m[i] === c) d++; else if (m[i] === o && !--d) return i; return -1; };
 // argumenti između zagrada: [{ a, b, s }]
 const argsOf = (code, m, o) => { const e = clo(m, o), A = []; if (e < 0) return null; let d = 0, q = o + 1; for (let i = o + 1; i <= e; i++) { const c = m[i]; if (i === e || c === ',' && !d) { let a = q, b = i; while (a < b && /\s/.test(code[a])) a++; while (b > a && /\s/.test(code[b - 1])) b--; if (b > a) A.push({ a, b, s: code.slice(a, b) }); q = i + 1; } else if (/[([{\u0002]/.test(c)) d++; else if (/[)\]}\u0003]/.test(c)) d--; } return { A, e }; };
-const edit = (code, E) => { E.sort((x, y) => x[0] - y[0] || x[1] - y[1]); let r = '', p = 0; for (const [a, b, t] of E) { if (a < p) continue; r += code.slice(p, a) + t; p = b; } return r + code.slice(p); };
+const ordE = (x, y) => x[0] - y[0] || x[1] - y[1] || (y[3] || 0) - (x[3] || 0), edit = (code, E) => { E.sort(ordE); let r = '', p = 0; for (const [a, b, t] of E) { if (a < p) continue; r += code.slice(p, a) + t; p = b; } return r + code.slice(p); };
 const lineOf = (c, i) => c.slice(0, i).split('\n').length;
 
 /* ---------- zapisi brojeva ---------- */
@@ -258,5 +258,5 @@ const psPre = code0 => { const code = psBase(code0); if (!/u[cč]ita(?:j|no)\s*\
 const jl = (x, l, code) => { let n = x.b; while (/[lLuU]/.test(code[n] || '')) n++; x.nu = dec(x, l, code).padEnd(n - x.a); x.b = n; return true; };
 const run = (code, l) => { const F = /^(?:c|cpp|java|cs|pseudo)$/.test(l) && /(?<![\w.])(?:0\d|\d+['_]\d)|0[xXbB][\da-fA-F]+['_]/.test(code) || /^c(?:pp)?$/.test(l) && /\b0[bB][01]/.test(code) || /^(?:java|cs)$/.test(l) && /0[xXbB][\da-fA-F]{8}|0[xXbB][\da-fA-F]+[lLuU]/.test(code) ? nums(code, l).filter(x => l === 'c' || l === 'cpp' ? x.sep || x.B === 2 : l === 'java' || l === 'cs' ? /^0\d/.test(x.t) && !x.fl || x.B !== 10 && (/[lLuU]/.test(code[x.b] || '') || l === 'java' && BigInt(x.v) > 0x7FFFFFFFn) && jl(x, l, code) : /^0\d/.test(x.t) && !x.fl || x.sep) : []; return F.length ? edit(code, F.map(x => [x.a, x.b, x.nu ? x.nu : (x.fl ? x.t.replace(/['_]/g, '') : x.v).padEnd(x.b - x.a)])) : code; };
 const baza = (s, b) => { const t = String(s).trim().replace(b === 16 ? /^([-+]?)0[xX]/ : b === 2 ? /^([-+]?)0[bB]/ : /^([-+]?)0[oO]/, '$1'), n = new RegExp(b === 16 ? '^[-+]?[0-9a-fA-F]+$' : b === 8 ? '^[-+]?[0-7]+$' : '^[-+]?[01]+$').test(t) ? parseInt(t, b) : NaN; if (isNaN(n)) throw new Error('cijeli("' + s + '", ' + b + '): tekst nije broj u toj bazi.'); return n; };
-self.ZObl = { baza, psRd, psPre, run, fmt, fmt1, pSpec, rd, lx, clo, opn, argsOf, edit, lineOf, nums, plainN, putN, SPEC, RSP, H, RH, L0, fail, ID, ind };
+self.ZObl = { baza, psRd, psPre, run, fmt, fmt1, pSpec, rd, lx, clo, opn, argsOf, edit, ordE, lineOf, nums, plainN, putN, SPEC, RSP, H, RH, L0, fail, ID, ind };
 })();

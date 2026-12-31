@@ -1,6 +1,6 @@
 /* Prijevod zapisa brojeva i oblika ispisa i unosa: vidi obl.js. Ovaj omotač je zadnji, oko svih ostalih. */
 (() => {
-const Z = self.ZObl, { lx, clo, opn, argsOf, edit, lineOf, L0, fail, pSpec, fmt } = Z, RSP = Z.RSP, SP = new RegExp(Z.SPEC.source, 'g');
+const Z = self.ZObl, { lx, clo, opn, argsOf, edit, ordE, lineOf, L0, fail, pSpec, fmt } = Z, RSP = Z.RSP, SP = new RegExp(Z.SPEC.source, 'g');
 const X = (s, f) => new RegExp(s, f || 'gu'), NB = '(?<![\\p{L}\\p{N}_$.])', PRIM = /^(?:[\p{L}_][\p{L}\p{N}_]*(?:\.[\p{L}_][\p{L}\p{N}_]*|\([^()]*\)|\[[^\[\]]*\])*)$/u;
 const P = x => (PRIM.test(x) || /^\((?:[^()]|\([^()]*\))*\)$/.test(x) ? x : '(' + x + ')');
 let R = null; // podaci jednog prijevoda: { n, S: Map(naziv → oblik), l, b, neg }
@@ -151,6 +151,11 @@ const rdScanf = (code, l, b) => {
       const C = topSplit(t, m, p, q, ','); if (C.length > 1) { if (!call) return { k: ',', p, q }; [p, q] = C.find(([a, b]) => has(t.slice(a, b))); call = false; continue; }
       const u = t.slice(p, q); if (tern(u)) return { k: '?', p, q }; if (sp(u, '||').length > 1 || sp(u, '&&').length > 1) return { k: '&', p, q };
       const z = p + ZS.exec(u).index; let o = -1; for (let k = p, st = []; k < z; k++) { if (/[([{]/.test(m[k])) st.push(k); else if (/[)\]}]/.test(m[k])) st.pop(); if (k === z - 1) o = st.length ? st[0] : -1; } if (o < 0) return null; call = m[o] === '{' || /(?:\w|\])\s*$/.test(m.slice(0, o)) && !/\breturn\s*$/.test(m.slice(0, o)); p = o + 1; q = clo(m, o); } bad(); };
+  // više čitanja u istom izrazu: svako osim zadnjeg sprema koliko je pročitalo
+  const tmp = n0 => { let n = n0, i = 1; while (X('\\b' + n + '\\b').test(M) || R.fl.has(n)) n = n0 + ++i; R.fl.add(n); return n; };
+  const hoist = t => { if ((t.match(/\bzS\d+\(\)/g) || []).length < 2 || grp(t)) return null; const x = ZS.exec(t), r = mk(H[+x[1]], false), n = tmp('procitano'); R.k = true; return { as: [...r.as, 'int ' + n + ' = ' + nw('n', { g: r.g }) + '();'], t: t.slice(0, x.index) + n + t.slice(x.index + x[0].length) }; };
+  // vrijednost izraza: { as: naredbe prije, c: izraz }
+  const valx = t => { t = strip(t); if (!has(t)) return { as: [], c: t }; const C = sp(t, ','); if (C.length > 1) { const r = valx(C[C.length - 1]); return { as: [...C.slice(0, -1).flatMap(voi), ...r.as], c: r.c }; } const h = hoist(t); if (h) { const r = valx(h.t); return { as: [...h.as, ...r.as], c: r.c }; } if (!grp(t)) return read(t); const n = tmp('izbor'); return { as: ['int ' + n + ' = 0;', ...val(n + ' = ' + t)], c: n }; };
   const read = t => { const L = t.match(/\bzS\d+\(\)/g); if (L.length > 1) bad(); const h = H[+ZS.exec(t)[1]], r = mk(h, false), z = nw('n', { g: r.g }) + '()'; R.k = true; const k = /\(\s*(\w+)\s*=\s*zS\d+\(\)\s*\)/.exec(t); let c = k ? t.slice(0, k.index) + k[1] + t.slice(k.index + k[0].length) : t.replace(ZS, z); if (b !== 'cpp') c = c.replace(/\bEOF\b/g, '-1'); return { as: k ? [...r.as, k[1] + ' = ' + z + ';'] : r.as, c }; };
   // naredba bez vrijednosti
   const voi = t => { t = strip(t).replace(/^\(\s*void\s*\)\s*/, ''); if (!t) return []; if (!has(t)) { const C = sp(t, ','); return C.length > 1 ? C.flatMap(voi) : [t + ';']; }
@@ -158,7 +163,7 @@ const rdScanf = (code, l, b) => {
     if (!asg(t) && !/^return\b/.test(t)) { const T = tern(t); if (T) return ifel(seg(T[0]), voi(T[1]), voi(T[2])); const O = sp(t, '||'); if (O.length > 1) return ifel(seg(O.slice(0, -1).join(' || ')), [], voi(O[O.length - 1])); const A = sp(t, '&&'); if (A.length > 1) return ifel(seg(A.slice(0, -1).join(' && ')), voi(A[A.length - 1]), []); if (/^\d+$/.test(t)) return []; }
     return val(t); };
   const isB = t => { const m = /^(\w+)\s*=[^=]/.exec(t); return m && X('\\bbool\\s[^;(){}]*\\b' + m[1] + '\\b').test(M); };
-  const val = t => { if (!has(t)) return [t + ';']; const g = grp(t); if (!g) { const r = read(t); return [...r.as, r.c + ';']; }
+  const val = t => { if (!has(t)) return [t + ';']; { const h = hoist(t); if (h) return [...h.as, ...val(h.t)]; } const g = grp(t); if (!g) { const r = read(t); return [...r.as, r.c + ';']; }
     const a = t.slice(0, g.p), u = t.slice(g.p, g.q), z = t.slice(g.q), one = x => val(a + (/^\s*$/.test(a) || /[=(,]\s*$/.test(a) || /return\s*$/.test(a) ? (/=$|return$|,$/.test(a) ? ' ' : '') + x : P(x)) + z); if (has(a)) bad();
     if (g.k === ',') { const C = sp(u, ','); return [...C.slice(0, -1).flatMap(voi), ...one(C[C.length - 1])]; } if (g.k === '?') { const T = tern(u); return ifel(seg(T[0]), one(T[1]), one(T[2])); }
     const q = isB(t) ? ['true', 'false'] : ['1', '0']; return ifel(seg(u), one(q[0]), one(q[1])); };
@@ -170,6 +175,7 @@ const rdScanf = (code, l, b) => {
     const T = tern(t); if (T) { const v = flag(), w = x => (/^(?:0|false)$/.test(x) ? [] : /^(?:[1-9]\d*|true)$/.test(x) ? [v + ' = 1;'] : nest(seg(x), [v + ' = 1;'])); const q = seg(T[0]); return [{ as: ['int ' + v + ' = 0;', ...ifel(q, w(T[1]), w(T[2]))], c: v + ' == 1' }]; }
     const O = sp(t, '||'); if (O.length > 1) { const v = flag(), as = ['int ' + v + ' = 0;'], pre = [], L = []; for (const x of O) (!L.length && !has(x) ? pre : L).push(x); if (pre.length) L.unshift(pre.join(' || ')); L.forEach((x, i) => { const t = nest(seg(x), [v + ' = 1;']); as.push(...(i ? ['if (' + v + ' == 0)', '{', ...t, '}'] : t)); }); return [{ as, c: v + ' == 1' }]; }
     const A = sp(t, '&&'); if (A.length > 1) { const L = []; for (const x of A) { if (has(x)) L.push(...seg(x)); else { const z = L[L.length - 1]; if (z) (z.m = z.m || [z.c]).push(x), z.c += ' && ' + x; else L.push({ as: [], c: x }); } } return L; }
+    { const h = hoist(t); if (h) { const Q = seg(h.t); Q[0].as = [...h.as, ...Q[0].as]; return Q; } }
     const g = grp(t); if (!g) return [read(t)];
     const a = t.slice(0, g.p), u = t.slice(g.p, g.q), z = t.slice(g.q); if (has(a)) bad(); const w = x => a + x + z;
     if (g.k === ',') { const C = sp(u, ','), Q = seg(w(C[C.length - 1])); Q[0].as = [...C.slice(0, -1).flatMap(voi), ...Q[0].as]; return Q; }
@@ -185,13 +191,14 @@ const rdScanf = (code, l, b) => {
   for (const h of H) { if (done.has(h)) continue; const ln = lineOf(code, h.a), S = st(h), ID = IDof(h.a);
     if (S) { const { as } = mk(h, true), pc = as, nb = !/[;{}]\s*$/.test(M.slice(0, h.a)) && pc.length > 1 && !/^\s*$/.test(M.slice(0, h.a)); const e = h.e + /^\s*;/.exec(M.slice(h.e))[0].length; E.push([h.a, e, (nb ? '{ ' : '') + as.join(nb ? ' ' : '\n' + ID) + (nb ? ' }' : '')]); continue; }
     // vraćena vrijednost: k = scanf(…); if (scanf(…) != 2); while (scanf(…) == 2)
-    const m = /(?:^|[;{}])\s*((?:int\s+)?\w+\s*=\s*)$/.exec(M.slice(0, h.a)); if (m) { const { g, as } = mk(h, false), z = nw('n', { g }); R.k = true; E.push([h.a - m[1].length, h.e, as.join('\n' + ID) + '\n' + ID + m[1] + z + '()']); continue; }
+    const m = /(?:^|[;{}])\s*((?:int\s+)?\w+\s*=\s*)$/.exec(M.slice(0, h.a)); if (m && /^\s*;/.test(M.slice(h.e)) && !encl(h.a)) { const { g, as } = mk(h, false), z = nw('n', { g }); R.k = true; E.push([h.a - m[1].length, h.e, as.join('\n' + ID) + '\n' + ID + m[1] + z + '()']); continue; }
     cur = ln; const ST = stmt(h.a);
     if (!ST.w) { // naredba s izrazom: k = a ? scanf(…) : 0;
       const e = stEnd(M, ST.a), t = txt(ST.a, e - 1).trim(); inH(ST.a, e).forEach(x => done.add(x)); iniAll(ST.a, e, ST.a); const L = decl(t) || voi(t), I = IDof(ST.a); E.push([ST.a, e, ST.hd ? '{\n' + I + '    ' + L.join('\n' + I + '    ') + '\n' + I + '}' : L.join('\n' + I)]); continue; }
+    if (ST.w === 'switch') { const { a: w, o, c } = ST, e = stEnd(M, c + 1), I = IDof(w); inH(o, c).forEach(x => done.add(x)); iniAll(o, c, w); const r = valx(txt(o + 1, c)), wr = ST.hd; E.push([w, c + 1, (wr ? '{\n' + I : '') + r.as.join('\n' + I) + '\n' + I + 'switch (' + r.c + ')']); if (wr) E.push([e, e, '\n' + I + '}', w]); continue; }
     if (ST.w === 'for') {
-      const { a: w, o, c } = ST, D = topSplit(code, M, o + 1, c, ';').map(([p, q]) => txt(p, q).trim()); if (D.length !== 3) bad(); let [I0, C, S0] = D; inH(o, c).forEach(x => done.add(x)); iniAll(o, c, w);
-      const e = stEnd(M, c + 1), I = IDof(w), J = I + '    ', br = /^\s*\{/.exec(M.slice(c + 1)), em = /^\s*;/.test(M.slice(c + 1)), pr = []; let blk = false; if (!br && /^\s*(?:if|for|while|do)\b/.test(M.slice(c + 1)) && inH(c + 1, e).length) fail('scanf u zaglavlju petlje: tijelo petlje stavi u vitice', ln);
+      const { a: w, o, c } = ST, D = topSplit(code, M, o + 1, c, ';').map(([p, q]) => txt(p, q).trim()); if (D.length !== 3) bad(); let [I0, C, S0] = D; inH(o, c).forEach(x => done.add(x)); iniAll(o, c, w); if (ST.hd || IDof(w).length > 4) for (const x of I0.matchAll(/(?:^|,)\s*(\w+)\s*=(?!=)/g)) ini(x[1], w);
+      const e = stEnd(M, c + 1), I = IDof(w), J = I + '    ', br = /^\s*\{/.exec(M.slice(c + 1)), em = /^\s*;/.test(M.slice(c + 1)), pr = []; let blk = false;
       const vv = t => new Set(msk(t).match(/\b[A-Za-z_]\w*/g) || []), uses = t => { const V = vv(t); for (const z of t.matchAll(/\bzS(\d+)/g)) for (const a of H[+z[1]].A) for (const x of vv(a)) V.add(x); return V; }, dcl = TY.exec(I0), out = () => { if (dcl) { const n = sp(I0.slice(dcl[0].length), ',').map(d => /^\w+/.exec(d)[0]); if (n.some(v => (M.match(X('\\b(?:int|double|float|char|long|short|bool|unsigned)\\s+(?:[^;(){}]*,\\s*)?' + v + '\\b', 'g')) || []).length > 1)) blk = true; pr.push(...decl(I0)); } else pr.push(...voi(I0)); I0 = ''; };
       if (has(I0)) { const A = dcl ? [] : sp(I0, ','), q = A.filter(has), r = A.filter(x => !has(x)); if (r.length && r.every(x => /^\w+\s*=[^=]/.test(x)) && !r.some(x => { const V = vv(x); return q.some(y => [...uses(y)].some(v => V.has(v))); })) { pr.push(...q.flatMap(voi)); I0 = r.join(', '); } else out(); }
       let bk = []; if (has(C)) { const A = sp(C, ',').length > 1 || tern(C) || sp(C, '||').length > 1 || asg(C) ? [C] : sp(C, '&&'), k = A.findIndex(has); bk = brks(seg(A.slice(k).join(' && '))); C = A.slice(0, k).join(' && '); }
@@ -199,25 +206,25 @@ const rdScanf = (code, l, b) => {
       const head = (pr.length ? pr.join('\n' + I) + '\n' + I : '') + (F ? 'for (' + I0 + '; ' + C + '; ' + S0 + ')' : 'while (' + (C || '1') + ')'), wr = blk || ST.hd && pr.length, H0 = (wr ? '{\n' + I : '') + head;
       if (S0 && !F) { let T = M.slice(c + 1, e), y; const lp = /(?<![\w.])(?:for|while|do)(?!\w)/g; while ((y = lp.exec(T))) { const e = stEnd(T, y.index); T = T.slice(0, y.index) + ' '.repeat(e - y.index) + T.slice(e); lp.lastIndex = e; } for (const x of T.matchAll(/\bcontinue\s*;/g)) E.push([c + 1 + x.index, c + 1 + x.index + x[0].length, '{ ' + tl().join(' ') + ' continue; }']); }
       const dead = /(?:[;{}]|^)\s*(?:break|continue|return\b[^;{}]*)\s*;\s*\}?\s*$/.test(M.slice(c + 1, e)), t2 = dead ? [] : tl(), en = wr ? '\n' + I + '}' : '';
-      if (br) { E.push([w, c + 1 + br[0].length, H0 + br[0] + (bk.length ? '\n' + J + bk.join('\n' + J) : '')]); if (t2.length) E.push([e - 1, e - 1, '    ' + t2.join('\n' + J) + '\n' + I]); if (en) E.push([e, e, en]); }
+      if (br) { E.push([w, c + 1 + br[0].length, H0 + br[0] + (bk.length ? '\n' + J + bk.join('\n' + J) : '')]); if (t2.length) E.push([e - 1, e - 1, '    ' + t2.join('\n' + J) + '\n' + I, w]); if (en) E.push([e, e, en, w]); }
       else if (em) E.push([w, e, H0 + '\n' + I + '{\n' + J + [...bk, ...t2].join('\n' + J) + '\n' + I + '}' + en]);
-      else E.push([w, c + 1, H0 + '\n' + I + '{' + (bk.length ? '\n' + J + bk.join('\n' + J) : '')], [e, e, (t2.length ? '\n' + J + t2.join('\n' + J) : '') + '\n' + I + '}' + en]); continue; }
+      else E.push([w, c + 1, H0 + '\n' + I + '{' + (bk.length ? '\n' + J + bk.join('\n' + J) : '')], [e, e, (t2.length ? '\n' + J + t2.join('\n' + J) : '') + '\n' + I + '}' + en, w]); continue; }
     // if, while i do-while: zagrada uvjeta u kojoj je scanf
     const o = ST.o, cm = /\b(if|while)\s*$/.exec(M.slice(0, o)); if (!cm) bad();
     const c = clo(M, o), w = cm.index, I2 = ID + '    '; inH(o, c).forEach(x => done.add(x)); const Q = segs(o + 1, c); if (Q.length > 1 || /^uvjet/.test(Q[0].c)) inH(o, c).forEach(x => x.A.forEach(a => ini(lv(a, 'd', ln), o))); const dw = cm[1] === 'while' ? doOf(M, w) : null;
     if (cm[1] === 'if') {
       const e = stEnd(M, w), t = stEnd(M, c + 1), els = t < e, wr = !/(?:[;{}]|^)\s*$/.test(M.slice(0, w)); let L, n = 0;
       if (Q.length === 1) L = [...Q[0].as, 'if (' + Q[0].c + ')']; else if (els) { const v = flag(); L = ['int ' + v + ' = 0;', ...nest(Q, [v + ' = 1;']), 'if (' + v + ' == 1)']; } else { L = []; Q.forEach((q, i) => { L.push(...q.as, 'if (' + q.c + ')'); if (i < Q.length - 1) { L.push('{'); n++; } }); }
-      E.push([w, c + 1, (wr ? '{\n' + ID : '') + L.join('\n' + ID)]); n += wr; if (n) E.push([e, e, ('\n' + ID + '}').repeat(n)]); continue; }
+      E.push([w, c + 1, (wr ? '{\n' + ID : '') + L.join('\n' + ID)]); n += wr; if (n) E.push([e, e, ('\n' + ID + '}').repeat(n), w]); continue; }
     if (dw) {
       let T = M.slice(dw.a + 2, dw.e), y; const lp = /(?<![\w.])(?:for|while|do)(?!\w)/g; while ((y = lp.exec(T))) { const e = stEnd(T, y.index); T = T.slice(0, y.index) + ' '.repeat(e - y.index) + T.slice(e); lp.lastIndex = e; } const bl = /^\s*\{/.test(M.slice(dw.a + 2)), ct = /\bcontinue\b/.test(T);
       if (ct) { // continue mora stići do učitavanja: od drugog prolaza uvjet se provjerava na početku
         let v = 'prvi', i = 1; while (X('\\b' + v + '\\b').test(M) || R.fl.has(v)) v = 'prvi' + ++i; R.fl.add(v); const o1 = M.indexOf('{', dw.a), wr = !/(?:[;{}]|^)\s*$/.test(M.slice(0, dw.a)), hd = (wr ? '{\n' + ID : '') + 'int ' + v + ' = 1;\n' + ID + 'while (1)\n' + ID + '{\n' + I2 + ['if (' + v + ' == 0)', '{', ...brks(Q), '}', v + ' = 0;'].join('\n' + I2); const f = c + 1 + /^\s*;/.exec(M.slice(c + 1))[0].length;
-        if (bl) E.push([dw.a, o1 + 1, hd], [dw.e, f, wr ? '\n' + ID + '}' : '']); else E.push([dw.a, dw.a + 2, hd], [dw.e, f, '\n' + ID + '}' + (wr ? '\n' + ID + '}' : '')]); continue; }
-      const one = Q.length === 1 && !/^uvjet\d* == 1$/.test(Q[0].c), B = one ? Q[0].as : brks(Q); E.push([o + 1, c, one ? Q[0].c : '1']); if (bl) E.push([dw.e - 1, dw.e - 1, '    ' + B.join('\n' + I2) + '\n' + ID]); else E.push([dw.a + 2, dw.a + 2, ' {'], [dw.e, dw.e, '\n' + I2 + B.join('\n' + I2) + '\n' + ID + '}']); continue; }
+        if (bl) E.push([dw.a, o1 + 1, hd], [dw.e, f, wr ? '\n' + ID + '}' : '']); else E.push([dw.a, dw.a + 2, hd], [dw.e, f, '\n' + ID + '}' + (wr ? '\n' + ID + '}' : ''), dw.a]); continue; }
+      const one = Q.length === 1 && !/^uvjet\d* == 1$/.test(Q[0].c), B = one ? Q[0].as : brks(Q); E.push([o + 1, c, one ? Q[0].c : '1']); if (bl) E.push([dw.e - 1, dw.e - 1, '    ' + B.join('\n' + I2) + '\n' + ID, dw.a]); else E.push([dw.a + 2, dw.a + 2, ' {'], [dw.e, dw.e, '\n' + I2 + B.join('\n' + I2) + '\n' + ID + '}', dw.a]); continue; }
     const pre = 'while (1)' + (M.slice(c + 1).match(/^\s*\n\s*\{/) ? '\n' + ID : ' ') + '{\n' + I2 + brks(Q).join('\n' + I2), br = /^\s*\{/.exec(M.slice(c + 1));
-    if (br) E.push([w, c + 1 + br[0].length, pre]); else { const e = stEnd(M, c + 1), em = /^\s*;/.test(M.slice(c + 1)); if (em) E.push([w, e, pre + '\n' + ID + '}']); else E.push([w, c + 1, pre], [e, e, '\n' + ID + '}']); } }
-  E.sort((x, y) => x[0] - y[0] || x[1] - y[1]).reduce((p, x) => { if (x[0] < p) fail('scanf unutar ovog izraza se ne prevodi', lineOf(code, x[0])); return x[1]; }, 0);
+    if (br) E.push([w, c + 1 + br[0].length, pre]); else { const e = stEnd(M, c + 1), em = /^\s*;/.test(M.slice(c + 1)); if (em) E.push([w, e, pre + '\n' + ID + '}']); else E.push([w, c + 1, pre], [e, e, '\n' + ID + '}', w]); } }
+  E.sort(ordE).reduce((p, x) => { if (x[0] < p) fail('scanf unutar ovog izraza se ne prevodi', lineOf(code, x[0])); return x[1]; }, 0);
   let r = edit(code, E); if (/\bstrcpy\s*\(/.test(r) && !/<c?string(?:\.h)?>/.test(r)) r = (l === 'c' ? '#include <string.h>\n' : '#include <cstring>\n') + r; return r; };
 
 /* ---------- pisanje: zfa1(x) → zapis ciljnog jezika ---------- */

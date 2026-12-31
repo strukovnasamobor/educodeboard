@@ -369,9 +369,20 @@
     if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (state) place(); });
     return box;
   }
+  // podudaranje naziva l s upisanim q: [skupina 0–3, broj slova, mjesta slova] ili null
+  // 2: najduži niz zaredom (više od pola upisanog), 3: što više upisanih slova bilo gdje (barem dvije trećine)
+  function match(l, q) {
+    const n = q.length, k = l.indexOf(q), R = (a, m) => Array.from({ length: m }, (_, i) => a + i); if (!k) return [0, n, R(0, n)]; if (k > 0) return [1, n, R(k, n)];
+    if (n < 2) return null;
+    let b = 0, at = 0; for (let i = 0; i < n; i++) for (let m = b + 1; i + m <= n; m++) { const p = l.indexOf(q.slice(i, i + m)); if (p < 0) break; b = m; at = p; }
+    if (b > n / 2 && b > 1) return [2, b, R(at, b)];
+    const U = []; for (const c of q) { let p = l.indexOf(c); while (p >= 0 && U.includes(p)) p = l.indexOf(c, p + 1); if (p >= 0) U.push(p); }
+    return U.length >= Math.max(2, Math.ceil(n * 2 / 3)) ? [3, U.length, U] : null;
+  }
   // upisana je cijela riječ (npr. ime varijable), a označen je predložak drugog naziva koji nije biran strelicama: Enter je novi redak
   function whole() {
-    const it = state.items[state.sel]; if (state.nav || !it || !/^predložak/.test(it.kind) || it.label === state.prefix) return false;
+    const it = state.items[state.sel]; if (!state.nav && state.weak[state.sel]) return true; // samo nalikuje upisanom
+    if (state.nav || !it || !/^predložak/.test(it.kind) || it.label === state.prefix) return false;
     return state.items.some(x => !x.snip && x.text === state.prefix && !after(x, state.lang).trim());
   }
   function hide() { if (box) box.hidden = true; state = null; }
@@ -397,8 +408,8 @@
     const { items, sel, prefix, mode } = state;
     const np = norm(prefix);
     box.querySelector('.zl').innerHTML = items.map((it, i) => {
-      const lab = it.label, k = norm(lab).indexOf(np);
-      const hl = k >= 0 && np ? esc(lab.slice(0, k)) + '<b>' + esc(lab.slice(k, k + prefix.length)) + '</b>' + esc(lab.slice(k + prefix.length)) : esc(lab);
+      const lab = it.label;
+      const mt = np && match(norm(lab), np), on = new Set(mt ? mt[2] : []), hl = [...lab].length === lab.length ? lab.replace(/[\s\S]/g, (c, k) => (on.has(k) ? '\u0001' + c + '\u0002' : c)).replace(/\u0002\u0001/g, '').split(/([\u0001\u0002])/).map(x => (x === '\u0001' ? '<b>' : x === '\u0002' ? '</b>' : esc(x))).join('') : esc(lab);
       const st = it.cls || styleOf(it.snip ? it.text.split('\n')[0].replace(/\?/g, 'x') : lab, mode);
       return '<div class="zi' + (i === sel ? ' on' : '') + (it.ctor ? ' zc' : '') + '" role="option"' + (i === sel ? ' aria-selected="true"' : '') + '><span class="zn ' + st + '">' + hl + '</span><span class="zk">' + esc(TR(kindT(it.kind, state.lang))) + '</span></div>';
     }).join('');
@@ -682,7 +693,7 @@
       for (const h of I) for (const n of (ZLib.H[h] || '').split(' ')) if (n && !byName.has(n)) push({ label: n, kind: (LK[n] || (bi.get(n)) || (/^[A-Z][A-Z_\d]+$/.test(n) ? 'konstanta' : h === 'iostream' ? v('manipulator') : f('…'))) + ' · <' + hn(h) + '>', text: n, li: true }, 1.5);
       const done = new Set(list.filter(x => x.li).map(x => x.label)); BIS = done;
     } else BIS = null;
-    for (const [n, k] of BI[lang] || []) if (!BIS || !BIS.has(n)) if (!byName.has(n)) push({ label: n, kind: k, text: n, bi: true }, k === cl ? 0.5 : 2);
+    for (const [n, k] of BI[lang] || []) if (!BIS || !BIS.has(n)) if (!byName.has(n)) push({ label: n, kind: k, text: n, bi: true }, k === cl && !/^(?:exception|invalid_argument|out_of_range|bad_\w+)$|(?:_error|Error|Exception)$/.test(n) ? 0.5 : 2);
     for (const o of OPW[lang] || []) push({ label: o, kind: OP, text: o, opw: true, cls: lang === 'ps' ? 'cm-operator-word' : '' }, 3);
     if (lang === 'ps' && !inFn) push({ label: 'početak … kraj', kind: 'predložak: main', text: 'početak\n    ?\nkraj', snip: true }, 1);
     return list;
@@ -705,29 +716,28 @@
     // ovdje se piše novo ime (varijabla, funkcija, parametar): bez prijedloga
     if (ctx.kind === 'word' && !multi && newName(cm.getLine(cm.getCursor().line).slice(0, ctx.ch), lang)) return hide();
     const np = norm(ctx.word), stmt0 = /(?:^|[;{})])\s*$/.test(cm.getLine(cm.getCursor().line).slice(0, ctx.ch));
+    // redoslijed: počinju upisanim slovima, sadrže ih zaredom, imaju što duži niz zaredom, imaju što više tih slova;
+    // u svakoj skupini najprije predlošci, zatim ostalo. x = [skupina, podudaranje, točnost, prijedlog]
     const scored = [];
     for (const it of all) {
-      const nl = norm(it.label);
-      let s;
-      if (ctx.kind !== 'word') s = nl.startsWith(np) ? 0 : nl.includes(np) ? 1 : -2;
-      else s = nl === np ? -1 : nl.startsWith(np) ? 0 : np.length >= 2 && nl.includes(np) ? 1 : -2;
+      const nl = norm(it.label), m = match(nl, np), tpl = /^predložak/.test(it.kind); if (!m) continue;
+      let s = nl === np ? -1 : 0;
       // cout << … << endl prvi je prijedlog na početku naredbe
-      if (it.label === 'cout endl' && ctx.kind === 'word' && s >= 0) { if (np === 'cout') s = -1.5; else if (stmt0) it.grp = 0.3; }
+      if (it.label === 'cout endl' && ctx.kind === 'word' && m[0] < 2) { if (np === 'cout') s = -1.5; else if (stmt0) it.grp = 0.3; }
       // točno upisan naziv klase na početku retka u klasi: konstruktor
-      if (it.kind === 'predložak: konstruktor' && s === 0 && nl.replace(/\(.*/s, '') === np) s = -1.5;
-      if (s >= -2 + 0.5) scored.push([s, it]);
+      if (it.kind === 'predložak: konstruktor' && m[0] === 0 && nl.replace(/\(.*/s, '') === np) s = -1.5;
+      scored.push([m[0] * 2 + (tpl ? 0 : 1), -m[1], s, it]);
     }
-    scored.sort((a, b) => a[0] - b[0] || (a[1].grp || 0) - (b[1].grp || 0) || a[1].label.length - b[1].label.length || a[1].label.localeCompare(b[1].label));
-    // predlošci su uvijek na vrhu, a prvi je označen (točno upisanu riječ pri Enteru čuva whole)
-    const tpl = x => /^predložak/.test(x[1].kind), sorted = [...scored.filter(tpl), ...scored.filter(x => !tpl(x))];
-    const items = sorted.map(x => x[1]).slice(0, 40);
+    scored.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (a[3].grp || 0) - (b[3].grp || 0) || a[3].label.length - b[3].label.length || a[3].label.localeCompare(b[3].label));
+    // riječ je već cijela upisana: bez prijedloga koji joj samo nalikuju
+    const lim = np.length < 2 ? 2 : 4, full = scored.some(x => x[2] < 0 && !x[3].snip), list = (full ? scored.filter(x => x[0] < lim) : scored).slice(0, 40), items = list.map(x => x[3]);
     if (!items.length || (items.length === 1 && items[0].label === ctx.word && !items[0].snip)) return hide();
     if (eng) { cm = real; ctx.ch = cm.getCursor().ch - ctx.word.length; }
     const keep = state && state.nav && state.cm === cm && state.items[state.sel] ? state.items[state.sel].label : null;
     let sel = keep ? items.findIndex(x => x.label === keep) : 0;
     if (sel < 0 || force) sel = 0;
     const nav = !!(state && state.cm === cm && state.nav && !force);
-    state = { nav, cm, lang, items, sel, prefix: ctx.word, from: { line: cm.getCursor().line, ch: ctx.ch }, kind: ctx.kind, mode: cm.getOption('mode') };
+    state = { nav, cm, lang, items, sel, weak: list.map(x => x[0] >= lim), prefix: ctx.word, from: { line: cm.getCursor().line, ch: ctx.ch }, kind: ctx.kind, mode: cm.getOption('mode') };
     render();
   }
 

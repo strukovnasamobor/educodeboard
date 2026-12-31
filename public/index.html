@@ -1591,8 +1591,10 @@ function unwrapSnippet(lang, code) {
   return code;
 }
 // ~ : isječak iz inline koda postaje cijeli program (include, main, klasa …), uredno uvučen
-function completeProgram(lang, code) {
-  if (lang === 'ps' && ZDvoj.on) return inHr(h => completeProgram(lang, h), code);
+// uz isječak se dodaju i biblioteke koje mu trebaju, a nisu napisane
+function completeProgram(lang, code) { return ZComplete.withLibs(lang, completeProgram0(lang, code)); }
+function completeProgram0(lang, code) {
+  if (lang === 'ps' && ZDvoj.on) return inHr(h => completeProgram0(lang, h), code);
   code = code.replace(/\s+$/, '');
   const ind = (t, n) => t.split('\n').map(l => (l.trim() ? ' '.repeat(n) + l : '')).join('\n');
   const bare = code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/.*$/gm, '""');
@@ -1672,7 +1674,12 @@ function completeProgram(lang, code) {
   }
   return code;
 }
+// biblioteke koje isječku trebaju dodaju se samo programu koji se izvodi (u inline kodu se ne vide)
 function wrapInline(lang, code) {
+  const r = wrapInline0(lang, code), L = lang === 'cs' ? [] : ZComplete.missing(lang, r.code); if (!L.length) return r;
+  return { code: L.join('\n') + '\n' + r.code, shift: r.shift + L.length };
+}
+function wrapInline0(lang, code) {
   // funkcije ostaju izvan maina; main počinje u retku prve naredbe (brojevi redaka se ne mijenjaju)
   const F = (lang === 'c' || lang === 'cpp' || lang === 'java') && !/\bmain\s*\(/.test(code) && !/\bclass\s+\w/.test(code) ? inlineFns(code) : null;
   if (F) {

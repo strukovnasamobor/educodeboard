@@ -897,6 +897,22 @@
     }
     return [...R];
   }
+  // retci biblioteka koji nedostaju cijelom programu (inline kod: pri pokretanju skriveno, pri pretvorbi u blok vidljivo)
+  function missing(lang, code) {
+    if (!/^(?:c|cpp|java|cs|js|py)$/.test(lang)) return [];
+    const m = maskSrc(code, lang === 'py').replace(/"[^"\n]*"|'[^'\n]*'/g, '""').replace(/^[ \t]*(?:#(?!\s*define)|import\b|from\b|using\b).*$/gm, ''), ds = new Set();
+    try { for (const d of declsOf(lang, code)) ds.add(d.label); } catch (e) { }
+    return needLibs(lang, [...new Set([...m.matchAll(/(?<![\w$.]|->\s*)[A-Za-z_]\w*/g)].map(x => x[0]))].filter(n => !ds.has(n)), code);
+  }
+  // mjesto za nove retke: iza zadnjeg istovrsnog retka, inače na početak
+  function libAt(lang, ls) {
+    const re = lang === 'c' || lang === 'cpp' ? /^\s*#\s*include\b/ : lang === 'cs' ? /^\s*using\s+[\w.]+\s*;/ : lang === 'js' ? /^\s*(?:const|let|var)\s.*\brequire\s*\(|^\s*import\s/ : /^(?:import|from)\s/;
+    let at = 0, any = false; ls.forEach((l, i) => { if (re.test(l)) { at = i + 1; any = true; } });
+    if (!any && lang === 'java' && /^\s*package\s/.test(ls[0] || '')) at = 1;
+    return { at, any };
+  }
+  const libTx = (L, any, nx) => { const u = L.filter(x => /^using namespace/.test(x)), T = [...L.filter(x => !u.includes(x)), ...u]; if ((!any || u.length) && (nx || '').trim()) T.push(''); return T; };
+  function withLibs(lang, code) { const L = missing(lang, code); if (!L.length) return code; const ls = code.split('\n'), { at, any } = libAt(lang, ls); ls.splice(at, 0, ...libTx(L, any, ls[at])); return ls.join('\n'); }
   function libsFor(cm, lang, it, before) {
     const w = cm.getWrapperElement(), cb = w.closest('.cb'); if (w.closest('.il') || cb && cb._tr || !(it.snip || it.bi || it.li || state0mem(it, before))) return [];
     const src = cm.getValue(), ds = new Set(); try { for (const d of declsOf(lang, src)) ds.add(d.label); } catch (e) { }
@@ -905,11 +921,7 @@
   }
   function addLibs(cm, lang, it, before) {
     const L = libsFor(cm, lang, it, before); if (!L.length) return;
-    // iza zadnjeg istovrsnog retka, inače na početak
-    const re = lang === 'c' || lang === 'cpp' ? /^\s*#\s*include\b/ : lang === 'cs' ? /^\s*using\s+[\w.]+\s*;/ : lang === 'js' ? /^\s*(?:const|let|var)\s.*\brequire\s*\(|^\s*import\s/ : /^(?:import|from)\s/;
-    let at = 0, any = false; for (let i = 0; i < cm.lineCount(); i++) if (re.test(cm.getLine(i))) { at = i + 1; any = true; }
-    if (!any && lang === 'java' && /^\s*package\s/.test(cm.getLine(0))) at = 1;
-    const u = L.filter(x => /^using namespace/.test(x)), inc = L.filter(x => !u.includes(x)), T = [...inc, ...u]; if ((!any || u.length) && (cm.getLine(at) || '').trim()) T.push('');
+    const { at, any } = libAt(lang, cm.getValue().split('\n')), T = libTx(L, any, cm.getLine(at));
     const top = cm.getScrollInfo().top; cm.replaceRange(T.join('\n') + '\n', { line: at, ch: 0 }, { line: at, ch: 0 }, '+zbsnip');
     cm.scrollTo(null, top + T.length * cm.defaultTextHeight()); cm.scrollIntoView(null);
     if (state && state.cm === cm) { state.from.line += T.length; place(); }
@@ -1271,5 +1283,5 @@
     cm.on('blur', c => { if (state && state.cm === c) hide(); });
   }
 
-  window.ZComplete = { popTop, insideFn, newName, attach, fixLine, finishLine, formatCode, needsSemi, classAt, ctorHead, snippets, declsOf, hide, isOpen: () => !!state && box && !box.hidden };
+  window.ZComplete = { popTop, missing, withLibs, insideFn, newName, attach, fixLine, finishLine, formatCode, needsSemi, classAt, ctorHead, snippets, declsOf, hide, isOpen: () => !!state && box && !box.hidden };
 })();

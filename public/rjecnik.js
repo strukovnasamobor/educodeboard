@@ -1547,5 +1547,8 @@ self.ZRj = {
   "ovakva usporedba pokazivača ¤ ne prevodi se u ovaj jezik": "this kind of comparison of the pointer ¤ is not translated into this language",
   "petlja po polju pokazivača na retke ne prevodi se": "a loop over an array of row pointers is not translated",
   "promjena varijable unutar indeksa polja pokazivača ¤ ne prevodi se": "changing a variable inside the index of the pointer array ¤ is not translated",
-  "ovakav argument za polje pokazivača ¤ ne prevodi se": "this kind of argument for the pointer array ¤ is not translated"
+  "ovakav argument za polje pokazivača ¤ ne prevodi se": "this kind of argument for the pointer array ¤ is not translated",
+  "polje pokazivača na retke s tri ili više dimenzija ne prevodi se (¤)": "an array of row pointers with three or more dimensions cannot be translated (¤)",
+  "ovakav indeks polja pokazivača na retke ne prevodi se": "this kind of index in an array of row pointers cannot be translated",
+  "dva polja pokazivača na retke istog imena ne prevode se (¤)": "two arrays of row pointers with the same name cannot be translated (¤)"
 };

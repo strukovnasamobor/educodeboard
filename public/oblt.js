@@ -372,3 +372,46 @@ const tr = function (code, F, G, ...r) {
   } finally { R = null; } };
 self.ZTranslate.translate = Object.assign(tr, f0);
 })();
+/* ---------- konstante π i e ----------
+   M_PI (C, C++) = Math.PI (Java, C#, JavaScript) = math.pi (Python) = PI (pseudokod). Prevodi se kao decimalni broj,
+   a u prijevodu se taj broj zamjenjuje nazivom konstante u ciljnom jeziku. */
+(() => {
+const T = self.ZTranslate; if (!T) return;
+const f0 = T.translate, L0 = l => (l === 'ps' ? 'pseudo' : l), PI = '3.141592653589793', EE = '2.718281828459045', MEM = new Map(), nrm = s => String(s).replace(/\s+$/, '');
+const fg = self.ZKlase && self.ZKlase.forget; if (fg) self.ZKlase.forget = () => { fg(); MEM.clear(); };
+const NM = { c: ['M_PI', 'M_E'], cpp: ['M_PI', 'M_E'], java: ['Math.PI', 'Math.E'], cs: ['Math.PI', 'Math.E'], js: ['Math.PI', 'Math.E'], py: ['math.pi', 'math.e'], pseudo: ['PI', null] };
+const HAS = /\bM_(?:PI|E)\b|\bMath\s*\.\s*(?:PI|E)\b|\bmath\s*\.\s*(?:pi|e)\b|\bimport\b.*\b(?:pi|e|\*)|\bPI\b/;
+// zamjena imena izvan komentara i teksta; izrazi u f-nizovima, $-nizovima i `${ }` također su kod
+function swap(s, l, pairs) {
+  const RE = pairs.map(([r, t]) => [new RegExp('(?<![\\p{L}\\p{N}_.$])' + r + '(?![\\p{L}\\p{N}_(])', 'gu'), t]), put = x => { for (const [r, t] of RE) x = x.replace(r, (m, ...a) => (/^\s*=(?!=)/.test(a[a.length - 1].slice(a[a.length - 2] + m.length)) ? m : t)); return x; };
+  const py = l === 'py', Q = py ? /#.*|([A-Za-z]{0,2})("{3}[\s\S]*?(?:"{3}|$)|'{3}[\s\S]*?(?:'{3}|$)|"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)/g : /\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|([$@]{0,2})("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|`(?:[^`\\]|\\.)*`?)/g;
+  let o = '', p = 0; for (const m of s.matchAll(Q)) {
+    let t = m[0]; if (m[2] && (py ? /f/i.test(m[1]) : l === 'cs' ? m[1].includes('$') : l === 'js' && m[2][0] === '`')) t = t.replace(l === 'js' ? /\$\{[^{}]*\}/g : /\{[^{}]*\}/g, x => x[0] === '$' ? '${' + put(x.slice(2)) : '{' + put(x.slice(1)));
+    o += put(s.slice(p, m.index)) + t; p = m.index + m[0].length;
+  }
+  return o + put(s.slice(p));
+}
+const esc = s => s.replace(/\./g, '\\s*\\.\\s*');
+const tr = function (c0, F, G, ...r) {
+  const a = L0(F), b = L0(G); if (a === b || !NM[a] || !NM[b]) return f0(c0, F, G, ...r);
+  const src = String(c0), old = MEM.get(b + '\u0001' + a + '\u0001' + nrm(src)); if (old !== undefined) return old;
+  if (!HAS.test(src) || src.includes(PI) || src.includes(EE)) return f0(c0, F, G, ...r);
+  let s = a === 'java' && self.ZSImp ? self.ZSImp(src) : src; const P = [[esc(NM[a][0]), PI]]; if (NM[a][1]) P.push([esc(NM[a][1]), EE]);
+  if ((a === 'c' || a === 'cpp' || a === 'pseudo') && new RegExp('#\\s*define\\s+' + NM[a][0] + '\\b|\\b' + NM[a][0] + '\\s*(?:=(?!=)|←)').test(s)) return f0(c0, F, G, ...r);
+  if (a === 'py') for (const m of s.matchAll(/^[ \t]*from\s+math\s+import\s+(.+)$/gm)) for (const [n, v] of [['pi', PI], ['e', EE]]) {
+    const x = m[1].replace(/#.*|[()]/g, '').split(',').map(q => q.trim()); for (const q of x) { const w = new RegExp('^' + n + '(?:\\s+as\\s+(\\w+))?$').exec(q); const k = w ? w[1] || n : q === '*' && n === 'pi' ? n : ''; if (k && !new RegExp('^\\s*' + k + '\\s*=(?!=)', 'm').test(s)) P.push([k, v]); }
+  }
+  const im = []; if (a === 'py') s = s.replace(/^[ \t]*(?:from|import)\b.*$/gm, m => { im.push(m); return '\u0002' + (im.length - 1) + '\u0002'; });
+  let c = swap(s, a, P); if (a === 'py') c = c.replace(/\u0002(\d+)\u0002/g, (m, i) => im[+i]); if (c === src) return f0(c0, F, G, ...r);
+  let out = f0(c, F, G, ...r); if (typeof out !== 'string') return out;
+  const has = out.includes(PI) || NM[b][1] && out.includes(EE); out = out.split(PI).join(NM[b][0]); if (NM[b][1]) out = out.split(EE).join(NM[b][1]);
+  if (has) {
+    const ls = out.split('\n'), C = b === 'c' || b === 'cpp';
+    if (C && !/#\s*include\s*<(?:cmath|math\.h|bits\/stdc\+\+\.h)>/.test(out)) { let k = 0; ls.forEach((l, i) => { if (/^\s*#\s*include\b/.test(l)) k = i + 1; }); ls.splice(k, 0, '#include <' + (b === 'c' ? 'math.h' : 'cmath') + '>'); }
+    if (b === 'py' && !/^[ \t]*import\s[^\n]*\bmath\b/m.test(out)) { const k = ls.findIndex(l => l.trim()), y = /^(?:import|from)\s/.test(ls[k] || ''); ls.splice(Math.max(k, 0), 0, 'import math', ...(y ? [] : [''])); }
+    out = ls.join('\n');
+  }
+  if (MEM.size > 200) MEM.clear(); MEM.set(a + '\u0001' + b + '\u0001' + nrm(out), src); return out;
+};
+T.translate = Object.assign(tr, f0);
+})();

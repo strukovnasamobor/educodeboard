@@ -158,7 +158,7 @@ const handle = async e => {
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang; PSX = lang === 'pseudo';
   const SRC0 = IZS = code;
   if (lang === 'java' && typeof code === 'string') code = self.ZSImp(code);
-  if (lang === 'cpp' && typeof code === 'string' && self.ZRjr.has(code)) code = self.ZRjr.app(code);
+  if (lang === 'cpp' && typeof code === 'string' && self.ZRjr.has(code)) code = self.ZRjr.app(code); if (lang === 'cpp' && !e.data.check && typeof code === 'string') code = self.ZRjr.veze(code);
   if (typeof code === 'string') { code = self.ZObl.run(code, lang); if (lang === 'pseudo') code = self.ZObl.psPre(code); }
   { let z = null; try { if (lang === 'pseudo' && self.ZMapR.has(code)) { const q = self.ZMapR.run(code); if (!e.data.check) code = q; } UPV = lang === 'cpp' && self.ZUpt.has(code); if (lang === 'cpp') code = self.ZUpt.prep(self.ZRed.prep(self.ZLam.prep(code)), self.ZIzn.has(code, lang) || e.data.check); z = self.ZIzn.run(code, lang); } catch (x) { if (!x || !x.izn) throw x;
       const m = String(x.message).replace(/ \(redak (\d+)\)$/, ''), l = +(/ \(redak (\d+)\)$/.exec(x.message) || [0, 1])[1], M = m[0].toUpperCase() + m.slice(1) + '.';
@@ -1027,7 +1027,7 @@ function cppVec(code) { code = tupVec(code);
   for (const h of m.matchAll(/\b(\w+)\s*\(([^;{}()]*)\)\s*(?:const\s*)?[{;]/g)) { const ps = h[2].split(',').map(p => (/^\s*(?:const\s+)?(__zbv\d+)c?\b\s*&?\s*\w*/.exec(p) || [])[1] || null); if (ps.some(Boolean) && !fP[h[1]]) fP[h[1]] = ps; }
   for (const f in fP) for (let from = 0; ; ) { const re = new RegExp('(?<![\\w.])' + f + '\\s*\\(', 'g'); re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1; from = o; const c = close(o); if (c < 0) continue; const ps = split(o + 1, c); for (let i = ps.length - 1; i >= 0; i--) { const s = ws(ps[i][0]); if (fP[f][i] && m[s] === '{') cut(s, close(s) + 1, IL(fP[f][i]) + br(s + 1, close(s)).trim() + ')'); } }
   // v.push_back({…}), v.insert(it, {…}), m[i].push_back({…})
-  if (V.length) for (let from = 0; ; ) { const re = /\.\s*(push_back|push|insert|insert_after|assign|push_front|resize|emplace_back|emplace|insert_or_assign|find|count|erase|at)\s*\(/g; re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1; from = o; const c = close(o); if (c > 0 && /\{/.test(m.slice(o, c))) cut(o + 1, c, br(o + 1, c)); }
+  if (V.length) for (let from = 0; ; ) { const re = /\.\s*(push_back|push|insert|insert_after|assign|push_front|resize|emplace_back|emplace|insert_or_assign|find|count|contains|lower_bound|upper_bound|equal_range|erase|at)\s*\(/g; re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1; from = o; const c = close(o); if (c > 0 && /\{/.test(m.slice(o, c))) cut(o + 1, c, br(o + 1, c)); }
   for (let from = 0; ; ) { const re = /\b(?:max|min)\s*\(\s*\{/g; re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1, c = close(o); from = o; if (c < 0) continue; cut(o, c + 1, '__zbbr(' + code.slice(o + 1, c) + ')'); }
   // v[i] = {a, b};  v.back() = {…};  o.p = {…};  (par, n-torka ili struktura): tip određuje lijeva strana
   if (V.length || hasB) for (let from = 0; ; ) {

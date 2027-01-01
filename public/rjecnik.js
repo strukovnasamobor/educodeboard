@@ -1618,5 +1618,7 @@ self.ZRj = {
   "insert s iteratorima": "insert with iterators",
   "find kao iterator": "find as an iterator",
   "erase s iteratorom": "erase with an iterator",
-  "n-torka od više od dva člana": "tuple of more than two members"
+  "n-torka od više od dva člana": "tuple of more than two members",
+  "iterator nakon izmjene skupa": "an iterator after the set has changed",
+  "rbegin kao iterator": "rbegin as an iterator"
 };

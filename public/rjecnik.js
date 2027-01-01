@@ -1620,5 +1620,8 @@ self.ZRj = {
   "erase s iteratorom": "erase with an iterator",
   "n-torka od više od dva člana": "tuple of more than two members",
   "iterator nakon izmjene skupa": "an iterator after the set has changed",
-  "rbegin kao iterator": "rbegin as an iterator"
+  "rbegin kao iterator": "rbegin as an iterator",
+  "rezultat naredbe insert na ovom mjestu": "the result of insert in this place",
+  "ovakva uporaba rezultata naredbe insert": "this use of the result of insert",
+  "ova izmjena skupa uz iterator": "this change of the set while an iterator is in use"
 };

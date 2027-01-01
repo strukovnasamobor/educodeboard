@@ -158,7 +158,7 @@ const handle = async e => {
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang; PSX = lang === 'pseudo';
   const SRC0 = IZS = code;
   if (lang === 'java' && typeof code === 'string') code = self.ZSImp(code);
-  if (lang === 'cpp' && typeof code === 'string' && self.ZRjr.has(code)) code = self.ZRjr.app(code); if (lang === 'cpp' && !e.data.check && typeof code === 'string') code = self.ZRjr.veze(code);
+  if (lang === 'cpp' && typeof code === 'string' && self.ZRjr.has(code)) code = self.ZRjr.app(code); if (lang === 'cpp' && typeof code === 'string') code = self.ZRjr.veze(code, e.data.check);
   if (typeof code === 'string') { code = self.ZObl.run(code, lang); if (lang === 'pseudo') code = self.ZObl.psPre(code); }
   { let z = null; try { if (lang === 'pseudo' && self.ZMapR.has(code)) { const q = self.ZMapR.run(code); if (!e.data.check) code = q; } UPV = lang === 'cpp' && self.ZUpt.has(code); if (lang === 'cpp') code = self.ZUpt.prep(self.ZRed.prep(self.ZLam.prep(code)), self.ZIzn.has(code, lang) || e.data.check); z = self.ZIzn.run(code, lang); } catch (x) { if (!x || !x.izn) throw x;
       const m = String(x.message).replace(/ \(redak (\d+)\)$/, ''), l = +(/ \(redak (\d+)\)$/.exec(x.message) || [0, 1])[1], M = m[0].toUpperCase() + m.slice(1) + '.';
@@ -945,6 +945,8 @@ function cppVec(code) { code = tupVec(code);
     if (!d) { const show = el.replace(VRE, z => V.find(q => q.name === z).text); V.push(d = { name: '__zbv' + V.length, el, n, l, ds, cf, ad: /queue$|^stack$/.test(kind), text: kind + '<' + show + (n !== null ? ', ' + n : '') + (ds || cf ? ', vector<' + show + '>, ' + (cf || 'greater<' + show + '>') : '') + '>' }); }
     return d.name;
   };
+  // predložak s pokazivačem: V() → NULL
+  for (let x; (x = /(?<=[,({=]\s*)\w+\s*\*\s*\(\s*\)/.exec(m)); ) cut(x.index, x.index + x[0].length, '(' + x[0].replace(/\s*\(\s*\)$/, '') + ')NULL');
   for (let from = 0; ; ) {
     const re = RC('\\b(#)\\s*<', 'g'); re.lastIndex = from; const x = re.exec(m); if (!x) break;
     if (/#\s*include\s*$/.test(m.slice(Math.max(0, x.index - 20), x.index))) { from = x.index + x[0].length; continue; }
@@ -1058,7 +1060,7 @@ function cppVec(code) { code = tupVec(code);
   // m.begin()->first → (*m.begin()).first
   if (V.some(q => q.mp !== undefined)) for (let x; (x = /(?:\.|->)\s*(?:c?r?begin|find|lower_bound|upper_bound)\s*\(/g, [...m.matchAll(x)].find(y => { let d = 0, k = y.index + y[0].length - 1; for (; k < m.length; k++) { if (m[k] === '(') d++; else if (m[k] === ')' && !--d) break; } const w = /^\s*->/.exec(m.slice(k + 1)); if (!w) return false; let i = y.index; for (;;) { while (i > 0 && /[)\]]/.test(m[i - 1])) { let e = 0; for (i--; i >= 0; i--) { if (')]'.includes(m[i])) e++; else if ('(['.includes(m[i]) && !--e) break; } } while (i > 0 && /[\w$]/.test(m[i - 1])) i--; if (m[i - 1] === '.') i--; else if (m.slice(i - 2, i) === '->') i -= 2; else break; } cut(k + 1, k + 1 + w[0].length, ').'); cut(i, i, '(*'); return true; })); ) ;
   // it->first i kad nema struktura
-  if (!/\bstruct\b/.test(m) && /->\s*(?:first|second|size|push_back|begin|end|length)\b/.test(m)) for (let x; (x = /\b(\w+)\s*->\s*(?=\w)/.exec(m)); ) cut(x.index, x.index + x[0].length, '(*' + x[1] + ').');
+  if (!/\bstruct\b/.test(m) && /->\s*(?:first|second|size|push_back|begin|end|length)\b/.test(m)) for (let x; (x = /(?<![\w.>])((?:\w+\s*\.\s*)*\w+)\s*->\s*(?=\w)/.exec(m)); ) cut(x.index, x.index + x[0].length, '(*' + x[1] + ').');
   self.__zbVecNeed = V.length > 0 || /\b__zb(?:n|br)\b/.test(m);
   return code;
 }

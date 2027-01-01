@@ -506,7 +506,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end}
 kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid #3a4048;border-bottom-width:2px;border-radius:5px;background:#1d2126;color:var(--ink);font:500 13px "JetBrains Mono",ui-monospace,monospace;text-align:center}
 .danger{background:var(--bad)!important;color:#1a0505;border:0!important;font-weight:700}
 #toast{width:max-content;max-width:calc(100vw - 16px);position:fixed;z-index:80;left:50%;bottom:20px;transform:translateX(-50%);background:#24292f;border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;box-shadow:0 8px 24px #0008}
-#toast.on{display:flex}
+#toast.on{display:flex}#toast,#inst,#upd{touch-action:none}
 #toast button{border:0;background:transparent;color:var(--acc);font-weight:700;height:36px;padding:0 10px}
 
 /* svijetli način rada */
@@ -4496,11 +4496,33 @@ function convertMarked(ta) {
 function toast(msg, undo, ms = 6000) {
   const hd = document.querySelector('dialog[open]') || document.body; if ($('#toast').parentNode !== hd) hd.append($('#toast')); // iznad otvorenog dijaloga
   $('#toastText').textContent = msg; undoFn = undo; $('#toastUndo').hidden = !undo; if (undo) setUndo(undo);
-  $('#toast').classList.add('on');
+  $('#toast').classList.add('on'); if (!$('#toast')._out) $('#toast').style.translate = $('#toast').style.opacity = '';
   clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), ms);
 }
 $('#toastX').addEventListener('click', () => { clearTimeout(toastT); $('#toast').classList.remove('on'); });
 $('#toastUndo').addEventListener('click', () => { if (undoFn) undoFn(); undoFn = null; $('#toast').classList.remove('on'); });
+// poruka se uklanja i povlačenjem prsta lijevo, desno ili dolje (isto kao gumb X)
+(() => {
+  let el = null, id = 0, x = 0, y = 0, t = 0, ax = '', d = 0, no = 0;
+  const box = e => e.target.closest && e.target.closest('#toast,#inst,#upd'), clear = b => { b.style.translate = b.style.opacity = b.style.transition = ''; };
+  document.addEventListener('pointerdown', e => { const b = box(e); if (!b || el || e.pointerType === 'mouse' || b._out) return; el = b; id = e.pointerId; x = e.clientX; y = e.clientY; t = e.timeStamp; ax = ''; d = 0; }, true);
+  document.addEventListener('pointermove', e => {
+    if (!el || e.pointerId !== id) return; const dx = e.clientX - x, dy = e.clientY - y;
+    if (!ax) { if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return; ax = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y'; try { el.setPointerCapture(id); } catch {} el.style.transition = 'none'; }
+    d = ax === 'x' ? dx : Math.max(0, dy); el.style.translate = ax === 'x' ? d + 'px' : '0 ' + d + 'px'; el.style.opacity = Math.max(.25, 1 - Math.abs(d) / (ax === 'x' ? 320 : 120));
+  }, true);
+  const end = e => {
+    if (!el || e.pointerId !== id) return; const b = el, a = ax; el = null; if (!a) return; no = Date.now();
+    const v = Math.abs(d) / Math.max(1, e.timeStamp - t), ok = e.type === 'pointerup' && (Math.abs(d) > (a === 'x' ? Math.min(110, b.offsetWidth * .35) : 32) || v > .5 && Math.abs(d) > 20);
+    b.style.transition = 'translate .16s ease-out, opacity .16s ease-out';
+    if (!ok) { b.style.translate = '0px'; b.style.opacity = 1; setTimeout(() => { if (el !== b && !b._out) clear(b); }, 180); return; }
+    b._out = true; b.style.translate = a === 'x' ? Math.sign(d) * innerWidth + 'px' : '0 ' + (b.offsetHeight + 60) + 'px'; b.style.opacity = 0;
+    setTimeout(() => { b._out = false; const c = b.querySelector('.nx'); if (c) c.click(); clear(b); }, 170);
+  };
+  document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
+  // povlačenje koje je počelo na gumbu nije klik
+  document.addEventListener('click', e => { if (e.isTrusted && Date.now() - no < 350 && box(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
+})();
 
 // razmak između redaka i blokova: kursor pokazuje da klik stvara novi redak
 const insL = document.createElement('div'); insL.id = 'insL'; insL.hidden = true; document.body.append(insL);

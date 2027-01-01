@@ -157,6 +157,7 @@ const handle = async e => {
   let { code, input } = e.data;
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang; PSX = lang === 'pseudo';
   const SRC0 = IZS = code;
+  if (lang === 'java' && typeof code === 'string') code = self.ZSImp(code);
   if (typeof code === 'string') { code = self.ZObl.run(code, lang); if (lang === 'pseudo') code = self.ZObl.psPre(code); }
   { let z = null; try { if (lang === 'pseudo' && self.ZMapR.has(code)) { const q = self.ZMapR.run(code); if (!e.data.check) code = q; } UPV = lang === 'cpp' && self.ZUpt.has(code); if (lang === 'cpp') code = self.ZUpt.prep(self.ZRed.prep(self.ZLam.prep(code)), self.ZIzn.has(code, lang) || e.data.check); z = self.ZIzn.run(code, lang); } catch (x) { if (!x || !x.izn) throw x;
       const m = String(x.message).replace(/ \(redak (\d+)\)$/, ''), l = +(/ \(redak (\d+)\)$/.exec(x.message) || [0, 1])[1], M = m[0].toUpperCase() + m.slice(1) + '.';

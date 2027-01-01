@@ -697,6 +697,7 @@
       if (ctx.word.length > 1) { const w = norm(ctx.word); for (const n in ZLib.of) if (norm(n).startsWith(w) && !done.has(n) && !bi.has(n) && (!C || ZLib.CN[ZLib.of[n]])) li(ZLib.of[n], n, 2.5); }
     } else BIS = null;
     for (const [n, k] of BI[lang] || []) if (!BIS || !BIS.has(n)) if (!byName.has(n)) push({ label: n, kind: k, text: n, bi: true }, k === cl && !/^(?:exception|invalid_argument|out_of_range|bad_\w+)$|(?:_error|Error|Exception)$/.test(n) ? 0.5 : 2);
+    if (lang === 'py' && ctx.kind === 'word' && ctx.word.length > 1) for (const mod in FR.py) for (const n of W(FR.py[mod])) if (!byName.has(n) && mod !== 'dataclasses') push({ label: n, kind: /^(?:pi|tau|inf)$/.test(n) ? 'konstanta · ' + mod : f(FRA[n] || (n === 'random' ? '' : '…')) + ' · ' + mod, text: n === 'random' ? 'random()' : n, bi: true }, 2.5);
     if (lang === 'py') for (const n of ['math', 'random']) if (!byName.has(n)) push({ label: n, kind: LIB, text: n, bi: true, mod: true }, 2);
     for (const o of OPW[lang] || []) push({ label: o, kind: OP, text: o, opw: true, cls: lang === 'ps' ? 'cm-operator-word' : '' }, 3);
     if (lang === 'ps' && !inFn) push({ label: 'početak … kraj', kind: 'predložak: main', text: 'početak\n    ?\nkraj', snip: true }, 1);
@@ -897,12 +898,59 @@
     }
     return [...R];
   }
-  // retci biblioteka koji nedostaju cijelom programu (inline kod: pri pokretanju skriveno, pri pretvorbi u blok vidljivo)
-  function missing(lang, code) {
-    if (!/^(?:c|cpp|java|cs|js|py)$/.test(lang)) return [];
-    const m = maskSrc(code, lang === 'py').replace(/"[^"\n]*"|'[^'\n]*'/g, '""').replace(/^[ \t]*(?:#(?!\s*define)|import\b|from\b|using\b).*$/gm, ''), ds = new Set();
+  /* ---------- funkcije bez naziva modula: sqrt(x) → from math import sqrt ---------- */
+  const FR = {
+    py: { math: 'sqrt floor ceil fabs sin cos tan asin acos atan atan2 log log2 log10 exp gcd lcm factorial hypot degrees radians trunc isqrt comb perm prod pi tau inf', random: 'randint random choice choices shuffle uniform randrange sample seed', time: 'sleep perf_counter', collections: 'Counter defaultdict deque namedtuple OrderedDict', itertools: 'permutations combinations product accumulate', functools: 'reduce cmp_to_key', copy: 'deepcopy', statistics: 'mean median', dataclasses: 'dataclass' },
+    java: { 'java.lang.Math': 'sqrt pow abs max min floor ceil round random sin cos tan asin acos atan atan2 log log10 exp hypot cbrt toRadians toDegrees PI' },
+    js: { fs: 'readFileSync writeFileSync appendFileSync existsSync unlinkSync renameSync copyFileSync openSync writeSync closeSync statSync' }
+  };
+  const FRA = { sqrt: 'x', floor: 'x', ceil: 'x', fabs: 'x', sin: 'x', cos: 'x', tan: 'x', log: 'x', log10: 'x', log2: 'x', exp: 'x', factorial: 'n', gcd: 'a, b', lcm: 'a, b', hypot: 'a, b', randint: 'a, b', choice: 'lista', shuffle: 'lista', uniform: 'a, b', randrange: 'n', sample: 'lista, n', sleep: 's', radians: 'x', degrees: 'x', deepcopy: 'x', permutations: 'lista', combinations: 'lista, n', isqrt: 'n' };
+  // kod bez komentara i nizova; u f-nizovima Pythona ostaju izrazi u { }
+  const bareSrc = (code, lang) => lang === 'py' ? code.replace(/#.*|([A-Za-z]*)("{3}[\s\S]*?(?:"{3}|$)|'{3}[\s\S]*?(?:'{3}|$)|"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)/g, (m, p) => (p !== undefined && /f/i.test(p) ? m.replace(/\{\{|\}\}/g, '  ').replace(/(^|\})[^{]*(?=\{|$)/g, x => x.replace(/[^\n]/g, ' ')) : m.replace(/[^\n]/g, ' '))) : maskSrc(code, false).replace(/"[^"\n]*"|'[^'\n]*'/g, x => ' '.repeat(x.length));
+  // korištene, a neuvezene funkcije: [[modul, [imena]], …]
+  function froms(lang, code) {
+    if (!FR[lang]) return [];
+    const m = bareSrc(code, lang), IM = lang === 'js' ? /^.*(?:\brequire\b|\bimport\b).*$/gm : /^[ \t]*(?:import|from)\b.*(?:\([^)]*\))?/gm, im = (m.match(IM) || []).join('\n'), b = m.replace(IM, ''), ds = new Set(), R = [];
     try { for (const d of declsOf(lang, code)) ds.add(d.label); } catch (e) { }
-    return needLibs(lang, [...new Set([...m.matchAll(/(?<![\w$.]|->\s*)[A-Za-z_]\w*/g)].map(x => x[0]))].filter(n => !ds.has(n)), code);
+    for (const mod in FR[lang]) {
+      const M = mod.replace(/\./g, '\\.'); if (lang !== 'js' && new RegExp(lang === 'py' ? 'from\\s+' + M + '\\s+import\\s*\\*' : 'static\\s+' + M + '\\.\\*').test(im)) continue;
+      const N = W(FR[lang][mod]).filter(n => {
+        const con = /^(?:pi|tau|inf|PI)$/.test(n); if (ds.has(n) && !(n === 'random' && !con && !new RegExp('\\brandom\\s*=(?!=)|\\bdef\\s+random\\b').test(b))) return false;
+        if (lang === 'py' ? new RegExp('\\bimport\\b[^\\n]*\\b' + n + '\\b').test(im.split('\n').filter(l => /^\s*from\b/.test(l) || / as /.test(l)).join('\n')) : new RegExp('\\b' + n + '\\b').test(im)) return false;
+        if (lang === 'java' && new RegExp('\\b(?!return\\b|new\\b|else\\b)[\\w>\\]]+\\s+' + n + '\\s*\\([^()]*\\)\\s*(?:throws[^{;]*)?[{;]').test(b)) return false;
+        return new RegExp((n === 'dataclass' ? '@\\s*' : '(?<![\\w$.@]|\\.\\s|\\b(?:def|class|function)\\s)') + n + (n === 'dataclass' ? '\\b' : con ? '(?![\\w$]|\\s*(?:=(?!=)|\\())' : '\\s*\\(')).test(b);
+      });
+      if (N.length) R.push([mod, N]);
+    }
+    return R;
+  }
+  const fromLines = (lang, [mod, N]) => lang === 'py' ? ['from ' + mod + ' import ' + N.join(', ')] : lang === 'js' ? ['const { ' + N.join(', ') + " } = require('" + mod + "');"] : N.map(n => 'import static ' + mod + '.' + n + ';');
+  // kod s dodanim uvozom: u postojeći redak istog modula ili u novi redak
+  function withFroms(lang, code) {
+    const R = froms(lang, code); if (!R.length) return code;
+    const ls = code.split('\n'), nw = [];
+    for (const r of R) {
+      const re = lang === 'py' ? new RegExp('^(from\\s+' + r[0] + '\\s+import\\s+\\w[\\w, ]*?)(\\s*(?:#.*)?)$') : lang === 'js' ? new RegExp('^(\\s*(?:const|let|var)\\s*\\{[^}]*?)(\\s*\\}\\s*=\\s*require\\s*\\(\\s*["\']' + r[0] + '["\'].*)$') : null, i = re ? ls.findIndex(l => re.test(l)) : -1;
+      if (i >= 0) ls[i] = ls[i].replace(re, (m, a, b) => a + ', ' + r[1].join(', ') + b); else nw.push(...fromLines(lang, r));
+    }
+    if (nw.length) { const { at, any } = libAt(lang, ls); ls.splice(at, 0, ...libTx(nw, any, ls[at])); }
+    return ls.join('\n');
+  }
+  function addFroms(cm, lang) {
+    const w = cm.getWrapperElement(), cb = w.closest('.cb'); if (!FR[lang] || w.closest('.il') || cb && cb._tr || cm.getOption('readOnly')) return;
+    const a = cm.getValue(), b = withFroms(lang, a); if (a === b) return;
+    let p = 0, q = 0; while (a[p] === b[p]) p++; while (q < a.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+    const top = cm.getScrollInfo().top, n = cm.lineCount();
+    cm.replaceRange(b.slice(p, b.length - q), cm.posFromIndex(p), cm.posFromIndex(a.length - q), '+zbsnip');
+    cm.scrollTo(null, top + (cm.lineCount() - n) * cm.defaultTextHeight()); if (cm.hasFocus()) cm.scrollIntoView(null);
+  }
+  // retci biblioteka koji nedostaju cijelom programu (inline kod: pri pokretanju skriveno, pri pretvorbi u blok vidljivo)
+  function missing(lang, code, fr) {
+    if (!/^(?:c|cpp|java|cs|js|py)$/.test(lang)) return [];
+    const m = bareSrc(code, lang).replace(/^[ \t]*(?:#(?!\s*define)|import\b|from\b|using\b).*$/gm, ''), ds = new Set();
+    try { for (const d of declsOf(lang, code)) ds.add(d.label); } catch (e) { }
+    const L = needLibs(lang, [...new Set([...m.matchAll(lang === 'py' ? /(?<![\w.])[A-Za-z_]\w*(?=\s*\.)/g : /(?<![\w$.]|->\s*)[A-Za-z_]\w*/g)].map(x => x[0]))].filter(n => !ds.has(n)), code);
+    return fr ? [...L, ...froms(lang, code).flatMap(r => fromLines(lang, r))] : L;
   }
   // mjesto za nove retke: iza zadnjeg istovrsnog retka, inače na početak
   function libAt(lang, ls) {
@@ -912,11 +960,13 @@
     return { at, any };
   }
   const libTx = (L, any, nx) => { const u = L.filter(x => /^using namespace/.test(x)), T = [...L.filter(x => !u.includes(x)), ...u]; if ((!any || u.length) && (nx || '').trim()) T.push(''); return T; };
-  function withLibs(lang, code) { const L = missing(lang, code); if (!L.length) return code; const ls = code.split('\n'), { at, any } = libAt(lang, ls); ls.splice(at, 0, ...libTx(L, any, ls[at])); return ls.join('\n'); }
+  function withLibs(lang, code) { return withFroms(lang, withLibs0(lang, code)); }
+  function withLibs0(lang, code) { const L = missing(lang, code); if (!L.length) return code; const ls = code.split('\n'), { at, any } = libAt(lang, ls); ls.splice(at, 0, ...libTx(L, any, ls[at])); return ls.join('\n'); }
   function libsFor(cm, lang, it, before) {
     const w = cm.getWrapperElement(), cb = w.closest('.cb'); if (w.closest('.il') || cb && cb._tr || !(it.snip || it.bi || it.li || state0mem(it, before))) return [];
     const src = cm.getValue(), ds = new Set(); try { for (const d of declsOf(lang, src)) ds.add(d.label); } catch (e) { }
-    const rv = /([A-Za-z_]\w*)\s*\.\s*$/.exec(before), t = it.text.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+    const rv = /([A-Za-z_]\w*)\s*\.\s*$/.exec(before); if (lang === 'py' && !rv && !it.mod) return [];
+    const t = it.text.replace(/"(?:[^"\\]|\\.)*"/g, '""');
     const ids = [...new Set([...(rv ? [rv[1]] : []), ...(rv ? [] : [...t.matchAll(/(?<![\w.])[A-Za-z_]\w*/g)].map(x => x[0]))])].filter(n => !ds.has(n)); return needLibs(lang, ids, src);
   }
   function addLibs(cm, lang, it, before) {
@@ -930,7 +980,7 @@
   const state0mem = (it, before) => /[A-Za-z_]\w*\s*\.\s*$/.test(before);
   function accept(cm) {
     const it = { ...state.items[state.sel] }, lang = state.lang, before = cm.getLine(state.from.line).slice(0, state.from.ch);
-    accept0(cm); if (lang !== 'ps' && !it.lib && !it.ctor && it.arrow === undefined) addLibs(cm, lang, it, before);
+    accept0(cm); if (lang !== 'ps' && !it.lib && !it.ctor && it.arrow === undefined) { addLibs(cm, lang, it, before); addFroms(cm, lang); }
   }
   function accept0(cm) {
     const it = state.items[state.sel], from = state.from, to = cm.getCursor(), state0lang = state.lang;
@@ -1241,9 +1291,9 @@
       Esc: c => { if (!state || state.cm !== c || box.hidden) return CodeMirror.Pass; hide(); },
       // Enter prihvaća prijedlog kao i Tab; kad je riječ već cijela upisana, prelazi u novi redak
       Enter: c => {
-        if (!state || state.cm !== c || box.hidden) { tplEnd(c); return CodeMirror.Pass; }
+        if (!state || state.cm !== c || box.hidden) { tplEnd(c); setTimeout(() => addFroms(c, getLang()), 0); return CodeMirror.Pass; }
         const it = state.items[state.sel];
-        if (!it || whole() || (!it.snip && it.text.trim() === state.prefix && !after(it, state.lang).trim()) || (it.kind === CMT && it.text.trim() === state.prefix)) { hide(); tplEnd(c); return CodeMirror.Pass; }
+        if (!it || whole() || (!it.snip && it.text.trim() === state.prefix && !after(it, state.lang).trim()) || (it.kind === CMT && it.text.trim() === state.prefix)) { hide(); tplEnd(c); setTimeout(() => addFroms(c, getLang()), 0); return CodeMirror.Pass; }
         accept(c);
       }
     });
@@ -1283,5 +1333,5 @@
     cm.on('blur', c => { if (state && state.cm === c) hide(); });
   }
 
-  window.ZComplete = { popTop, missing, withLibs, insideFn, newName, attach, fixLine, finishLine, formatCode, needsSemi, classAt, ctorHead, snippets, declsOf, hide, isOpen: () => !!state && box && !box.hidden };
+  window.ZComplete = { popTop, missing, withLibs, addFroms, insideFn, newName, attach, fixLine, finishLine, formatCode, needsSemi, classAt, ctorHead, snippets, declsOf, hide, isOpen: () => !!state && box && !box.hidden };
 })();

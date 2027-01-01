@@ -639,7 +639,7 @@ html:fullscreen body.e1 :is(.fx,.ifx) .o{display:none!important}html:fullscreen 
 #ebad{margin:auto;padding:20px;max-width:480px;text-align:center;font-size:16px}#ebad a{display:block;margin-top:8px;color:var(--acc)}
 #shDlg .shh{margin:8px 0 0;font-size:13.5px;line-height:1.4;color:var(--mut)}
 </style>
-<script>addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__bip = e; dispatchEvent(new Event('zbbip')); });</script>
+<script>addEventListener('beforeinstallprompt', e => e.preventDefault()); // bez ponude preglednika za instalaciju stranice</script>
 <script>{ const m = /^#e(?:=|%3D)\d([ld])/i.exec(location.hash); window.__emb = m && m[1]; if (m) { document.documentElement.classList.add('emb'); if (m[1] === 'l') document.documentElement.classList.add('light'); } }
 try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) === 'light') document.documentElement.classList.add('light'); } catch {}</script>
 </head>
@@ -838,7 +838,7 @@ const tok = (st, s0) => {
     lineComment: '//'
   };
 });
-const PH = '';
+const PH = 'Piši ovdje. Za kod upiši znak: @\u00a0blok\u00a0koda, %\u00a0kod u\u00a0tekstu';
 const KEY = 'zboard:v1:';
 
 // ugrađeni prikaz (iframe): EMB je { kind: 'p' ploča | 'c' blok | 'i' inline, n: naziv }; ništa se ne sprema na uređaj
@@ -1040,7 +1040,7 @@ function makeText(v = '', bold, und) {
 function undoTo(ta, pos) {
   const snap = serialize(), i = [...board.children].indexOf(ta);
   return () => {
-    load(snap); save();
+    ZHist.to(snap); save();
     const n = board.children[i];
     if (n && n.classList.contains('tb')) requestAnimationFrame(() => { n.focus(); const q = pos === undefined ? n.value.length : pos; n.setSelectionRange(q, q); });
   };
@@ -1510,7 +1510,7 @@ function removeCode(el) {
   el.remove();
   if (!board.lastElementChild || !board.lastElementChild.classList.contains('tb')) board.append(makeText());
   fitAll(); updatePH(); save();
-  toast('Blok koda obrisan', () => { load(snap); save(); });
+  toast('Blok koda obrisan', () => { ZHist.to(snap); save(); });
 }
 
 /* ---------- inline kod: >jezik stvara pravokutnik s kodom u tekstu ---------- */
@@ -1676,7 +1676,7 @@ function completeProgram0(lang, code) {
 }
 // biblioteke koje isječku trebaju dodaju se samo programu koji se izvodi (u inline kodu se ne vide)
 function wrapInline(lang, code) {
-  const r = wrapInline0(lang, code), L = lang === 'cs' ? [] : ZComplete.missing(lang, r.code); if (!L.length) return r;
+  const r = wrapInline0(lang, code), L = lang === 'cs' ? [] : ZComplete.missing(lang, r.code, true); if (!L.length) return r;
   return { code: L.join('\n') + '\n' + r.code, shift: r.shift + L.length };
 }
 function wrapInline0(lang, code) {
@@ -1910,7 +1910,7 @@ function inlineToBlock(el) {
   // cijeli blok na vidljivi dio ploče (kao kod pokretanja)
   requestAnimationFrame(() => toView(cb.el, true));
   updatePH(); save();
-  toast('Inline kod je sada blok kod', () => { load(snap); save(); });
+  toast('Inline kod je sada blok kod', () => { ZHist.to(snap); save(); });
 }
 function removeInline(el, quiet) {
   if (ONE()) return;
@@ -1923,7 +1923,7 @@ function removeInline(el, quiet) {
   el.remove();
   if (!board.lastElementChild || !board.lastElementChild.classList.contains('tb')) board.append(makeText());
   fitAll(); updatePH(); save();
-  if (!quiet) toast('Inline kod obrisan', () => { load(snap); save(); });
+  if (!quiet) toast('Inline kod obrisan', () => { ZHist.to(snap); save(); });
 }
 
 /* ---------- running ---------- */
@@ -2070,6 +2070,7 @@ function run(el, trace, keep) {
   const J = joined(el);
   if (el.dataset.z && !(trace && el.dataset.z !== 'io' || el.querySelector('.pn.pz[data-f=""]'))) zoomPane(el, null); // rezultat mora biti vidljiv
   if (runs.has(el)) return stop(el, 'Zaustavljeno.');
+  if (!keep && !el._tr && !el._flow) ZComplete.addFroms(el._cm, el.dataset.lang);
   if (!keep) toView(el);
   const foc = keep ? el._foc : el.contains(document.activeElement) || document.activeElement === document.body || !document.activeElement;
   el._goEnd = false; el._goLine = trace ? el._goNext || 0 : 0; el._goNext = 0;
@@ -3870,7 +3871,7 @@ $('#dlgYes').addEventListener('click', () => {
   const snap = serialize();
   load([]); save();
   board.firstElementChild.focus();
-  toast('Ploča očišćena', () => { load(snap); save(); });
+  toast('Ploča očišćena', () => { ZHist.to(snap); save(); });
 });
 
 // Enter: vitičaste zagrade (C/C++ i pseudokod u novom retku, JS/Java u istom) i uvlačenje za Python
@@ -4159,6 +4160,8 @@ const ZHist = (() => {
   }, true);
   for (const [id, d] of [['#undo', -1], ['#redo', 1]]) { const b = $(id); for (const n of ['pointerdown', 'mousedown']) b.addEventListener(n, e => e.preventDefault()); b.addEventListener('click', () => go(d)); }
   return {
+    // stanje ploče iz poruke „Vrati”: mijenja se samo ono što je drugačije, ploča se ne pomiče na početak
+    to(B) { rec(); busy = true; try { apply({ k: B.map(key), d: B.map(x => JSON.stringify(x)), n: notesTx.value }); } finally { busy = false; } },
     save() { if (!wait && !busy) { wait = true; queueMicrotask(rec); } }, mark() { if (!busy) { force = true; this.save(); } },
     // otvorena ploča: njezina povijest ostaje dok se sadržaj nije promijenio izvan nje
     open(fresh) { const z = snap(), h = M.get(cur); if (!fresh && h && eq(h.s[h.p], z)) H = h; else M.set(cur, H = { s: [z], p: 0 }); btns(); },
@@ -4471,7 +4474,7 @@ function applyParts(ta, parts, raw, MB, MU, a0, a1, back, full = raw) {
   const names = [...new Set(parts.filter(x => x.t !== 't').map(x => x.l === 'dijag' ? 'dijagram toka' : LANGS[x.l].name + (x.t === 'c' ? ' blok' : ' u tekstu')))].join(', ');
   // Vrati / Ctrl+Z: zalijepljeno ostaje kao običan tekst
   toast('Zalijepljeni kod: ' + names + (back ? ' · bilješke' : ''), () => {
-    load(snap); if (back) back();
+    ZHist.to(snap); if (back) back();
     const n = board.children[idx];
     if (n && n.classList.contains('tb')) {
       n.value = before + full + after; n._pv = n.value; n._noConv = true; fit(n);
@@ -4703,7 +4706,7 @@ async function embStart() {
 }
 addEventListener('online', embPy);
 if (EMB) { $('#eoB').insertAdjacentHTML('afterbegin', OPENI); if (!document.fullscreenEnabled) document.body.classList.add('nofs'); } else $('#eoB').remove();
-let lastLink = '', linkBusy = false;
+let linkBusy = false;
 async function openLink(s) {
   const m = LINK.exec(s); if (!m || linkBusy) return false;
   if (m[1] !== '1') { toast('Ovaj link traži noviju verziju aplikacije. Osvježi stranicu pa pokušaj ponovno.', null, 10000); return false; }
@@ -4728,7 +4731,7 @@ async function openLink(s) {
   // prazna ploča stvorena samo zato što aplikacija prije nije korištena
   const L = store.get('pl', []);
   if (/^(?:\d{4}-\d\d-\d\d|Nova ploča)$/.test(old) && n !== old && L.length === 2) { const d = store.get('p:' + old, null); if (d && !(d.notes || '').trim() && !cleanBlocks(d.blocks).length) { try { localStorage.removeItem(KEY + 'p:' + old); } catch {} store.set('pl', L.filter(x => x.n !== old)); } }
-  lastLink = SITE + m[0]; dispatchEvent(new Event('zblink'));
+
   toast((has ? 'Otvorena ploča „' : 'Spremljena ploča „') + n + '”', null);
   return true;
 }
@@ -4785,33 +4788,19 @@ bname.addEventListener('paste', e => { const t = (e.clipboardData && e.clipboard
   $('#shSend').addEventListener('click', () => navigator.share({ title: one ? one.n : cur, url }).catch(() => {}));
   $('#shPng').addEventListener('click', () => C.toBlob(async b => { if (b) saveText((one ? one.n : fileBase()) + ' QR.png', new Uint8Array(await b.arrayBuffer()), $('#shPng')); }));
 }
-/* poruka za instalaciju: samo na mobitelu, u pregledniku */
+/* poruka o aplikaciji s Google Playa: samo na Androidu na kojem nije instalirana (ne u samoj aplikaciji) */
 {
-  const UA = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), mob = ios || /Android/.test(UA);
-  const alone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-  if (mob && !alone && !EMB && self === top && !/claude|anthropic/.test(location.hostname) && Date.now() - store.get('inst', 0) > 30 * 864e5) {
-    let box = null;
-    const gone = () => { if (box) box.remove(); box = null; document.body.classList.remove('hi'); };
-    const high = () => { if (box) document.documentElement.style.setProperty('--ih', box.offsetHeight + 'px'); }; addEventListener('resize', high);
-    const show = (t, ...B) => {
-      gone(); box = document.createElement('div'); box.id = 'inst'; box.setAttribute('role', 'status'); const p = document.createElement('span'); p.textContent = t; box.append(p);
-      for (const [n, fn] of B) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.addEventListener('click', () => fn(b)); box.append(b); }
-      const x = document.createElement('button'); x.type = 'button'; x.className = 'nx'; x.title = 'Zatvori'; x.setAttribute('aria-label', 'Zatvori poruku'); x.innerHTML = $('#toastX').innerHTML; x.addEventListener('click', () => { store.set('inst', Date.now()); off = true; gone(); }); box.append(x);
-      document.body.append(box); document.body.classList.add('hi'); high();
-    };
-    let off = false, have = false;
-    const cp = () => (lastLink ? [['Kopiraj link', b => copyText(lastLink, b)]] : []);
-    const offer = () => {
-      if (off) return;
-      if (have) return show('Aplikacija je već instalirana. Otvori je s početnog zaslona.');
-      if (window.__bip) return show('Instaliraj EduCodeBoard za rad bez interneta.', ['Instaliraj', async () => { const e = window.__bip; if (!e) return; window.__bip = null; gone(); try { await e.prompt(); await e.userChoice; } catch {} }]);
-      if (ios) return show('Instaliraj aplikaciju: Podijeli → Dodaj na početni zaslon.' + (lastLink ? ' Ploču zatim otvori u njoj: kopiraj link i zalijepi ga u polje s nazivom.' : ''), ...cp());
-      show('Instaliraj aplikaciju: u izborniku preglednika odaberi Instaliraj ili Dodaj na početni zaslon.');
-    };
-    addEventListener('zbbip', offer); addEventListener('zblink', () => { if (box || ios) offer(); });
-    addEventListener('appinstalled', () => { off = true; gone(); toast('Aplikacija je instalirana', null); });
-    (async () => { try { have = !!navigator.getInstalledRelatedApps && (await navigator.getInstalledRelatedApps()).length > 0; } catch {} if (have || ios || window.__bip) offer(); else setTimeout(() => { if (!box) offer(); }, 5000); })();
-  }
+  const UA = navigator.userAgent, PK = 'hr.strukovnasamobor.educodeboard', nat = /;\s*wv\)/.test(UA) || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (/Android/.test(UA) && !nat && !EMB && self === top && !/claude|anthropic/.test(location.hostname) && Date.now() - store.get('play', 0) > 30 * 864e5) (async () => {
+    // radi uz related_applications u manifest.json i asset_statements u aplikaciji
+    try { if (navigator.getInstalledRelatedApps && (await navigator.getInstalledRelatedApps()).some(a => a.platform === 'play' && a.id === PK)) return; } catch {}
+    const box = document.createElement('div'); box.id = 'inst'; box.setAttribute('role', 'status');
+    const high = () => document.documentElement.style.setProperty('--ih', box.offsetHeight + 'px'), gone = () => { box.remove(); removeEventListener('resize', high); document.body.classList.remove('hi'); store.set('play', Date.now()); };
+    const p = document.createElement('span'); p.textContent = 'EduCodeBoard je dostupan i kao aplikacija za Android.';
+    const a = document.createElement('button'); a.type = 'button'; a.textContent = 'Google Play'; a.addEventListener('click', () => { window.open('https://play.google.com/store/apps/details?id=' + PK, '_blank', 'noopener'); gone(); });
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'nx'; x.title = 'Zatvori'; x.setAttribute('aria-label', 'Zatvori poruku'); x.innerHTML = $('#toastX').innerHTML; x.addEventListener('click', gone);
+    box.append(p, a, x); document.body.append(box); document.body.classList.add('hi'); addEventListener('resize', high); high();
+  })();
 }
 if (EMB) embStart(); else {
 migrate();

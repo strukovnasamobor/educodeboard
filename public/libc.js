@@ -27,6 +27,13 @@ self.ZLib = (function () {
   const inc = code => { const r = new Set(); for (const m of code.matchAll(/^[ \t]*#[ \t]*include\s*[<"]([\w.\/+]+)[>"]/gm)) { const k = Object.keys(CN).find(x => CN[x] === m[1]); if (/^bits\/stdc/.test(m[1])) Object.keys(H).forEach(h => r.add(h)); else r.add(k || m[1]); } return r; };
   return { H, CN, of, inc };
 })();
+/* Java: import static java.lang.Math.sqrt; → sqrt(x) je Math.sqrt(x) */
+self.ZSImp = code => {
+  const I = [...code.matchAll(/^[ \t]*import\s+static\s+java\s*\.\s*lang\s*\.\s*Math\s*\.\s*(\w+|\*)\s*;/gm)].map(m => m[1]); if (!I.length) return code;
+  const N = I.includes('*') ? 'sqrt pow abs max min floor ceil round random sin cos tan asin acos atan atan2 sinh cosh tanh log log10 exp hypot cbrt signum toRadians toDegrees floorMod floorDiv rint PI E'.split(' ') : I;
+  const own = n => new RegExp('\\b(?!return\\b|new\\b|else\\b)[\\w>\\]]+\\s+' + n + '\\s*' + (/^[A-Z]+$/.test(n) ? '[=;]' : '\\([^()]*\\)\\s*(?:throws[^{;]*)?\\{')).test(code), F = new Set(N.filter(n => !own(n)));
+  return code.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/.*|\/\*[\s\S]*?\*\/|^[ \t]*import\b.*|(?<![\w$.]|\.\s)([A-Za-z]\w*)(?![\w$])(?=(\s*\()?)/gm, (m, n, c) => (n && F.has(n) && (c || /^(?:PI|E)$/.test(n)) ? 'Math.' + n : m));
+};
 if (typeof importScripts === 'function') (function () {
   /* konstante: u kodu se zamjenjuju brojem (ako ih program sam ne definira) */
   const K = {

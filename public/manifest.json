@@ -37,6 +37,11 @@
     {
       "platform": "webapp",
       "url": "https://educodeboard.web.app/manifest.json"
+    },
+    {
+      "platform": "play",
+      "url": "https://play.google.com/store/apps/details?id=hr.strukovnasamobor.educodeboard",
+      "id": "hr.strukovnasamobor.educodeboard"
     }
   ],
   "prefer_related_applications": false

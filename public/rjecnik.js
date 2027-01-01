@@ -1602,6 +1602,6 @@ self.ZRj = {
   "ponovi poništeno": "redo the undone change",
   "dodirni jezik za odabir": "tap a language to choose it",
   "kod u tekstu · dodirni jezik za odabir": "code in text · tap a language to choose it",
-  "Piši ovdje. Za kod upiši znak: @ blok koda, % kod u tekstu": "Write here. To add code, type: @ code block, % code in text",
+  "Za blok kod napiši @, a za kod u tekstu napiši %.": "Type @ for a code block, or % for code in text.",
   "EduCodeBoard je dostupan i kao aplikacija za Android.": "EduCodeBoard is also available as an Android app."
 };

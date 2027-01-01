@@ -1655,5 +1655,7 @@ self.ZRj = {
   "kopiraj / izreži / zalijepi ispod": "copy / cut / paste below",
   "obriši blok": "delete the block",
   "u kod / natrag u tekst": "into the code / back to the text",
-  "pomakni redak ili označene retke gore / dolje, i preko blokova koda": "move the line or the selected lines up / down, also across code blocks"
+  "pomakni redak ili označene retke gore / dolje, i preko blokova koda": "move the line or the selected lines up / down, also across code blocks",
+  "strelice iznad tipkovnice na mobitelu": "arrows above the keyboard on a phone",
+  "dodir pomiče redak, dulji pritisak ga kopira iznad / ispod": "a tap moves the line, a longer press copies it above / below"
 };

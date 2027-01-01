@@ -211,7 +211,7 @@ body.kb :is(.cb,.il).full{top:var(--vt,0px)}
 .cb[data-z=io] :is(.fts,.fadd){display:none!important}.cb[data-z=io] .pns{display:flex!important;flex:1;min-height:0;overflow:hidden}
 .cb[data-z=io] .pn{display:none}.cb[data-z=io] .pn.pz{display:flex;flex:1;min-height:0}.cb[data-z=io] .pn.pz .ph{display:none}.cb[data-z=io] .pn.pz .pzw{top:0}
 .cb[data-z=io] .pn.pz>:is(textarea,pre,.hx){flex:1 1 0;height:auto;min-height:0;max-height:none;border:0;border-radius:0}
-.il.full[data-z]{padding:0;border:2px solid var(--lc)}body.kb .il.full[data-z]{padding-bottom:var(--kb)}.il[data-z] :is(.ilc,.ilo){border:0;border-radius:0}.il.full[data-z=c] .ilt{top:6px;right:12px}
+.il.full[data-z]{padding:0;border:2px solid var(--lc)}body.kb .il.full[data-z]{padding-bottom:0}.il[data-z] :is(.ilc,.ilo){border:0;border-radius:0}.il.full[data-z=c] .ilt{top:6px;right:12px}
 .il[data-z=o] .iow{flex:1 1 0;min-height:0}.il[data-z=o] .ilo{flex:1 1 0;min-height:0;max-height:none}
 .ed .CodeMirror{height:auto;font:calc(var(--fs)*.85)/1.5 "JetBrains Mono",Consolas,monospace;background:#121418;color:#d4d4d4;padding:8px 0}
 .ed .CodeMirror-gutters{background:#121418;border-right:1px solid var(--line)}
@@ -244,7 +244,7 @@ textarea.one{resize:none;overflow:hidden;white-space:pre;vertical-align:middle;b
 #kbar button[hidden]{display:none}#kbar button:active{background:var(--acc);border-color:var(--acc);color:#06121f}
 body.kb #board::after{content:"";flex:none;height:var(--kb)}body.ks :is(#notes:not(.full),#split){display:none}
 body.kb #notes:focus-within:not(.full){margin-bottom:48px}body.kb #notes.full{height:calc(100% - var(--kb))!important}
-body.kb .il.full{padding-bottom:calc(24px + var(--kb))}
+/* okvir završava iznad tipkovnice i trake, pa se vidi cijeli */body.kb .il.full{bottom:calc(var(--kb) - var(--vt,0px));padding-bottom:24px}
 body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:calc(12px + var(--kt))}body.kb #upd{bottom:calc(12px + var(--kb))}
 /* objašnjenje gumba pri dugom pritisku na dodirnom zaslonu */
 #ttip{position:fixed;z-index:100;max-width:min(320px,calc(100vw - 16px));padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:15px;line-height:1.35;box-shadow:0 8px 24px #0008;pointer-events:none}#ttip[hidden]{display:none}

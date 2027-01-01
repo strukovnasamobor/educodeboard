@@ -3866,7 +3866,7 @@ addEventListener('keydown', e => {
     if (Math.abs(d) >= 60) acc = 0;
   }, { passive: false, capture: true });
 }
-async function realFull() { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch {} }
+async function realFull() { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(window.__emb ? { navigationUI: 'show' } : undefined); } catch {} } // ugrađeni kod: gumbi mobitela na dnu ostaju vidljivi
 $('#full').addEventListener('click', realFull);
 // instalirana aplikacija na mobitelu već je preko cijelog zaslona: gumb nije potreban (u pregledniku ostaje)
 if (/;\s*wv\)/.test(navigator.userAgent) || window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() || matchMedia('(pointer:coarse)').matches && (navigator.standalone || ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia('(display-mode:' + m + ')').matches))) $('#full').style.display = 'none';
@@ -5069,7 +5069,10 @@ hashLink();
     setTimeout(again, 0); addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(again, 200); });
   }
   let last = '', touch = false; // samo nakon dodira: na računalu se prozor smije smanjiti
-  addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; }, { capture: true, passive: true });
+  // ugrađeni kod: mjeri se od dodira, jer se vidljivi dio okvira mijenja i pomicanjem tuđe stranice i cijelim zaslonom
+  const anew = () => { for (const k in top) delete top[k]; fe = 0; mk = false; };
+  addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; if (window.__emb && inFrame && !field()) anew(); }, { capture: true, passive: true });
+  if (window.__emb) document.addEventListener('fullscreenchange', () => { anew(); setTimeout(() => { anew(); upd(); see(); }, 400); });
   // traka je pri zumiranju (dva prsta) uvijek iste veličine i na dnu vidljivog dijela
   const putBar = end => { const s = VV.scale || 1; bar.style.width = VV.width * s + 'px'; bar.style.transform = 'translate(' + VV.offsetLeft + 'px,' + (end - 48 / s) + 'px)' + (s > 1.001 ? ' scale(' + 1 / s + ')' : ''); };
   let zh = 0, zw = 0, vt = 0;
@@ -5078,7 +5081,7 @@ hashLink();
     const end0 = Math.min(VV.offsetTop + VV.height, seen), h0 = Math.min(VV.height * VV.scale, seen), w = document.documentElement.clientWidth, a = field(); top[w] = Math.max(top[w] || 0, h0, a || inFrame ? 0 : innerHeight);
     const kbd = top[w] - h0 > 120; if (window.__emb && a && touch && kbd) mk = true;
     const fb = !!window.__emb && inFrame && !!a && touch && !kbd && !mk && innerHeight >= 180;
-    if (!fb) fe = 0; else if (!fe) { fe = Math.min(innerHeight, Math.max(180, Math.round(seenT + Math.max(300, screen.height * .44)))); for (const t of [450, 900]) setTimeout(() => { if (fe && !bar.hidden) { const m = document.createElement('i'); m.style.cssText = 'position:absolute;left:0;width:1px;height:48px;top:' + (fe - 48) + 'px'; document.body.append(m); m.scrollIntoView({ block: 'nearest', inline: 'nearest' }); m.remove(); } }, t); } // fiksni element ne pomiče tuđu stranicu, običan pomiče
+    if (!fb) fe = 0; else if (!fe) { fe = Math.min(innerHeight, Math.max(180, Math.round(seenT + Math.max(300, screen.height * (document.fullscreenElement ? .52 : .44))))); for (const t of [450, 900]) setTimeout(() => { if (fe && !bar.hidden) { const m = document.createElement('i'); m.style.cssText = 'position:absolute;left:0;width:1px;height:48px;top:' + (fe - 48) + 'px'; document.body.append(m); m.scrollIntoView({ block: 'nearest', inline: 'nearest' }); m.remove(); } }, t); } // fiksni element ne pomiče tuđu stranicu, običan pomiče
     const h = fb ? fe : h0, end = fb ? fe : end0, on = !!a && touch && kbd || fb;
     // zumiranje ne mijenja tipkovnicu: pomiče se samo traka, bez novog slaganja stranice
     if (VV.scale > 1.01 && on === !bar.hidden && w === zw && Math.abs(h - zh) < 60) { if (on) putBar(end); return; }

@@ -2891,7 +2891,8 @@ function ps2cpp(src) {
     const tyE = (a, at) => {
       a = a.trim(); let m; if (/^\((.*)\)$/.test(a) && !/\).*\(/.test(a)) return tyE(a.slice(1, -1), at); if (/^"/.test(a)) return 'string'; if (/^'/.test(a)) return 'char';
       if ((m = new RegExp('^(' + ID + ')((?:\\[[^\\[\\]]*\\])*)$', 'u').exec(a))) { const q = tyAt(m[1], at); if (!q) return ''; let t = q.t, k = (m[2].match(/\[/g) || []).length; if (q.arr && k) k--; while (k--) t = t === 'string' ? 'char' : /^vector</.test(t) ? t.slice(7, -1) : t; return t; }
-      if ((m = new RegExp('^(' + ID + ')\\([^()]*(?:\\([^()]*\\)[^()]*)*\\)$', 'u').exec(a))) return fnRet.get(m[1]) || (/^string$/.test(m[1]) ? 'string' : ''); return '';
+      if ((m = new RegExp('^(' + ID + ')\\([^()]*(?:\\([^()]*\\)[^()]*)*\\)$', 'u').exec(a))) return fnRet.get(m[1]) || (/^string$/.test(m[1]) ? 'string' : '');
+      if ((m = new RegExp('^[\\p{L}\\p{N}_.\\[\\]>()*-]*(?:->|\\.)(' + ID + ')$', 'u').exec(a))) { const T = new Set([...c.matchAll(new RegExp('\\n[ \\t]+([\\p{L}_][\\p{L}\\p{N}_<>]*)[ \\t]+' + m[1] + '[ \\t]*;', 'gu'))].map(x => x[1]).filter(t => t !== 'return')); if (T.size === 1) return [...T][0]; } return '';
     };
     c = c.replace(/\((int|double|float)\)\(((?:[^()"\n]|"(?:[^"\\\n]|\\.)*"|\([^()\n]*\))*)\)/g, (m, t, a, at) => (tyE(a, at) === 'string' ? (t === 'int' ? 'stoi(' : 'stod(') + a + ')' : m));
     c = c.replace(/(?<![\p{L}\p{N}_]|new )string\(((?:[^()"\n]|"(?:[^"\\\n]|\\.)*"|\((?:[^()\n]|\([^()\n]*\))*\))*)\)/gu, (m, a, at) => { const t = tyE(a, at); return /^\s*\d+\s*,/.test(a) || splitC(a).length > 1 ? m : t === 'string' ? '(' + a + ')' : t === 'char' ? 'string(1, ' + a + ')' : 'to_string(' + a + ')'; });

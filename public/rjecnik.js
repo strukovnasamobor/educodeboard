@@ -1657,5 +1657,9 @@ self.ZRj = {
   "u kod / natrag u tekst": "into the code / back to the text",
   "pomakni redak ili označene retke gore / dolje, i preko blokova koda": "move the line or the selected lines up / down, also across code blocks",
   "strelice iznad tipkovnice na mobitelu": "arrows above the keyboard on a phone",
-  "dodir pomiče redak, dulji pritisak ga kopira iznad / ispod": "a tap moves the line, a longer press copies it above / below"
+  "dodir pomiče redak, dulji pritisak ga kopira iznad / ispod": "a tap moves the line, a longer press copies it above / below",
+  "Dupliciraj": "Duplicate",
+  "Dupliciraj ploču ¤": "Duplicate the board ¤",
+  "kopija": "copy",
+  "Nema mjesta za kopiju ploče; obriši ploče koje više ne trebaš": "No space for a copy of the board; delete boards you no longer need"
 };

@@ -3446,6 +3446,14 @@ function deleteBoard(n) {
   };
   undo.keep = true; toast('Ploča „' + n + '” obrisana', undo, 10000);
 }
+// kopija ploče (sadržaj i bilješke): „naziv (kopija)”, zatim „naziv (kopija) 2”; otvorena ploča ostaje otvorena
+function dupBoard(o) {
+  flush();
+  const w = '(' + ZJezik.t('kopija') + ')', n = freeName(o.replace(/ \((?:kopija|copy)\)(?: \d+)?$/, '').slice(0, 80 - w.length - 5).trim() + ' ' + w);
+  store.set('p:' + n, store.get('p:' + o, null) || { blocks: [] });
+  if (!store.get('p:' + n, null)) { toast('Nema mjesta za kopiju ploče; obriši ploče koje više ne trebaš'); return ''; }
+  putList(n, Date.now()); return n;
+}
 /* polje s nazivom: klik otvara popis, upis ga filtrira, Enter otvara odabranu ili stvara novu ploču */
 $('#bname').addEventListener('blur', e => { e.target.scrollLeft = 0; });
 const bname = $('#bname'), blist = $('#blist'), bwrap = $('.subj'), bnPh = bname.placeholder;
@@ -3464,7 +3472,7 @@ function drawBoards() {
   };
   blist.innerHTML = (hit.length ? '' : '<div class="no">Nema ploče s tim nazivom.</div>') + brows.map((r, i) => r.n === undefined
     ? '<div class="bi new' + (i === bon ? ' on' : '') + '" role="option" id="bi' + i + '" data-i="' + i + '"><span class="bt">+ Nova ploča' + (r.add ? ' „' + esc(r.add) + '”' : '') + '</span></div>'
-    : '<div class="bi' + (i === bon ? ' on' : '') + (r.n === cur ? ' cur' : '') + '" role="option" id="bi' + i + '" aria-selected="' + (r.n === cur) + '" data-i="' + i + '"><span class="bt" data-raw>' + hl(r.n) + '</span><button type="button" tabindex="-1" data-a="ren" title="Preimenuj" aria-label="Preimenuj ploču ' + esc(r.n) + '">' + PEN + '</button><button type="button" tabindex="-1" class="x" data-a="del" title="Obriši" aria-label="Obriši ploču ' + esc(r.n) + '">' + TRASH + '</button></div>').join('');
+    : '<div class="bi' + (i === bon ? ' on' : '') + (r.n === cur ? ' cur' : '') + '" role="option" id="bi' + i + '" aria-selected="' + (r.n === cur) + '" data-i="' + i + '"><span class="bt" data-raw>' + hl(r.n) + '</span><button type="button" tabindex="-1" data-a="ren" title="Preimenuj" aria-label="Preimenuj ploču ' + esc(r.n) + '">' + PEN + '</button><button type="button" tabindex="-1" data-a="dup" title="Dupliciraj" aria-label="Dupliciraj ploču ' + esc(r.n) + '">' + COPY + '</button><button type="button" tabindex="-1" class="x" data-a="del" title="Obriši" aria-label="Obriši ploču ' + esc(r.n) + '">' + TRASH + '</button></div>').join('');
   bname.setAttribute('aria-activedescendant', 'bi' + bon);
   sizeBoards();
 }
@@ -3523,7 +3531,9 @@ blist.addEventListener('mousedown', e => { if (e.target.tagName !== 'TEXTAREA') 
 blist.addEventListener('click', e => {
   const row = e.target.closest('.bi'), b = e.target.closest('button'); if (!row || e.target.tagName === 'TEXTAREA') return;
   const i = +row.dataset.i, r = brows[i]; if (!b) { if (!row.querySelector('input')) pick(i); return; }
-  if (b.dataset.a === 'ren') rowRename(row, r.n); else { deleteBoard(r.n); bname.value = bq; drawBoards(); }
+  if (b.dataset.a === 'ren') rowRename(row, r.n);
+  else if (b.dataset.a === 'dup') { const n = dupBoard(r.n); if (!n) return; bname.value = bq; drawBoards(); bon = Math.max(0, brows.findIndex(x => x.n === n)); drawBoards(); const o = blist.querySelector('.on'); if (o) o.scrollIntoView({ block: 'nearest' }); }
+  else { deleteBoard(r.n); bname.value = bq; drawBoards(); }
 });
 bwrap.addEventListener('focusout', () => setTimeout(() => {
   if (bmode === '' || bwrap.contains(document.activeElement) || !document.hasFocus()) return;

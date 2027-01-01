@@ -3872,6 +3872,8 @@ addEventListener('keydown', e => {
 }
 async function realFull() { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch {} }
 $('#full').addEventListener('click', realFull);
+// instalirana aplikacija na mobitelu već je preko cijelog zaslona: gumb nije potreban (u pregledniku ostaje)
+if (/;\s*wv\)/.test(navigator.userAgent) || window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() || matchMedia('(pointer:coarse)').matches && (navigator.standalone || ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia('(display-mode:' + m + ')').matches))) $('#full').style.display = 'none';
 
 const dlg = $('#dlg');
 // pomoć: popis tipkovničkih prečaca

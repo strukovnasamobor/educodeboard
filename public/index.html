@@ -476,6 +476,7 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 dialog::backdrop{background:#000a}
 dialog p{margin:0 0 16px;font-size:17px}
 dialog .row{display:flex;gap:8px;justify-content:flex-end}
+#pasteDlg{width:calc(100vw - 32px)}#pasteDlg p{margin-bottom:10px;font-size:15px}#pasteDlg textarea{display:block;width:100%;box-sizing:border-box;resize:none;font:16px/1.4 monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg,transparent);color:var(--ink)}#pasteDlg .pb{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 #shDlg{width:min(420px,calc(100vw - 20px));max-height:calc(100vh - 20px);padding:18px 20px}#shDlg h2{margin:0 40px 12px 0;font-size:20px;overflow-wrap:anywhere}
 #shQr{display:block;width:min(100%,calc(100vh - 370px));min-width:200px;margin:0 auto;padding:0;border:0;border-radius:8px;background:#fff;overflow:hidden;cursor:zoom-in}#shQr[hidden]{display:none}#shC{display:block;width:100%;image-rendering:pixelated}
 #shDlg #shMsg{margin:10px 0 0;font-size:14px;line-height:1.4;color:var(--mut)}#shMsg:empty{display:none}#shMsg.w{color:#ffd23c!important}html.light #shMsg.w{color:#7a5a00!important}
@@ -731,7 +732,7 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 <script src="lam.js"></script>
 <script src="par.js"></script>
 <script src="obl.js"></script>
-<script src="oblt.js"></script><script src="pyf.js"></script>
+<script src="oblt.js"></script><script src="pyf.js"></script><script src="ugf.js"></script>
 <script src="pomoc.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
@@ -3911,11 +3912,13 @@ const TS = (() => {
   const show = (c, onlyCaret) => { cm = c; bar = !onlyCaret; L.hidden = false; place(); later(); };
   const btn = (t, s, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dataset.s = s; b.addEventListener('click', () => { const c = cm; if (c) fn(c); }); M.append(b); };
   btn('Izreži', '1', c => { copyText(c.getSelection()); c.replaceSelection('', 'end', 'cut'); c.focus(); hide(); });
-  btn('Kopiraj', '1', c => { copyText(c.getSelection()); c.focus(); hide(); toast('Kopirano', null); });
+  btn('Kopiraj', '1', c => { copyText(c.getSelection()); c.focus(); hide(); });
   btn('Zalijepi', '', c => {
-    const no = () => toast('Preglednik ovdje ne dopušta lijepljenje gumbom. Zalijepi s tipkovnice (međuspremnik).', null);
+    const put = t => { if (t) c.replaceSelection(t.replace(/\r\n?/g, '\n'), 'end', 'paste'); };
+    // čitanje međuspremnika nije dopušteno (Android aplikacija, ugrađena stranica): zadnje kopirano na ploči, inače polje za lijepljenje
+    const no = () => { if (CLIP.t) { put(CLIP.t); c.focus(); } else pasteBox(t => { put(t); c.focus(); }); };
     c.focus(); hide();
-    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(t => { if (t) c.replaceSelection(t.replace(/\r\n?/g, '\n'), 'end', 'paste'); }, no); else no();
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(put, no); else no();
   });
   btn('Označi sve', '', c => { c.execCommand('selectAll'); c.focus(); show(c); });
   M.addEventListener('mousedown', e => e.preventDefault()); // fokus ostaje u kodu
@@ -4182,7 +4185,23 @@ function okMark(b) {
   clearTimeout(b._okT); b.style.minWidth = b.offsetWidth + 'px'; b.innerHTML = CHECK; b.classList.add('okm'); b.setAttribute('aria-label', 'Gotovo');
   b._okT = setTimeout(() => { b.style.minWidth = ''; b.innerHTML = b._ok.h; b.classList.remove('okm'); if (b._ok.a === null) b.removeAttribute('aria-label'); else b.setAttribute('aria-label', b._ok.a); b._ok = null; }, 1400);
 }
+// zadnje kopirano na ploči; vrijedi dok se stranica ne napusti, jer je poslije toga u međuspremniku možda nešto drugo
+const CLIP = { t: '' };
+for (const n of ['copy', 'cut']) document.addEventListener(n, e => { const d = e.clipboardData && e.clipboardData.getData('text/plain'), a = document.activeElement; CLIP.t = d || (a && typeof a.value === 'string' && a.selectionStart !== a.selectionEnd ? a.value.slice(a.selectionStart, a.selectionEnd) : '') || String(getSelection()); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) CLIP.t = ''; });
+// polje za lijepljenje: lijepljenje dugim pritiskom ili s tipkovnice odmah umeće tekst u kod
+function pasteBox(done) {
+  const D = document.createElement('dialog'); D.id = 'pasteDlg'; D.setAttribute('aria-label', 'Zalijepi');
+  D.innerHTML = '<p></p><textarea rows="4" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea><div class="pb"><button type="button" class="ib">Odustani</button><button type="button" class="ib pr">Umetni</button></div>';
+  const P = D.querySelector('p'), A = D.querySelector('textarea'), [N, Y] = D.querySelectorAll('button'); P.textContent = 'Dugo pritisni polje i odaberi Zalijepi.'; A.setAttribute('aria-label', 'Polje za lijepljenje');
+  let t = ''; const end = v => { t = v; D.close(); };
+  A.addEventListener('paste', e => { const v = e.clipboardData && e.clipboardData.getData('text/plain'); if (!v) return; e.preventDefault(); e.stopPropagation(); end(A.value.slice(0, A.selectionStart) + v + A.value.slice(A.selectionEnd)); });
+  N.addEventListener('click', () => end('')); Y.addEventListener('click', () => end(A.value)); D.addEventListener('click', e => { if (e.target === D) end(''); });
+  D.addEventListener('close', () => { D.remove(); done(t); }, { once: true });
+  document.body.append(D); D.showModal(); A.focus();
+}
 function copyText(t, btn) {
+  CLIP.t = t;
   const fb = () => { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;left:-9999px'; (document.querySelector('dialog[open]') || document.body).append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); if (ok) okMark(btn); else toast('Kopiranje nije uspjelo'); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => okMark(btn), fb); else fb();
 }

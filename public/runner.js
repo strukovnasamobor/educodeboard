@@ -2027,6 +2027,7 @@ function javaDoubles(js, code) {
 function jstr(v) {
   if (v === null || v === undefined) return 'null';
   if (v instanceof Map) return '{' + [...v].map(([k, x]) => jstr(k) + '=' + jstr(x)).join(', ') + '}';
+  if (typeof v === 'number' && v >= 9223372036854775807) return v === Infinity ? 'Infinity' : v === 9223372036854775807 ? '9223372036854775807' : String(v);
   if (Array.isArray(v)) return v instanceof ArrayList ? '[' + v.map(jstr).join(', ') + ']' : '[I@' + (Math.random() * 1e8 | 0).toString(16);
   return String(v);
 }
@@ -2272,6 +2273,8 @@ const jstream = a => {
 };
 Number.prototype.compareTo = function (o) { return cmp(+this, +o); };
 const JRT = {
+  // Math u Javi i C#-u: i funkcije kojih u JavaScriptu nema
+  Math: Object.assign(Object.create(Math), { toRadians: x => x / 180 * Math.PI, toDegrees: x => x * 180 / Math.PI, signum: x => Math.sign(x), log: (x, b) => (b === undefined ? Math.log(x) : Math.log(x) / Math.log(b)) }),
   ArrayList, List: ArrayList, Collectors: { toList: () => null }, HashMap, HashSet, LinkedList: ZDeq, Queue: ZDeq, Deque: ZDeq, ArrayDeque: ZArrDeq, Stack: ZStack, PriorityQueue: ZPQ, Vector: ZStack, TreeMap, TreeSet, LinkedHashMap: HashMap, LinkedHashSet: HashSet, SortedDictionary: TreeMap, SortedSet: TreeSet, __csc, __cord, Pair, ZTuple,
   __tup: (...a) => new ZTuple(a), __tcp: v => tcp(v), __tcmp: (a, b) => tcmp(a, b), __tupn: (n, ...a) => new ZTuple(a, n), __tn: (t, n) => new ZTuple(t instanceof ZTuple ? t.__it : [t], n),
   __int: v => Math.trunc(typeof v === 'string' && v.length === 1 ? v.charCodeAt(0) : v), __ord: v => (typeof v === 'string' ? v.charCodeAt(0) : v),
@@ -2281,13 +2284,13 @@ const JRT = {
   __print: v => out(jstr(v)),
   __printf: (f, ...a) => out(fmt(f, ...a)),
   __fmt: fmt,
-  Integer: { toHexString: n => (n < 0 ? n + 2 ** 32 : n).toString(16), toOctalString: n => (n < 0 ? n + 2 ** 32 : n).toString(8), parseInt: (s, b) => { if (b && b !== 10) { const n = parseInt(s, b); if (isNaN(n)) throw new Error('NumberFormatException: For input string: "' + s + '"'); return n; } const n = parseInt(s, 10); if (!/^[-+]?\d+$/.test(String(s))) throw new Error('NumberFormatException: For input string: "' + s + '"'); return n; }, MAX_VALUE: 2147483647, MIN_VALUE: -2147483648, compare: cmp, toString: (n, r) => n.toString(r), valueOf: Number, toBinaryString: n => (n >>> 0).toString(2) },
+  Integer: { toHexString: n => (n < 0 ? n + 2 ** 32 : n).toString(16), toOctalString: n => (n < 0 ? n + 2 ** 32 : n).toString(8), parseInt: (s, b) => { if (b && b !== 10) { const n = parseInt(s, b); if (isNaN(n)) throw new Error('NumberFormatException: For input string: "' + s + '"'); return n; } const n = parseInt(s, 10); if (!/^[-+]?\d+$/.test(String(s))) throw new Error('NumberFormatException: For input string: "' + s + '"'); return n; }, MAX_VALUE: 2147483647, MIN_VALUE: -2147483648, compare: cmp, toString: (n, r) => n.toString(r), valueOf: Number, toBinaryString: n => (n >>> 0).toString(2), max: (a, b) => Math.max(a, b), min: (a, b) => Math.min(a, b), sum: (a, b) => a + b, signum: n => Math.sign(n), bitCount: n => { let k = 0; for (n >>>= 0; n; n >>>= 1) k += n & 1; return k; } },
   Double: { parseDouble: s => { const n = Number(String(s).trim() || 'x'); if (isNaN(n)) throw new Error('NumberFormatException: For input string: "' + s + '"'); return n; }, MAX_VALUE: Number.MAX_VALUE, valueOf: Number, compare: cmp },
   Boolean: Object.assign(x => Boolean(x), { compare: (a, b) => cmp(+a, +b), parseBoolean: x => String(x).toLowerCase() === 'true' }),
   Comparator: { reverseOrder: () => zcmp((x, y) => cmp(y, x)), naturalOrder: () => zcmp((x, y) => cmp(x, y)), comparing: zcby, comparingInt: zcby, comparingDouble: zcby, comparingLong: zcby },
   sizeof: t => ({ byte: 1, char: 2, bool: 1, short: 2, 'unsigned short': 2, int: 4, 'unsigned int': 4, float: 4, decimal: 16 })[t] || 8,
   Short: { parseShort: s => parseInt(s, 10), MAX_VALUE: 32767, MIN_VALUE: -32768, compare: cmp },
-  Long: { parseLong: s => parseInt(s, 10), MAX_VALUE: Number.MAX_SAFE_INTEGER, compare: cmp },
+  Long: { parseLong: s => parseInt(s, 10), MAX_VALUE: 9223372036854775807, compare: cmp },
   Character: {
     isDigit: c => /^\d$/.test(c), isLetter: c => /^\p{L}$/u.test(c), isLetterOrDigit: c => /^[\p{L}\d]$/u.test(c),
     isUpperCase: c => c !== c.toLowerCase(), isLowerCase: c => c !== c.toUpperCase(), isWhitespace: c => /^\s$/.test(c),
@@ -2351,7 +2354,7 @@ Object.assign(String.prototype, {
 // char[] u tekst: new String(z), String.valueOf(z), println(z)
 function jcs(v, o, n) { if (!Array.isArray(v) || v instanceof ArrayList || !v.length || !v.every(x => typeof x === 'string' && x.length <= 1)) return v; return (o === undefined ? v : v.slice(o, o + n)).join(''); }
 String.valueOf = v => jstr(jcs(v));
-String.join = (d, a) => [...a].join(d);
+String.join = (d, ...a) => (a.length === 1 && typeof a[0] !== 'string' ? [...a[0]] : a).join(d);
 String.Concat = (...a) => (a.length === 1 && typeof a[0] !== 'string' && a[0] && a[0][Symbol.iterator] ? [...a[0]] : a).map(x => (x === null || x === undefined ? '' : String(x))).join('');
 
 /* ---------- C# runtime (on top of the Java one) ---------- */
@@ -2433,6 +2436,9 @@ String.prototype.__split = function (...seps) {
 };
 Number.prototype.ToString = function (f) { return f ? csfx(this.valueOf(), f) : csstr(this.valueOf()); };
 String.prototype.stripLeading = String.prototype.TrimStart = String.prototype.trimStart; String.prototype.stripTrailing = String.prototype.TrimEnd = String.prototype.trimEnd;
+String.prototype.Remove = function (a, n) { if (a < 0 || a > this.length || n < 0 || a + (n || 0) > this.length) throw new Error('System.ArgumentOutOfRangeException: mjesto je izvan teksta'); return this.slice(0, a) + (n === undefined ? '' : this.slice(a + n)); };
+String.prototype.Insert = function (a, t) { if (a < 0 || a > this.length) throw new Error('System.ArgumentOutOfRangeException: mjesto je izvan teksta'); return this.slice(0, a) + t + this.slice(a); };
+String.prototype.LastIndexOf = function (t) { return this.lastIndexOf(t); };
 String.prototype.PadLeft = function (n, c = ' ') { return this.padStart(n, c); };
 String.prototype.PadRight = function (n, c = ' ') { return this.padEnd(n, c); };
 String.prototype.ToString = function () { return this.valueOf(); };

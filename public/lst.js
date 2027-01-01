@@ -732,7 +732,7 @@ function toCpp(code, from) {
       case 'rev': return isV(t0) ? R(hold(e)) : sf('obrnuto', [TXT(a)]); case 'copy': return isV(t0) ? ex(a[0]) : ex(a[0]);
       case 'join': { const el = t0.e; if (!el) bad('vrsta elemenata liste se ne može odrediti', l); if (el && el.k === 'str') return sf('spoji', [hold(a[0]), TXT(a, 1)]); const v = hold(a[0]), r = fresh('spojeno'), i = fresh('i'), g = TXT(a, 1); inc.add('string'); const b = []; if (g !== '""') b.push('if (' + i + ' > 0)', IN + r + ' += ' + g + ';'); b.push(r + ' += ' + (el.k === 'chr' ? v + '[' + i + ']' : 'to_string(' + v + '[' + i + '])') + ';'); pre.push('string ' + r + ' = "";', ...nest('for (int ' + i + ' = 0; ' + i + ' < ' + v + '.size(); ' + i + '++)', b)); taken.delete(i); return R(r); }
       case 'find': case 'index': if (isV(t0)) { inc.add('algorithm'); const s = hold(a[0]), r = 'find(' + s + '.begin(), ' + s + '.end(), ' + cv(a[1], t0.e).s + ') - ' + s + '.begin()'; if (n === 'index') return R(r, 11); const p = fresh('mjesto'); pre.push('int ' + p + ' = ' + r + ';', 'if (' + p + ' == ' + s + '.size())', IN + p + ' = -1;'); return R(p); } if (a[2]) { bad('traženje od zadanog mjesta se ne prevodi', l); } return sf('nadji', [TXT(a), TXT(a, 1)]);
-      case 'rfind': return bad(PY ? 'rfind se ne prevodi' : 'lastIndexOf se ne prevodi', l);
+      case 'rfind': if (isV(t0) || a[2]) return bad(PY ? 'rfind se ne prevodi' : 'lastIndexOf se ne prevodi', l); return sf('nadji_zadnji', [TXT(a), TXT(a, 1)]);
       case 'count': if (isV(t0)) { inc.add('algorithm'); const s = hold(a[0]); return R('count(' + s + '.begin(), ' + s + '.end(), ' + cv(a[1], t0.e).s + ')'); } return sf('broj_pojava', [TXT(a), TXT(a, 1)]);
       case 'slice': if (isV(t0)) return R(hold(e)); return sf('dio', [TXT(a), a[1] ? bnd(a[0], a[1]) : '0', bnd(a[0], a[2])]);
       case 'isdigit': case 'isalpha': case 'isupper': case 'islower': case 'isspace': case 'isalnum': if (!t0) bad('vrsta vrijednosti se ne može odrediti', l); if (e.one && t0.k !== 'chr') bad('regularni izraz se prevodi samo za jedan znak', l); if (t0.k === 'chr') { inc.add('cctype'); return R(n + '(' + X(0) + ')'); } if (n === 'isdigit') return sf('samo_znamenke', [TXT(a)]); if (n === 'isalpha') return sf('samo_slova', [TXT(a)]); if (n === 'isupper') { const s = TXT(a); return R(W(sf('velika_slova', [s]), 8) + ' == ' + s, 8); } if (n === 'islower') { const s = TXT(a); return R(W(sf('mala_slova', [s]), 8) + ' == ' + s, 8); } return bad(n + ' nad tekstom se ne prevodi', l);
@@ -855,7 +855,7 @@ function toCpp(code, from) {
   const ORD = ['iostream', 'iomanip', 'cstdio', 'cstdlib', 'cctype', 'cmath', 'algorithm', 'numeric', 'string', 'tuple', 'utility', 'vector'];
   return ORD.filter(x => inc.has(x)).map(x => '#include <' + x + '>').join('\n') + '\nusing namespace std;\n\n' + (G.length ? G.join('\n') + '\n\n' : '') + (HL ? HL + '\n\n' : '') + (PV.length ? PV.join('\n\n') + '\n\n' : '') + (FL.length ? FL.map(x => x.join('\n')).join('\n\n') + '\n\n' : '') + ['int main()', '{', ...mb.map(x => (x ? IN + x : x)), ...(/^return/.test(mb[mb.length - 1] || '') ? [] : [IN + 'return 0;']), '}'].join('\n') + '\n';
 }
-const SFNS = ['velika_slova', 'mala_slova', 'dio', 'nadji', 'bez_razmaka', 'zamijeni', 'broj_pojava', 'pocinje_s', 'zavrsava_s', 'obrnuto', 'podijeli', 'rijeci', 'spoji', 'samo_znamenke', 'samo_slova', 'veliko_slovo', 'malo_slovo', 'decimale'], SFN = new RegExp('^(' + SFNS.join('|') + ')$');
+const SFNS = ['velika_slova', 'mala_slova', 'dio', 'nadji', 'nadji_zadnji', 'bez_razmaka', 'zamijeni', 'broj_pojava', 'pocinje_s', 'zavrsava_s', 'obrnuto', 'podijeli', 'rijeci', 'spoji', 'samo_znamenke', 'samo_slova', 'veliko_slovo', 'malo_slovo', 'decimale'], SFN = new RegExp('^(' + SFNS.join('|') + ')$');
 
 /* ---------- treba li programu ovaj prevoditelj ---------- */
 const msk = (s, from) => s.replace(from === 'py' ? /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|#[^\n]*/g : /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, m => (/^["']/.test(m) ? m[0] + ' '.repeat(Math.max(0, m.length - 2)) + m[0] : ' '.repeat(m.length)));
@@ -877,7 +877,7 @@ const RX = {
   cs: /\bforeach\s*\(\s*(?:const\s+)?(?:char|var)\s+\w+\s+in\b|\w\s*\.\s*ToString\s*\(\s*\)|\b\w+\s*\[\s*\]\s+\w+\s*=\s*\w+\s*\[[^\]\n]*\]\s*;|\bnew\s+\w+\s*\[[^\]\n]+\]\s*\[\s*\]|\bList\s*<|\.\s*(?:ToUpper|ToLower|Trim|Replace|Split|IndexOf|Contains|StartsWith|EndsWith|Substring|Insert|Remove)\s*\(|\bstring\s*\.\s*Join\s*\(|\bchar\s*\.\s*Is|\(\s*char\s*\)|'[^']*'\s*[-+](?!\s*")|[-+]\s*'|\bchar\s+(\w+)\s*=[^;]*;[^]*(?:\b\1\s*(?:\+\+|--|[-+]=)|\(\s*int\s*\)\s*\1\b)/,
 };
 self.ZLst = {
-  uses: (code, from) => Object.hasOwn(RX, from) && RX[from].test(msk(noRd(code, from), from)),
+  uses: (code, from) => (self.__zbFrcL && Object.hasOwn(RX, from)) || Object.hasOwn(RX, from) && RX[from].test(msk(noRd(code, from), from)),
   toCpp,
 };
 })();

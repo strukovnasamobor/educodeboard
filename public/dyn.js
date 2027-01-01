@@ -71,6 +71,14 @@ const SF = {
             return i;
     return -1;
 }`, ['dio']],
+  nadji_zadnji: [INT, `int nadji_zadnji(string s, string t)
+{
+    int m = -1;
+    for (int i = 0; i + t.length() <= s.length(); i++)
+        if (dio(s, i, i + t.length()) == t)
+            m = i;
+    return m;
+}`, ['dio']],
   bez_razmaka: [STR, `string bez_razmaka(string s)
 {
     int a = 0, b = s.length();
@@ -217,7 +225,7 @@ function sfPrep(src, to, run) {
     if (m && (obj || n === 'decimale')) { on.add(n); src = src.slice(0, m.index) + m[0].replace(/[^\n]/g, ' ') + src.slice(m.index + m[0].length); } else if (m) on.add('=' + n);
   }
   if (!obj && to !== 'cpp') {
-    const q = src.replace(/"(?:[^"\\\n]|\\.)*"/g, '""'), need = new Set(); if (/\.\s*substr\s*\(/.test(q) || /\bstring\b/.test(q) && [...q.matchAll(/(\w*)\s*\.\s*(?:pop_back|insert|erase)\s*\(/g)].some(x => !x[1] || !new RegExp('\\bvector\\s*<[^;=()]*>\\s*&?\\s*' + x[1] + '\\b').test(q))) need.add('dio'); if (/\.\s*find\s*\(/.test(q)) need.add('nadji');
+    const q = src.replace(/"(?:[^"\\\n]|\\.)*"/g, '""'), need = new Set(); if (/\.\s*substr\s*\(/.test(q) || /\bstring\b/.test(q) && [...q.matchAll(/(\w*)\s*\.\s*(?:pop_back|insert|erase)\s*\(/g)].some(x => !x[1] || !new RegExp('\\bvector\\s*<[^;=()]*>\\s*&?\\s*' + x[1] + '\\b').test(q))) need.add('dio'); if (/\.\s*find\s*\(/.test(q)) need.add('nadji'); if (/\.\s*rfind\s*\(/.test(q)) need.add('nadji_zadnji');
     if (to === 'pseudo') { if (/\btoupper\s*\(/.test(q)) need.add('veliko_slovo'); if (/\btolower\s*\(/.test(q)) need.add('malo_slovo'); }
     if (need.size) { const L = []; const add = n => { (SF[n][2] || []).forEach(add); if (!L.includes(n)) L.push(n); }; need.forEach(add); const M = L.filter(n => !on.has('=' + n)); M.forEach(n => on.add('+' + n)); const i = /using\s+namespace\s+std\s*;/.exec(src), at = i ? i.index + i[0].length : /^(?:[ \t]*(?:#[^\n]*)?\r?\n)*/.exec(src)[0].length; src = src.slice(0, at) + ' ' + M.map(n => SF[n][1].replace(/\s*\n\s*/g, ' ')).join(' ') + src.slice(at); }
   }
@@ -464,6 +472,7 @@ function parse(src, lang, run, to) {
       if (n === 'compare' && a.length === 1) { const q = (o, x, y) => ({ t: 'cond', a: { t: 'bin', op: o, a: c, b: a[0], ty: BOOL, line: l }, b: x, c: y, ty: INT, line: l }); return { ...q('<', { t: 'num', v: -1, s: '-1', ty: INT, line: l }, q('>', numE(1), zero(l))), scmp: [c, a[0]] }; }
       if (n === 'substr') return sf('dio', [c, a[0], a[1] ? addE(a[0], a[1], l) : { t: 'len', e: c, ty: INT, line: l }], l, true);
       if (n === 'find' && a.length === 1) return sf('nadji', [c, txt(a[0])], l);
+      if (n === 'rfind' && a.length === 1) return sf('nadji_zadnji', [c, txt(a[0])], l);
       if (n === 'back' || n === 'front' || n === 'at') return { t: 'idx', a: e, i: n === 'at' ? a[0] : n === 'front' ? zero(l) : addE({ t: 'len', e: c, ty: INT }, numE(1), l, '-'), ty: CHR, line: l };
       if (n === 'push_back' || n === 'append' && a.length === 1) return { t: 'asg', op: '+=', a: e, b: a[0], ty: STR, line: l };
       if (n === 'pop_back') return { t: 'asg', op: '=', a: e, b: sf('dio', [clone(e), zero(l), addE({ t: 'len', e: clone(e), ty: INT }, numE(1), l, '-')], l, true), ty: STR, line: l };
@@ -831,7 +840,7 @@ function parse(src, lang, run, to) {
         const a = args(), f = P.fns.get(n) || (/^_/.test(n) && !run ? fwd(n) : undefined);
         if (/^(?:to_string|String)$/.test(n) && a.length === 1 && !f) return { t: 'tostr', e: a[0], ty: STR, line: l };
         if (n === '__decT') return sf('decimale', a, l);
-        if (sfOn.has(n)) return sf(n, a.map((x, k) => (/^(podijeli|spoji|zamijeni|nadji|broj_pojava|pocinje_s|zavrsava_s)$/.test(n) && k ? txt(x) : x)), l);
+        if (sfOn.has(n)) return sf(n, a.map((x, k) => (/^(podijeli|spoji|zamijeni|nadji|nadji_zadnji|broj_pojava|pocinje_s|zavrsava_s)$/.test(n) && k ? txt(x) : x)), l);
         if (!f && !run && /^(stoi|stol|stoll|stod|stof|atoi|atof)$/.test(n)) return { t: 'sf', n: /^(stod|stof|atof)$/.test(n) ? 'stod' : 'stoi', a, ty: /^(stod|stof|atof)$/.test(n) ? DBL : INT, line: l };
         if (!f && !run && /^is(digit|alpha|upper|lower|space|alnum)$/.test(n)) return { t: 'sf', n, a, ty: BOOL, line: l };
         if (!f && !run && /^to(upper|lower)$/.test(n)) return sf(n === 'toupper' ? 'veliko_slovo' : 'malo_slovo', a, l);
@@ -1784,6 +1793,7 @@ function emit(P, to, from) {
       case 'pocinje_s': return M('startswith(' + x(1) + ')', 'startsWith(' + x(1) + ')', 'startsWith(' + x(1) + ')', 'StartsWith(' + x(1) + ')');
       case 'zavrsava_s': return M('endswith(' + x(1) + ')', 'endsWith(' + x(1) + ')', 'endsWith(' + x(1) + ')', 'EndsWith(' + x(1) + ')');
       case 'nadji': return M('find(' + x(1) + ')', 'indexOf(' + x(1) + ')', 'indexOf(' + x(1) + ')', 'IndexOf(' + x(1) + ')');
+      case 'nadji_zadnji': return M('rfind(' + x(1) + ')', 'lastIndexOf(' + x(1) + ')', 'lastIndexOf(' + x(1) + ')', 'LastIndexOf(' + x(1) + ')');
       case 'broj_pojava': return PY ? R(w(0) + '.count(' + x(1) + ')') : JS ? R(w(0) + '.split(' + x(1) + ').length - 1', 10.5) : R('(' + w(0) + (JV ? '.length() - ' + w(0) + '.replace(' + x(1) + ', "").length()) / ' + w(1) + '.length()' : '.Length - ' + w(0) + '.Replace(' + x(1) + ', "").Length) / ' + w(1) + '.Length'), 11);
       case 'obrnuto': if (CS) use.add('Linq'); return F(w(0) + '[::-1]', '[...' + x(0) + '].reverse().join("")', 'new StringBuilder(' + x(0) + ').reverse().toString()', 'new string(' + w(0) + '.Reverse().ToArray())');
       case 'samo_znamenke': return M('isdigit()', '', '', '').s && PY ? R(w(0) + '.isdigit()') : JS ? R('/^[0-9]+$/.test(' + x(0) + ')') : JV ? R(w(0) + '.matches("[0-9]+")') : (use.add('Linq'), R('(' + w(0) + ' != "" && ' + w(0) + '.All(char.IsDigit))'));
@@ -1822,7 +1832,7 @@ function emit(P, to, from) {
         const A = a.map(q => ex(q).s).join(', '); if (C) { use.add('math.h'); return R(n + '(' + A + ')'); } if (PS) return R(n + '(' + A + ')');
         if (PY) { if (n === 'rint') return R('round(' + A + ')'); use.add('math'); return n === 'round' ? R('math.floor(' + A + ' + 0.5)') : R('math.' + n + '(' + A + ')'); }
         if (JV) return R(n === 'trunc' ? '(int) ' + W(ex(a[0]), 13) : 'Math.' + n + '(' + A + ')', n === 'trunc' ? 13 : 20);
-        if (CS) return n === 'round' ? R('Math.Round(' + A + ', MidpointRounding.AwayFromZero)') : R('Math.' + { rint: 'Round', trunc: 'Truncate', log10: 'Log10' }[n] || n[0].toUpperCase() + n.slice(1) + '(' + A + ')');
+        if (CS) return n === 'round' ? R('Math.Round(' + A + ', MidpointRounding.AwayFromZero)') : R('Math.' + ({ rint: 'Round', trunc: 'Truncate', log10: 'Log10' }[n] || n[0].toUpperCase() + n.slice(1)) + '(' + A + ')');
         return R('Math.' + (n === 'rint' ? 'round' : n) + '(' + A + ')');
       }
     }
@@ -3034,7 +3044,7 @@ self.ZDyn = {
   liftC: code => { try { return liftC(code); } catch (e) { self.ZDyn.lerr = e; return null; } },
   // treba li programu ovaj prevoditelj
   uses(code, from) {
-    if (this.force) return true; const m = mask(code);
+    if (this.force || self.__zbFrcD) return true; const m = mask(code);
     if (from === 'pseudo') return /(?<![\p{L}\p{N}_])kod_znaka\s*\(/u.test(m) || /(?<![\p{L}\p{N}_])znakovi\s*\*[\s\S]*\(\*[\p{L}_][\p{L}\p{N}_]*\)\[[^\]\n]*\]\s*=(?!=)/u.test(m) || /(?<![\p{L}\p{N}_])(?:vektor\s*<|novi\s+[\p{L}_]|(?:obriši|obrisi)\s+[\p{L}_*(]|NULL(?![\p{L}\p{N}_])|promijeni\s*\()/u.test(m) || [...m.matchAll(/^\s*struktura\b[^{}]*\{([^{}]*)\}/gm)].some(x => /\*/.test(x[1]));
     if (from !== 'c' && from !== 'cpp') return false;
     if (/\bvector\s*</.test(m)) return true;

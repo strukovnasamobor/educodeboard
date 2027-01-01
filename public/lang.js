@@ -1551,6 +1551,7 @@ function cs2js(src) {
   s = s.replace(self.__zbOO ? /\b(internal|sealed|partial)\s+/g : /\b(internal|override|virtual|sealed|partial)\s+/g, ' ').replace(/\bconst\s+/g, self.__zbOO ? 'static final ' : 'final ').replace(/\breadonly\s+/g, 'final ');
   s = s.replace(/\b(?:int|Int32|long)\s*\.\s*Parse\b(?!\s*\()/g, '__pi').replace(/\b(?:double|Double|float|decimal)\s*\.\s*Parse\b(?!\s*\()/g, '__pd').replace(/\bArray\s*\.\s*ConvertAll\s*\(/g, '__conv(').replace(/\b[Ss]tring\s*\.\s*IsNullOrWhiteSpace\s*\(/g, '__emptyw(').replace(/([(,]\s*)append\s*:\s*(?=true|false)/g, '$1').replace(/Console\s*\.\s*Error\s*\.\s*Write/g, 'Console.Write');
   // input, conversion, output
+  s = s.replace(/\bConvert\s*\.\s*ToInt32\s*\(\s*('(?:[^'\\]|\\.)')\s*\)/g, '__ord($1)').replace(/\bConvert\s*\.\s*ToChar\s*\(/g, 'String.fromCharCode(').replace(/(?<![\w.])(\d+)(?=\.ToString\b)/g, '($1)');
   s = s.replace(/Console\s*\.\s*ReadLine\s*\(\s*\)/g, '__rl()')
        .replace(/Console\s*\.\s*Read(?:Key)?\s*\(\s*(?:true|false)?\s*\)\s*;/g, ';')
        .replace(/Console\s*\.\s*WriteLine\s*\(/g, '__wl(').replace(/Console\s*\.\s*Write\s*\(/g, '__w(')
@@ -1558,7 +1559,7 @@ function cs2js(src) {
        .replace(/\b(?:double|Double|float|Single|decimal|Decimal)\s*\.\s*Parse\s*\(|\bConvert\s*\.\s*To(?:Double|Single|Decimal)\s*\(/g, '__pd(')
        .replace(/\bConvert\s*\.\s*ToString\s*\(/g, '__s(').replace(/\bConvert\s*\.\s*ToBoolean\s*\(/g, '__pb(')
        .replace(/\b(?:int|Int32)\s*\.\s*MaxValue\b/g, '2147483647').replace(/\b(?:int|Int32)\s*\.\s*MinValue\b/g, '(-2147483648)')
-       .replace(/\b(?:double|Double)\s*\.\s*MaxValue\b/g, 'Number.MAX_VALUE')
+       .replace(/\b(?:long|Int64)\s*\.\s*MaxValue\b/g, '9223372036854775807').replace(/\b(?:double|Double)\s*\.\s*MaxValue\b/g, 'Number.MAX_VALUE')
        .replace(/\b[Ss]tring\s*\.\s*Join\s*\(/g, '__join(').replace(/\b[Ss]tring\s*\.\s*IsNullOrEmpty\s*\(/g, '__empty(')
        .replace(/\b[Ss]tring\s*\.\s*Compare(?:Ordinal)?\s*\(/g, '__cmp3(')
        .replace(/\b[Ss]tring\s*\.\s*Format\s*\(/g, '__csf(')

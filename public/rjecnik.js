@@ -305,7 +305,9 @@ self.ZRj = {
   "Kopirano": "Copied",
   "Zalijepi": "Paste",
   "Označi sve": "Select all",
-  "Preglednik ovdje ne dopušta lijepljenje gumbom. Zalijepi s tipkovnice (međuspremnik).": "The browser does not allow pasting with a button here. Paste from the keyboard (clipboard).",
+  "Dugo pritisni polje i odaberi Zalijepi.": "Press and hold the field and choose Paste.",
+  "Polje za lijepljenje": "Paste field",
+  "Umetni": "Insert",
   "Kopiranje nije uspjelo": "Copying failed",
   "Nema koda za dijeljenje": "There is no code to share",
   "Preglednik je prestar za izradu koda za ugradnju.": "The browser is too old to create an embed code.",
@@ -1603,5 +1605,6 @@ self.ZRj = {
   "dodirni jezik za odabir": "tap a language to choose it",
   "kod u tekstu · dodirni jezik za odabir": "code in text · tap a language to choose it",
   "Za blok kod napiši @, a za kod u tekstu napiši %.": "Type @ for a code block, or % for inline code.",
-  "EduCodeBoard je dostupan i kao aplikacija za Android.": "EduCodeBoard is also available as an Android app."
+  "EduCodeBoard je dostupan i kao aplikacija za Android.": "EduCodeBoard is also available as an Android app.",
+  "rječnik unutar liste se ne prevodi: koristi klasu ili rječnik rječnika": "a dictionary inside a list is not translated: use a class or a dictionary of dictionaries"
 };

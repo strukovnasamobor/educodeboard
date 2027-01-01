@@ -731,7 +731,7 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 <script src="lam.js"></script>
 <script src="par.js"></script>
 <script src="obl.js"></script>
-<script src="oblt.js"></script>
+<script src="oblt.js"></script><script src="pyf.js"></script>
 <script src="pomoc.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
@@ -1526,6 +1526,10 @@ function inlineFns(code) {
   for (;;) {
     while (i < lines.length && /^\s*(\/\/.*)?$/.test(lines[i])) i++;
     const m = i < lines.length && lines[i].match(HEAD);
+    // strukture i prototipovi funkcija također ostaju ispred maina
+    if (!m && i < lines.length && /^\s*[\w<>*&:,\s]+[\s*&]\w+\s*\((?:\s*(?:const\s+)?[a-zA-Z_][\w<>]*[\s*&]+[^;()]*|\s*)\)\s*;\s*$/.test(lines[i]) && !/^\s*(?:return|else|new|delete)\b/.test(lines[i])) { i++; continue; }
+    const st = !m && i < lines.length && /^\s*(?:typedef\s+)?(?:struct|enum)\b[^;=()]*$/.test(lines[i]);
+    if (st) { let d = 0, k = i, op = false; for (; k < lines.length; k++) { for (const c of lines[k].replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\/.*$/g, '')) { if (c === '{') { d++; op = true; } else if (c === '}') d--; } if (op && d <= 0) break; } if (k < lines.length && /;\s*(?:\/\/.*)?$/.test(lines[k])) { i = k + 1; continue; } }
     if (!m || /^(if|for|while|switch|main|return|else)$/.test(m[1])) break;
     heads.push(i);
     let d = 0, open = false;
@@ -1783,7 +1787,8 @@ function makeInline(lang, code, st) {
     const tv = el._tv && el._tv[old] === src && el._tv._v === TRV() ? el._tv : null;
     if (tv && tv[nl] !== undefined) res = tv[nl];
     else if (src.trim()) {
-      try { res = ZTranslate.translate(src, old, nl); if (!/\bmain\s*\(|\bclass\s+\w|^\s*(?:po[čc]etak|begin)\b/imu.test(src)) res = unwrapSnippet(nl, res); }
+      const trI = s => { try { return ZTranslate.translate(s, old, nl); } catch (e) { let w = null; try { const q = completeProgram(old, s); if (q !== s) w = ZTranslate.translate(q, old, nl); } catch {} if (w === null) throw e; return w; } }; // isječak koji se ne da prevesti sam prevodi se kao cijeli program
+      try { res = trI(src); if (!/\bmain\s*\(|\bclass\s+\w|^\s*(?:po[čc]etak|begin)\b/imu.test(src)) res = unwrapSnippet(nl, res); }
       catch (err) { sel.value = old; toast('Prijevod u ' + LANGS[nl].name + ' nije uspio: ' + String(err.message || err).slice(0, 140), null); return; }
     }
     if (src.trim()) { el._tv = tv || { _v: TRV() }; el._tv[old] = src; el._tv[nl] = res; }

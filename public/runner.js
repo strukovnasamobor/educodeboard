@@ -2310,7 +2310,7 @@ const JRT = {
     nCopies: (n, x) => new ArrayList(Array.from({ length: n }, () => x)), singleton: x => new ArrayList([x]), emptyList: () => new ArrayList(),
     frequency: (a, x) => [...a].filter(y => jeq(x, y)).length, swap: (a, i, j) => { const t = a[i]; a[i] = a[j]; a[j] = t; },
     sort: (a, c) => jsort(a, c), reverseOrder: () => (x, y) => cmp(y, x), reverse: a => a.reverse(), max: a => a.reduce((m, x) => (cmp(x, m) > 0 ? x : m)), min: a => a.reduce((m, x) => (cmp(x, m) < 0 ? x : m)), shuffle: a => a.sort(() => Math.random() - 0.5) },
-  Random: class { nextInt(a, b) { return b === undefined ? Math.floor(Math.random() * a) : a + Math.floor(Math.random() * (b - a)); } nextDouble() { return Math.random(); } nextBoolean() { return Math.random() < 0.5; } },
+  Random: class { nextInt(a, b) { return b === undefined ? Math.floor(Math.random() * a) : a + Math.floor(Math.random() * (b - a)); } nextDouble() { return Math.random(); } Next(a = 2147483647, b) { return this.nextInt(a, b); } NextDouble() { return Math.random(); } nextBoolean() { return Math.random() < 0.5; } },
   System: { arraycopy: (src, sp, dst, dp, n) => { const t = src.slice(sp, sp + n); t.forEach((v, i) => { dst[dp + i] = v; }); }, exit: c => { throw { __exit: c }; }, currentTimeMillis: () => Date.now(), nanoTime: () => Math.round(performance.now() * 1e6) }
 };
 // F: datoteka (ZRd) ili tekst ({}) umjesto polja Ulaz

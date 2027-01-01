@@ -47,7 +47,7 @@ if (typeof importScripts === 'function') (function () {
   const MAN = 'fixed|scientific|defaultfloat|left|right|hex|dec|oct|boolalpha|noboolalpha|showpos|noshowpos|uppercase|nouppercase|showbase|noshowbase|flush|ends';
   self.__zbLibPre = (code, m) => {
     const eds = [], put = (x, t) => eds.push([x.index, x.index + x[0].length, t]);
-    const own = n => new RegExp('\\b(?!return\\b|else\\b|case\\b)[A-Za-z_]\\w*[\\s*&]+' + n + '\\s*(?:[=;,\\[({)])').test(m);
+    const own = n => new RegExp('\\b(?:(?!return\\b|else\\b|case\\b)[A-Za-z_]\\w*\\s+|(?:int|long|short|char|float|double|bool|string|auto|void|unsigned)\\s*[*&][\\s*&]*)' + n + '\\s*(?:[=;,\\[({)])').test(m);
     self.__zbIds = new Set(m.match(/[A-Za-z_]\w*/g) || []); self.__zbInc = self.ZLib.inc(code.replace(/<bits>/, '<bits/stdc++.h>'));
     for (const x of m.matchAll(/(?<![\w.])[A-Z][A-Z_\d]+\b/g)) if (Object.prototype.hasOwnProperty.call(K, x[0]) && !own(x[0])) put(x, K[x[0]]);
     for (const x of m.matchAll(/\bnumeric_limits\s*<\s*((?:long\s+)?\w+)\s*>\s*::\s*(max|min|lowest|epsilon)\s*\(\s*\)/g)) { const t = LIM[x[1].replace(/\s+/g, ' ')]; if (t && !(x[1] === 'long' && x[2] === 'max')) put(x, x[2] === 'epsilon' ? K[x[1] === 'float' ? 'FLT_EPSILON' : 'DBL_EPSILON'] : x[2] === 'max' ? K[t[0]] : x[2] === 'lowest' && /double|float/.test(x[1]) ? '(-' + K[t[0]] + ')' : K[t[1]]); }

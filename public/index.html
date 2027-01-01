@@ -390,7 +390,7 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 @media(max-width:410px){.cbh{flex-wrap:nowrap;padding:6px 10px 6px 8px}.cbh .run,.cbh .stp{width:38px;flex:none}.cbh .run{margin-right:0}.cbh .fx,.cbh .cp{width:32px;flex:none}.cbh select{min-width:0}}
 @media(max-width:350px){.cbh{gap:2px;padding-right:12px}.cbh .run,.cbh .stp,.cbh .sc .ib2{width:34px}.cbh .run{margin-right:2px}.cbh .fx,.cbh .cp{width:28px}}
 .cb.stepping .run,.cb.stepping .stp,.cb.stepping .cbh select{display:none}
-.cb.stepping .cbh .cp{margin-left:auto}@media(max-width:520px){.cb.stepping .cbh .fx{margin-left:auto}}
+.cb.stepping .cbh .cp{margin-left:auto}@media(max-width:520px){.cb.stepping .cbh .fx{margin-left:auto}body.nofs .cb.stepping .cbh a.eo{margin-left:auto}}
 .bar{flex-wrap:wrap;padding:6px 12px;min-height:0}
 .bar:has(.st:empty){display:none}
 .ed .zb-cur{background:rgba(255,210,60,.12)}
@@ -1313,8 +1313,8 @@ function makeCode(lang, code, input = '') {
     '<select aria-label="Programski jezik">' +
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>' + (k === 'ps' ? '<option value="dijag">Dijagram toka</option>' : '')).join('') +
     '</select><span class="kb"></span>' +
-    '<button class="cp" title="Podijeli: kopiraj, preuzmi, link, QR kod i ugradnja" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' + (EMB ? '<a class="eo" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu">' + OPENI + '</a>' : '') +
-    '<button class="fx" title="Kod preko cijele stranice" aria-label="Kod preko cijele stranice" aria-pressed="false">' + FOCUS + '</button>' +
+    '<button class="cp" title="Podijeli: kopiraj, preuzmi, link, QR kod i ugradnja" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' +
+    '<button class="fx" title="Kod preko cijele stranice" aria-label="Kod preko cijele stranice" aria-pressed="false">' + FOCUS + '</button>' + (EMB ? '<a class="eo" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu">' + OPENI + '</a>' : '') +
     '</div>' +
     '<div class="ed">' + PZB + '</div>' +
     '<div class="hs" title="Povuci gore ili dolje" aria-hidden="true"></div>' +
@@ -1729,8 +1729,8 @@ function makeInline(lang, code, st) {
   el.innerHTML = GRIP + '<div class="ilt"><select class="lg" aria-label="Programski jezik">' +
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>').join('') + '</select>' +
     '<button class="ibl" title="Pretvori u blok kod" aria-label="Pretvori u blok kod">@</button>' +
-    '<button class="icp" title="Podijeli: kopiraj, preuzmi, link, QR kod i ugradnja" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' + (EMB ? '<a class="eo" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu">' + OPENI + '</a>' : '') +
-    '<button class="ifx" title="Preko cijelog zaslona" aria-label="Preko cijelog zaslona" aria-pressed="false">' + FOCUS + '</button>' + '</div>' +
+    '<button class="icp" title="Podijeli: kopiraj, preuzmi, link, QR kod i ugradnja" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' +
+    '<button class="ifx" title="Preko cijelog zaslona" aria-label="Preko cijelog zaslona" aria-pressed="false">' + FOCUS + '</button>' + (EMB ? '<a class="eo" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu">' + OPENI + '</a>' : '') + '</div>' +
     '<button class="irun" title="Pokreni (Ctrl + Enter; Shift + Enter i prelazi u novi red ispod)" aria-label="Pokreni"><span class="p">' + PLAY + '</span><span class="s">' + STOP + '</span></button>' +
     '<div class="ilc">' + PZB + '</div><div class="iow"><pre class="ilo" aria-live="polite"></pre>' + PZB + '</div>';
   el.querySelector('.ilc .pzb').addEventListener('click', () => zoomInline(el, 'c')); el.querySelector('.iow .pzb').addEventListener('click', () => zoomInline(el, 'o'));
@@ -5057,8 +5057,10 @@ hashLink();
   // u okviru druge stranice (claude.ai) visualViewport ne vidi tipkovnicu: vidljivi dio okvira javlja IntersectionObserver
   let seen = inFrame ? null : Infinity, seenT = 0;
   /* ugrađeni kod (iframe na tuđoj stranici): većina preglednika tipkovnicu ne javlja ni tako, pa se traka prikazuje čim se dodirne polje.
-     fe: procijenjeni donji rub vidljivog dijela, isti do kraja upisa; mk: stvarna visina ipak se vidi, pa procjena ne treba */
-  let fe = 0, mk = false;
+     fe: procijenjeni donji rub vidljivog dijela, isti do kraja upisa; mk: stvarna visina ipak se vidi, pa procjena ne treba
+     idle: ni zatvaranje tipkovnice (gumb natrag) ne javlja se, a polje i dalje ima fokus; zato se traka miče kad se neko vrijeme ne piše,
+     kad se sadržaj pomiče, kad se dodirne mjesto na kojem bi bila tipkovnica i kad tipkovnica sama završi riječ; vraća se čim se piše ili dodirne kod */
+  let fe = 0, mk = false, idle = false;
   if (inFrame && window.IntersectionObserver) {
     let rt = 0;
     const io = new IntersectionObserver(E => {
@@ -5070,7 +5072,7 @@ hashLink();
   }
   let last = '', touch = false; // samo nakon dodira: na računalu se prozor smije smanjiti
   // ugrađeni kod: mjeri se od dodira, jer se vidljivi dio okvira mijenja i pomicanjem tuđe stranice i cijelim zaslonom
-  const anew = () => { for (const k in top) delete top[k]; fe = 0; mk = false; };
+  const anew = () => { for (const k in top) delete top[k]; fe = 0; mk = false; idle = false; };
   addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; if (window.__emb && inFrame && !field()) anew(); }, { capture: true, passive: true });
   if (window.__emb) document.addEventListener('fullscreenchange', () => { anew(); setTimeout(() => { anew(); upd(); see(); }, 400); });
   // traka je pri zumiranju (dva prsta) uvijek iste veličine i na dnu vidljivog dijela
@@ -5080,8 +5082,8 @@ hashLink();
     if (!VV || seen === null) return;
     const end0 = Math.min(VV.offsetTop + VV.height, seen), h0 = Math.min(VV.height * VV.scale, seen), w = document.documentElement.clientWidth, a = field(); top[w] = Math.max(top[w] || 0, h0, a || inFrame ? 0 : innerHeight);
     const kbd = top[w] - h0 > 120; if (window.__emb && a && touch && kbd) mk = true;
-    const fb = !!window.__emb && inFrame && !!a && touch && !kbd && !mk && innerHeight >= 180;
-    if (!fb) fe = 0; else if (!fe) { fe = Math.min(innerHeight, Math.max(180, Math.round(seenT + Math.max(300, screen.height * (document.fullscreenElement ? .52 : .44))))); for (const t of [450, 900]) setTimeout(() => { if (fe && !bar.hidden) { const m = document.createElement('i'); m.style.cssText = 'position:absolute;left:0;width:1px;height:48px;top:' + (fe - 48) + 'px'; document.body.append(m); m.scrollIntoView({ block: 'nearest', inline: 'nearest' }); m.remove(); } }, t); } // fiksni element ne pomiče tuđu stranicu, običan pomiče
+    const fe0 = !!window.__emb && inFrame && !!a && touch && !kbd && !mk && innerHeight >= 180, fb = fe0 && !idle;
+    if (!fe0) fe = 0; else if (!fb) {} else if (!fe) { fe = Math.min(innerHeight, Math.max(180, Math.round(seenT + Math.max(300, screen.height * (document.fullscreenElement ? .52 : .44))))); for (const t of [450, 900]) setTimeout(() => { if (fe && !bar.hidden) { const m = document.createElement('i'); m.style.cssText = 'position:absolute;left:0;width:1px;height:48px;top:' + (fe - 48) + 'px'; document.body.append(m); m.scrollIntoView({ block: 'nearest', inline: 'nearest' }); m.remove(); } }, t); } // fiksni element ne pomiče tuđu stranicu, običan pomiče
     const h = fb ? fe : h0, end = fb ? fe : end0, on = !!a && touch && kbd || fb;
     // zumiranje ne mijenja tipkovnicu: pomiče se samo traka, bez novog slaganja stranice
     if (VV.scale > 1.01 && on === !bar.hidden && w === zw && Math.abs(h - zh) < 60) { if (on) putBar(end); return; }
@@ -5136,6 +5138,17 @@ hashLink();
     e.preventDefault();
   }, { capture: true, passive: false });
   if (VV) { VV.addEventListener('resize', upd); VV.addEventListener('scroll', upd); }
+  if (window.__emb && inFrame) {
+    let it = 0, ct = 0, inT = 0;
+    const off = () => { clearTimeout(it); if (fe && !idle) { idle = true; upd(); } };
+    const act = fresh => { clearTimeout(it); clearTimeout(ct); it = setTimeout(off, 5000); if (idle) { idle = false; if (fresh) fe = 0; upd(); } };
+    document.addEventListener('focusin', () => act(true), true);
+    for (const n of ['input', 'keydown', 'compositionstart']) document.addEventListener(n, () => { inT = performance.now(); act(false); }, true);
+    document.addEventListener('compositionend', () => { clearTimeout(ct); if (performance.now() - inT > 150) ct = setTimeout(off, 250); }, true);
+    addEventListener('pointerdown', e => { clearTimeout(ct); if (bar.contains(e.target)) act(false); else if (fe && !idle && e.clientY > fe) off(); }, { capture: true, passive: true });
+    addEventListener('pointercancel', off, { capture: true, passive: true }); // dodir je postao pomicanje
+    addEventListener('pointerup', e => { const a = field(); if (a && e.target.closest && !bar.contains(e.target) && (a.closest('.CodeMirror') || a).contains(e.target)) act(true); }, { capture: true, passive: true });
+  }
   addEventListener('resize', later); document.addEventListener('focusin', e => { later(); if (window.zbKb && e.target.closest && e.target.closest('.cb.full')) layoutSoon(); setTimeout(() => { upd(); see(); }, 350); }); document.addEventListener('focusout', later);
   document.addEventListener('input', () => { if (!bar.hidden) requestAnimationFrame(see); }, true);
   upd();

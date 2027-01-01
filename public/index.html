@@ -195,10 +195,9 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .zt .pzw{position:sticky;top:0;left:0;right:auto;bottom:auto;width:100%;height:0;z-index:3}.zt .pzb{position:absolute;float:none;top:3px;right:7px;margin:0}
 .zt thead th:last-child{padding-right:34px}
 /* inline kod: strelice ispod ikone za cijeli zaslon; prate pomicanje ploče dok se okvir vidi */
-.ilc{position:relative}.il .pzb{top:-16px;margin:6px 8px 6px 6px}.il .ilc .pzb{margin:38px 7px 6px 6px;opacity:0;transition:opacity .15s}:is(.il:hover,.il:focus-within,.il.full,body.e1 .il) .ilc .pzb{opacity:1}
+.ilc{position:relative}.il .pzb{top:-16px;margin:6px 8px 6px 6px}.il .ilc .pzb{margin:38px 7px 6px 6px}
 .il.full .pzb{top:6px}.il.full .ilc .pzb{margin-top:6px}.il.full:not([data-z]) .ilt{right:calc(clamp(16px,4vw,56px) + 8px)}
-@media (min-width:761px) and (hover:hover){.il.one:not(.tall):not(.full) .ilc .pzb{margin-top:5px}.il.one:not(.tall):not(.full) .ilt{right:36px!important}}
-@media (max-width:760px),(hover:none){.il .ilc .pzb{opacity:1}}
+@media (min-width:761px) and (hover:hover){.il.one:not(.tall):not(.full) .ilc .pzb{margin-top:9px}.il.one:not(.tall):not(.full) .ilt{margin:3px 28px 0 0}}
 .cb[data-z=ed] .ed .pzb,.cb[data-z=zt] .zt .pzb,.pn.pz .pzb,.il[data-z=c] .ilc .pzb,.il[data-z=o] .iow .pzb{color:var(--lc)}
 :is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilc,.il[data-z=o] .iow) .pzb .o{display:none}
 :is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilc,.il[data-z=o] .iow) .pzb .i{display:inline}
@@ -1783,7 +1782,7 @@ function makeInline(lang, code, st) {
     tf = 0; if (!el.isConnected || el.classList.contains('full')) return;
     const w = el.clientWidth, e = cm.charCoords({ line: 0, ch: cm.getLine(0).length }, 'local'), s0 = cm.charCoords({ line: 0, ch: 0 }, 'local');
     el.classList.toggle('tall', e.top > s0.top + 2 || 64 + e.right + 48 > w - el.querySelector('.ilt').offsetWidth);
-    el.classList.toggle('one', cm.lineCount() < 2); // jedan redak: strelice su u istom retku kao i ostali gumbi, desno od njih
+    el.classList.toggle('one', cm.lineCount() < 2); // jedan redak: strelice su uvijek na kraju tog retka, a zaglavlje se pojavi lijevo od njih
   }); };
   new ResizeObserver(tallSoon).observe(el);
   // promjena jezika (gore desno): kod se prevodi kao u bloku koda

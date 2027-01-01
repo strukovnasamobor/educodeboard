@@ -3120,6 +3120,8 @@ self.ZDyn = {
   enc: n => n.replace(/[^\x00-\x7f]/g, c => '_u' + c.charCodeAt(0).toString(16) + '_').replace(CKW, '_uk_$1'),
   dec: s => s.replace(/_uk_/g, '').replace(/_u([0-9a-f]{2,4})_/g, (m, h) => String.fromCharCode(parseInt(h, 16))),
   runSrc(code) {
+    // PI je ugrađena konstanta, osim ako je program sam uvodi
+    if (/(?<![\p{L}\p{N}_.])PI(?![\p{L}\p{N}_])/u.test(code) && !/(?:cijeli|decimalni|realni)\s+PI(?![\p{L}\p{N}_])/iu.test(code)) code = code.replace(/\/\/.*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|(?<![\p{L}\p{N}_.])PI(?![\p{L}\p{N}_])/gu, x => (x === 'PI' ? '3.141592653589793' : x));
     // program bez riječi početak: naredbe iza definicija čine glavni program (retci ostaju na svojim mjestima)
     let noM = -1; if (!/^[ \t]*po[čc]etak(?![\p{L}\p{N}_])/imu.test(code)) {
       const M = mask(code).split('\n'); let d = 0, def = false, loose = -1, bad = false; noM = 0;

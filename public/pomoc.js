@@ -46,6 +46,7 @@ self.ZPom = {};
   const ZN = [['// pristup za prijateljske funkcije', '// access for friend functions'], ['/* zadani konstruktor */', '/* default constructor */'], ['/* zadani destruktor */', '/* default destructor */'], ['/* zadani operator= */', '/* default operator= */'], ['/* referenca */', '/* reference */'],
     ['/* seli objekte u novo polje b: kopije, pa uništavanje starih */', '/* moves the objects into the new array b: copies, then destroys the old ones */'],
     ['// map i set prolaze redom od najmanjeg ključa, a ne redom upisa', '// map and set go from the smallest key, not in the order of insertion'],
+    ['// rječnik koji pamti redoslijed upisa', '// dictionary that keeps the order of insertion'], ['// skup parova: poredani popis bez ponavljanja', '// set of pairs: sorted list without duplicates'],
     ['// objekti stvoreni s new ostaju u memoriji do kraja programa', '// objects created with new stay in memory until the program ends'],
     ['# cin >> c (char): preskače razmake', '# cin >> c (char): skips spaces'], ['# cin.get(c), getchar(): i razmak i novi red', '# cin.get(c), getchar(): spaces and new lines too'], ['# cin.ignore(n, znak)', '# cin.ignore(n, character)'], ['datoteka ne postoji', 'file does not exist']];
   const PET = [/^((?:\/\/|#) )petlja po elementima/, /^((?:\/\/|#) )loop over the elements/];

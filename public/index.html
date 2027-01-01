@@ -734,7 +734,7 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 <script src="lam.js"></script>
 <script src="par.js"></script>
 <script src="obl.js"></script>
-<script src="oblt.js"></script><script src="pyf.js"></script><script src="ugf.js"></script>
+<script src="oblt.js"></script><script src="pyf.js"></script><script src="ugf.js"></script><script src="rjr.js"></script>
 <script src="pomoc.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
@@ -818,6 +818,7 @@ const tok = (st, s0) => {
       if (/^[.>]$/.test(s0 && s0.last || '') && FF.has(w)) return 'variable';
       if (/^(?:poku[sš]aj|kona[cč]no|uhvati|baci)$/iu.test(w) ? /^(?:p|k)/i.test(w) ? st.match(/^\s*(?:\{|$)/, false) && !/[^\s}]/.test(st.string.slice(0, st.start)) : /^u/i.test(w) ? st.match(/^\s*\(/, false) && !/[^\s}]/.test(st.string.slice(0, st.start)) : st.match(/^\s*(?:;|[\p{L}_\d"'])/u, false) : KW.has(w.toLowerCase()) && !(/^(?:javn|privatn|za[šs]ti|naslje|virtualn|apstraktn|nadja|prijatelj)/i.test(w) && !st.match(/^\s+[\p{L}_]/u, false)) && !(/^operator$/i.test(w) && !st.match(/^\s*[-+*\/%=<>![(]/, false)) && !(/^(?:konstruktor|destruktor|ovaj)$/i.test(w) && !st.match(/^\s*[(;,)\-.]/, false))) return 'keyword';
       if (TY.has(w.toLowerCase()) || /^(?:mapa|skup)$/.test(w) && st.match(/^\s*</, false)) return 'type';
+      if ((w === 'redom' || E && st.current() === 'ordered') && /^,$/.test(s0 && s0.last || '') && st.match(/^\s*>/, false)) return 'keyword';
       if (w === 'silazno' && (/^,$/.test(s0 && s0.last || '') && st.match(/^\s*>/, false) || st.match(E ? /^\s*(?:$|\{|do\b|\/\/)/ : /^\s+(?:činiti|ciniti|čini|cini)/, false))) return 'keyword';
       if (OP.has(w.toLowerCase()) || w === 'I') return 'operator-word';
       if (FN.has(w) || FF.has(w) && st.match(/^\s*\(/, false) || /^(?:dodavanje|(?:čitanje_pisanje|čitanje|pisanje)(?:_nakraj|_kraj|_odbaci|_binarna)*)$/.test(w) && st.match(/^\s*\)/, false)) return 'builtin';

@@ -97,12 +97,18 @@ function colJs(s) {
   let m = mask(s, 'js');
   // console.log(a.length, a.pop()): vrijednosti redom
   if (/\.\s*(?:pop|shift)\s*\(/.test(m)) s = s.split('\n').map(x => { const mx = mask(x, 'js'), h = /^([ \t]*)console\s*\.\s*log\s*\(/.exec(mx); if (!h) return x; const e = close(mx, h[0].length - 1); if (e < 0 || !/^\s*;?\s*$/.test(mx.slice(e + 1))) return x; const A = args(x, mx, h[0].length, e); if (A.length < 2 || !A.some(y => /\.\s*(?:pop|shift)\s*\(/.test(mask(y, 'js')))) return x; return A.map((y, i) => h[1] + (i < A.length - 1 ? 'process.stdout.write(' + P(y) + ' + " ");' : 'console.log(' + y + ');')).join('\n'); }).join('\n');
+  // m.forEach((v, k) => …) nad mapom → petlja
+  for (let g = 0; g < 50; g++) {
+    m = mask(s, 'js'); const x = /(^|\n)([ \t]*)(\w+)\s*\.\s*forEach\s*\(\s*(?:\(\s*(\w+)\s*(?:,\s*(\w+)\s*)?\)|(\w+))\s*=>\s*/.exec(m); if (!x || !new RegExp('\\b' + x[3] + '\\s*=\\s*new\\s+Map\\b').test(m)) break;
+    const o = m.indexOf('(', m.indexOf('forEach', x.index)), e = close(m, o), b = x.index + x[0].length; if (e < 0) break; const t = s.slice(b, e).trim(), v = x[4] || x[6], z = /^\s*;/.exec(m.slice(e + 1)), B = /^\{/.test(t); if (B && /\breturn\b/.test(m.slice(b, e))) break;
+    s = s.slice(0, x.index) + x[1] + x[2] + 'for (const ' + (x[5] ? '[' + x[5] + ', ' + v + '] of ' + x[3] : v + ' of ' + x[3] + '.values()') + ') ' + (B ? t : '{\n' + x[2] + '    ' + t + ';\n' + x[2] + '}') + s.slice(e + 1 + (z ? z[0].length : 0));
+  }
   // objekt kao rječnik: for (k in d), Object.keys(d), "a" in d, delete d.a
   m = mask(s, 'js');
   for (const x of [...m.matchAll(/(?:^|\n)([ \t]*)(let|const|var)\s+(\w+)\s*=\s*\{/g)]) {
     const n = x[3]; if (!new RegExp('\\bin\\s+' + n + '\\b|\\bObject\\s*\\.\\s*(?:keys|values|entries)\\s*\\(\\s*' + n + '\\s*\\)|\\bdelete\\s+' + n + '\\b|\\b' + n + '\\s*\\[').test(m)) continue;
     const mk = mask(s, 'js'), D = new RegExp('(^|\\n)([ \\t]*)' + x[2] + '\\s+' + n + '\\s*=\\s*\\{').exec(mk); if (!D) continue; const k = D.index + D[0].length - 1, e = close(mk, k); if (e < 0) continue; const A = args(s, mk, k + 1, e), KV = A.map(y => /^(?:(\w+)|("[^"]*"|'[^']*'))\s*:\s*([\s\S]+)$/.exec(y)); if (KV.some(y => !y || /^\{|=>|^function\b/.test(y[3]))) continue; const semi = /^\s*;/.exec(mk.slice(e + 1));
-    const q = y => y[2] || '"' + y[1] + '"'; s = s.slice(0, D.index) + D[1] + D[2] + x[2] + ' ' + n + ' = {};' + KV.map(y => '\n' + D[2] + n + '[' + q(y) + '] = ' + y[3] + ';').join('') + s.slice(e + 1 + (semi ? semi[0].length : 0));
+    const q = y => y[2] || (/^\d+$/.test(y[1]) ? y[1] : '"' + y[1] + '"'); s = s.slice(0, D.index) + D[1] + D[2] + x[2] + ' ' + n + ' = {};' + KV.map(y => '\n' + D[2] + n + '[' + q(y) + '] = ' + y[3] + ';').join('') + s.slice(e + 1 + (semi ? semi[0].length : 0));
     let mm2 = mask(s, 'js'), o = '', p = 0; for (const y of mm2.matchAll(new RegExp('(?<![\\w.])' + n + '\\s*\\.\\s*(?!hasOwnProperty\\b)([A-Za-z_]\\w*)(?!\\s*\\()', 'g'))) { o += s.slice(p, y.index) + n + '["' + y[1] + '"]'; p = y.index + y[0].length; } s = o + s.slice(p);
     s = s.replace(new RegExp('\\b' + n + '\\s*\\.\\s*hasOwnProperty\\s*\\(([^()]*)\\)', 'g'), '($1 in ' + n + ')'); m = mask(s, 'js');
   }

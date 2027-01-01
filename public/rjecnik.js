@@ -1609,5 +1609,14 @@ self.ZRj = {
   "kod u tekstu · dodirni jezik za odabir": "code in text · tap a language to choose it",
   "Za blok kod napiši @, a za kod u tekstu napiši %.": "Type @ for a code block, or % for inline code.",
   "EduCodeBoard je dostupan i kao aplikacija za Android.": "EduCodeBoard is also available as an Android app.",
-  "rječnik unutar liste se ne prevodi: koristi klasu ili rječnik rječnika": "a dictionary inside a list is not translated: use a class or a dictionary of dictionaries"
+  "rječnik unutar liste se ne prevodi: koristi klasu ili rječnik rječnika": "a dictionary inside a list is not translated: use a class or a dictionary of dictionaries",
+  "skup parova: ¤ se ne prevodi u druge jezike": "set of pairs: ¤ is not translated into other languages",
+  "ovakva uporaba": "this use",
+  "globalni skup s početnim vrijednostima": "a global set with initial values",
+  "ovaj par": "this pair",
+  "rezultat naredbe insert": "the result of insert",
+  "insert s iteratorima": "insert with iterators",
+  "find kao iterator": "find as an iterator",
+  "erase s iteratorom": "erase with an iterator",
+  "n-torka od više od dva člana": "tuple of more than two members"
 };

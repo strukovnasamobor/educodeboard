@@ -260,7 +260,7 @@ body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:
 #tsel button{touch-action:manipulation;border:0;background:transparent;color:var(--ink);font:500 14px Roboto,system-ui,sans-serif;height:42px;padding:0 13px;white-space:nowrap}
 #tsel button:active{background:color-mix(in srgb,var(--acc) 25%,transparent)}
 .ed .CodeMirror-cursor,.ilc .CodeMirror-cursor{border-left:2px solid #fff}
-.ed .CodeMirror-selected,.ed .CodeMirror-focused .CodeMirror-selected{background:#264f78}
+:is(.ed,.ilc) .CodeMirror-selected,:is(.ed,.ilc) .CodeMirror-focused .CodeMirror-selected{background:#264f78}.cm-s-zb .CodeMirror-line::selection,.cm-s-zb .CodeMirror-line ::selection{background:#264f78}
 .ed .CodeMirror-matchingbracket{color:#fff!important;outline:1px solid #888}
 .cm-s-zb .cm-keyword{color:#569cd6}.cm-s-zb .cm-def{color:#dcdcaa}.cm-s-zb .cm-variable{color:#9cdcfe}
 .cm-s-zb .cm-variable-2{color:#9cdcfe}.cm-s-zb .cm-variable-3,.cm-s-zb .cm-type{color:#4ec9b0}
@@ -541,7 +541,7 @@ html.light .cbh .x:hover,html.light .cbh .cp:hover,html.light .cbh .fx:hover{bac
 html.light .ed .CodeMirror,html.light .ed .CodeMirror-gutters{background:#fff;color:#1d2228}
 html.light .ed .CodeMirror-linenumber{color:#9aa2ab}
 html.light .ed .CodeMirror-cursor,html.light .ilc .CodeMirror-cursor{border-left-color:#1d2228}
-html.light .ed .CodeMirror-selected,html.light .ed .CodeMirror-focused .CodeMirror-selected,html.light .ilc .CodeMirror-selected{background:#add6ff}
+html.light .ed .CodeMirror-selected,html.light .ed .CodeMirror-focused .CodeMirror-selected,html.light .ilc .CodeMirror-selected{background:#add6ff}html.light .cm-s-zb .CodeMirror-line::selection,html.light .cm-s-zb .CodeMirror-line ::selection{background:#add6ff}
 html.light .ed .CodeMirror-matchingbracket{color:#000!important;outline-color:#999}
 html.light .cm-s-zb .cm-keyword,html.light .cm-s-zb .cm-atom,html.light .cm-s-zb .cm-tag{color:#0000ff}
 html.light .cm-s-zb .cm-def,html.light .cm-s-zb .cm-property{color:#795e26}

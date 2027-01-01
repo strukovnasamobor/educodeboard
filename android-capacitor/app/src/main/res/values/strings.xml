@@ -4,4 +4,5 @@
     <string name="title_activity_main">EduCodeBoard</string>
     <string name="package_name">hr.strukovnasamobor.educodeboard</string>
     <string name="custom_url_scheme">hr.strukovnasamobor.educodeboard</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://educodeboard.web.app\"}}]</string>
 </resources>

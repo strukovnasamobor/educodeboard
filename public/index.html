@@ -188,9 +188,9 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 /* puni zaslon jednog okvira: gumb je uvijek u gornjem desnom kutu okvira */
 .ed{position:relative}
 .pzw{position:absolute;inset:0;pointer-events:none;z-index:5}
-.pzb{position:sticky;top:44px;float:right;margin:6px 14px 6px 6px;pointer-events:auto;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:color-mix(in srgb,var(--bg) 78%,transparent);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.pzb{position:sticky;top:30px;float:right;margin:6px 14px 6px 6px;pointer-events:auto;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:color-mix(in srgb,var(--bg) 78%,transparent);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .pzb:hover{background:#2a3037;color:var(--ink)}html.light .pzb:hover{background:#e3e7eb}
-.pzb svg{width:12px;height:12px}.pzb .i{display:none}
+.pzb svg{width:12px;height:12px}.pzb .i{display:none}.cb.full .pzb{transform:none!important}
 .pn .pzw{top:30px}.pn .pzb{top:0;margin:4px 12px 4px 4px}
 .zt .pzw{position:sticky;top:0;left:0;right:auto;bottom:auto;width:100%;height:0;z-index:3}.zt .pzb{position:absolute;float:none;top:3px;right:4px;margin:0}
 .zt thead th:last-child{padding-right:34px}
@@ -347,7 +347,7 @@ body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:
 #fmenu button{display:block;width:100%;height:36px;padding:0 14px;border:0;border-radius:7px;background:none;text-align:left;font-size:14px;cursor:pointer}
 #fmenu button:hover,#fmenu button:focus-visible{background:#8883;outline:none}
 @media(any-pointer:coarse){#fmenu button{height:44px;font-size:16px}}
-@media(max-width:700px){.pn .pzw{top:0}.io{flex-direction:column;gap:4px}.fts{display:flex}.pns{display:block;overflow:visible;flex:none}.pn{display:none}.pn.on{display:flex}.pn .ph,.fadd.side{display:none}.fmn{height:32px;width:30px}.fnm{height:30px;font-size:16px}}
+@media(max-width:700px){/* gumbi za povećanje: ispod zaglavlja bloka dok se ploča pomiče, svi u istom stupcu */.pn .pzw{top:0}.cb:not([data-z]) .ed .pzb{margin-right:19px}.cb:not([data-z]) .pn .pzb{top:30px;margin-right:7px}.cb:not([data-z]) .zt .pzb{right:6px}.io{flex-direction:column;gap:4px}.fts{display:flex}.pns{display:block;overflow:visible;flex:none}.pn{display:none}.pn.on{display:flex}.pn .ph,.fadd.side{display:none}.fmn{height:32px;width:30px}.fnm{height:30px;font-size:16px}}
 .io textarea,.io pre{margin:0;height:var(--ioh,9.5em);min-height:48px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;font:calc(var(--fs)*.75)/1.45 "JetBrains Mono",Consolas,monospace;color:var(--ink)}
 .io textarea{resize:none;outline:none;width:100%;overflow:auto;white-space:pre}
 .io textarea:focus{border-color:var(--acc)}
@@ -3807,6 +3807,21 @@ document.addEventListener('keydown', e => {
 function fullVP() { document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1' + (document.querySelector('.full') ? ', interactive-widget=resizes-content' : ''); }
 // povratak iz punog zaslona na dodirnom uređaju: polje gubi fokus, pa se tipkovnica zatvara
 function hideKb() { if (!matchMedia('(pointer:coarse)').matches) return false; const a = document.activeElement; if (a && a !== document.body) a.blur(); return true; }
+/* više okvira jedan do drugoga pomiče se vodoravno (.pns), pa sticky ondje ne prati ploču: gumb za povećanje prati je ovdje */
+(() => {
+  let q = 0; const set = (b, d) => { const t = d > 0 ? 'translateY(' + Math.round(d) + 'px)' : ''; if (b.style.transform !== t) b.style.transform = t; };
+  const put = () => {
+    q = 0; const T = board.getBoundingClientRect().top + 2;
+    for (const el of board.querySelectorAll('.cb')) {
+      const P = el.querySelector('.pns'); if (!P) continue; const full = el.classList.contains('full'), on = !full && getComputedStyle(P).overflowX !== 'visible';
+      const r = el.getBoundingClientRect(), near = !full && r.bottom > 0 && r.top < T, h = near && el.querySelector('.cbh').getBoundingClientRect().bottom;
+      for (const b of P.querySelectorAll('.pn .pzb')) { const w = on && near && b.parentNode.getBoundingClientRect(); set(b, w && w.height ? Math.min(w.height - 32, h - w.top) : 0); }
+      const z = el.querySelector('.zt'), b = z && z.querySelector('.pzb'); if (b) { const w = near && z.getBoundingClientRect(); set(b, w && w.height ? Math.min(w.height - 32, h - w.top) : 0); }
+    }
+  };
+  const go = () => { if (!q) q = requestAnimationFrame(put); };
+  board.addEventListener('scroll', go, { passive: true }); addEventListener('resize', go);
+})();
 /* gumb: kod preko cijele stranice (i zaglavlja i bilješki) */
 /* položaj ploče prije prikaza preko cijelog zaslona: pri povratku je blok na istom mjestu kao prije otvaranja.
    Vraća se odmah i još nekoliko puta dok se tipkovnica zatvara i raspored smiruje, osim ako korisnik u međuvremenu nešto dodirne */

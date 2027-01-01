@@ -129,11 +129,11 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .ilt button{height:30px;min-width:30px;border:1px solid var(--line);border-radius:7px;background:#16191ccc;color:var(--ink);font-size:16px;line-height:1;padding:0 6px}
 .ilt button:hover{background:#2a3037}
 /* inline kod: gumb za izvođenje u lijevom kutu, kod počinje desno od njega */
-.irun{position:absolute;top:6px;left:7px;z-index:5;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:var(--acc);color:#06121f;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}html.light .irun{color:#fff}
+.irun{position:absolute;top:6px;left:27px;z-index:5;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:var(--acc);color:#06121f;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}html.light .irun{color:#fff}
 .irun:hover{filter:brightness(1.1)}.irun.on{background:var(--bad)}
 .irun:focus-visible{outline:2px solid var(--lc);outline-offset:2px}
 .irun svg{width:14px;height:14px;margin:0}.irun .s,.irun.on .p{display:none}.irun .p,.irun.on .s{display:inline-flex}
-.il .ilc{padding-left:44px;min-height:44px}
+.il .ilc{padding-left:64px;min-height:44px}body.e1 .il .ilc{padding-left:44px}
 .il.full .irun{position:fixed;top:12px;left:clamp(16px,4vw,56px)}.il.full .ilc{padding-left:10px}
 /* gumbi ostaju u okviru koda; okvir se proširi za jedan redak kad bi kod došao ispod njih (na uskom ekranu uvijek) */
 .il.tall:not(.full) .ilc{padding-left:10px;padding-top:42px}
@@ -379,7 +379,7 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 @media(max-width:520px){.cb.stepping .cbh .cp,.cb.stepping .cbh .x{display:none}.cb.stepping .cbh .sc{flex:1 1 0;min-width:0;gap:4px}.cbh .sc .ib2,.cbh .sc .ib2:not(.stop):not(.pri){flex:1 1 0;width:auto;min-width:0;max-width:52px}}
 /* uski mobitel: svi gumbi zaglavlja bloka u jednom retku */
 .grip{border:0!important;background:transparent!important;color:var(--mut);padding:0!important;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}.grip svg{width:16px;height:16px}.grip:hover,.grip[aria-pressed=true]{color:var(--lc)}
-.cbh .grip{width:22px;height:34px;margin:0 -2px 0 -6px;flex:none}.ilt .grip{pointer-events:auto;width:22px;min-width:22px!important;height:24px}
+.cbh .grip{width:22px;height:34px;margin:0 -2px 0 -6px;flex:none}.il>.grip{position:absolute;top:6px;left:4px;z-index:5;width:22px;height:30px}
 .full .grip,body.e1 .grip{display:none!important}@media(max-width:520px){.cb.stepping .grip{display:none}}
 #board>.bsel{outline:3px solid var(--acc);outline-offset:2px;border-radius:12px}#board>.tb.bsel{outline-width:1px;outline-style:dashed;outline-offset:3px}
 #bbar{position:fixed;left:50%;transform:translateX(-50%);z-index:26;display:flex;gap:2px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 6px 24px #0008}#bbar[hidden]{display:none}body:has(#toast.on) #bbar{margin-top:-76px}
@@ -1739,7 +1739,7 @@ function hiCode(pre, lang, code) {
 function makeInline(lang, code, st) {
   const el = document.createElement('section');
   el.className = 'il'; el.dataset.lang = lang; el._code = code;
-  el.innerHTML = '<div class="ilt">' + GRIP + '<select class="lg" aria-label="Programski jezik">' +
+  el.innerHTML = GRIP + '<div class="ilt"><select class="lg" aria-label="Programski jezik">' +
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>').join('') + '</select>' +
     '<button class="ibl" title="Pretvori u blok kod" aria-label="Pretvori u blok kod">@</button>' +
     '<button class="ifx" title="Preko cijelog zaslona" aria-label="Preko cijelog zaslona" aria-pressed="false">' + FOCUS + '</button>' +
@@ -1796,7 +1796,7 @@ function makeInline(lang, code, st) {
   const tallSoon = () => { if (!tf) tf = requestAnimationFrame(() => {
     tf = 0; if (!el.isConnected || el.classList.contains('full')) return;
     const w = el.clientWidth, e = cm.charCoords({ line: 0, ch: cm.getLine(0).length }, 'local'), s0 = cm.charCoords({ line: 0, ch: 0 }, 'local');
-    el.classList.toggle('tall', e.top > s0.top + 2 || 44 + e.right + 20 > w - el.querySelector('.ilt').offsetWidth);
+    el.classList.toggle('tall', e.top > s0.top + 2 || 64 + e.right + 20 > w - el.querySelector('.ilt').offsetWidth);
   }); };
   new ResizeObserver(tallSoon).observe(el);
   // promjena jezika (gore desno): kod se prevodi kao u bloku koda
@@ -4673,7 +4673,7 @@ board.addEventListener('mousedown', e => {
     }, { once: true });
     return;
   }
-  if (e.target !== board) return;
+  if (e.target !== board || e.clientX > board.getBoundingClientRect().left + board.clientWidth) return; // traka za pomicanje
   const g = gapAt(e.clientY);
   if (g) {
     e.preventDefault();
@@ -4732,7 +4732,7 @@ const ZSel = (() => {
   const bar = document.createElement('div'); bar.id = 'bbar'; bar.hidden = true; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Označeni blok');
   for (const [k, t, h] of [['up', 'Pomakni gore (Alt + ↑)', S('M12 20V5M6 11l6-6 6 6')], ['down', 'Pomakni dolje (Alt + ↓)', S('M12 4v15M6 13l6 6 6-6')],
     ['dup', 'Kopiraj iznad (Alt + Shift + ↑)', S('M9 20V5M4 10l5-5 5 5M18 12v8M14 16h8')], ['ddown', 'Kopiraj ispod (Alt + Shift + ↓)', S('M9 4v15M4 14l5 5 5-5M18 4v8M14 8h8')],
-    ['copy', 'Kopiraj (Ctrl + C)', COPY], ['cut', 'Izreži (Ctrl + X)', S('M7.500 7.800L20 18.500M7.500 16.200L20 5.500M8.500 6a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM8.500 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z')], ['del', 'Obriši (Delete)', TRASH], ['undo', 'Poništi (Ctrl + Z)', $('#undo').innerHTML], ['end', 'Makni oznaku (Esc)', S('M6 6l12 12M18 6L6 18')]]) {
+    ['copy', 'Kopiraj (Ctrl + C)', COPY], ['cut', 'Izreži (Ctrl + X)', S('M7.500 7.800L20 18.500M7.500 16.200L20 5.500M8.500 6a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM8.500 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z')], ['undo', 'Poništi (Ctrl + Z)', $('#undo').innerHTML], ['end', 'Makni oznaku (Esc)', S('M6 6l12 12M18 6L6 18')]]) {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.b = k; b.title = t; b.setAttribute('aria-label', t.replace(/ \(.*/, '')); b.innerHTML = h; bar.append(b);
   }
   document.body.append(bar);
@@ -4797,7 +4797,7 @@ const ZSel = (() => {
   const enter = end => { const c = B._icm || !B._flow && B._cm; clear(); if (c) { c.focus(); if (end) c.setCursor(c.lineCount(), 0); } };
   const leave = d => { const [a, b] = edge(), n = d < 0 ? a.previousElementSibling : b.nextElementSibling; if (isCode(n)) return pick(n); if (!n) return false; clear(); n.focus({ preventScroll: true }); const q = d < 0 ? n.value.length : 0; n.setSelectionRange(q, q); return true; };
   const act = k => {
-    if (k === 'up' || k === 'down') move(k === 'down'); else if (k === 'dup' || k === 'ddown') dup(k === 'ddown'); else if (k === 'del') del(); else if (k === 'undo') { const x = A, y = B; clear(); document.activeElement.blur(); $('#undo').click(); if (x.isConnected && y.isConnected) pick(x, y); } else if (k === 'end') { const b = document.activeElement; clear(); if (b) b.blur(); }
+    if (k === 'up' || k === 'down') move(k === 'down'); else if (k === 'dup' || k === 'ddown') dup(k === 'ddown'); else if (k === 'undo') { const x = A, y = B; clear(); document.activeElement.blur(); $('#undo').click(); if (x.isConnected && y.isConnected) pick(x, y); } else if (k === 'end') { const b = document.activeElement; clear(); if (b) b.blur(); }
     else { const t = text(), x = B, y = A; hold = Date.now() + 600; copyText(t, k === 'copy' ? bar.querySelector('[data-b=copy]') : null); // rezervno kopiranje nakratko uzima fokus
       setTimeout(() => { if (!live() || A !== y || B !== x) return; if (k === 'copy') B.focus({ preventScroll: true }); else del('Blok izrezan'); }, 120); }
   };
@@ -4821,7 +4821,8 @@ const ZSel = (() => {
   }, true);
   document.addEventListener('paste', e => { if (!A || !mine() || !e.clipboardData) return; e.preventDefault(); e.stopPropagation(); paste(e.clipboardData.getData('text/plain')); }, true);
   const keep = t => t && t.closest && t.closest('#bbar,#undo,#redo,.grip');
-  document.addEventListener('pointerdown', e => { if (A && !keep(e.target)) clear(); }, true);
+  // tek dodir ili klik odznačuje; pomicanje ploče prstom, kotačićem ili trakom ne
+  document.addEventListener('click', e => { if (A && e.isTrusted && !keep(e.target)) clear(); }, true);
   document.addEventListener('focusin', e => { if (A && e.target !== A && e.target !== B && !keep(e.target) && !(Date.now() < hold && !e.target.closest('#board'))) clear(); });
   for (const n of ['pointerdown', 'mousedown']) bar.addEventListener(n, e => e.preventDefault());
   bar.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !live()) clear(); else if (b) act(b.dataset.b); });

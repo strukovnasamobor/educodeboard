@@ -348,6 +348,7 @@ body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:
 .fnm{flex:none;height:24px;width:11em;border:1px solid var(--acc);border-radius:6px;background:var(--bg);color:var(--ink);font-size:13px;padding:0 6px;outline:none}
 #fmenu{position:fixed;z-index:75;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 12px 32px #0006}
 #fmenu button{display:block;width:100%;height:36px;padding:0 14px;border:0;border-radius:7px;background:none;text-align:left;font-size:14px;cursor:pointer}
+#fmenu button:has(svg){display:flex;align-items:center;gap:11px;padding-left:11px;white-space:nowrap}#fmenu svg{width:18px;height:18px;flex:none;color:var(--mut)}
 #fmenu button:hover,#fmenu button:focus-visible{background:#8883;outline:none}
 @media(any-pointer:coarse){#fmenu button{height:44px;font-size:16px}}
 @media(max-width:700px){/* gumbi za povećanje: ispod zaglavlja bloka dok se ploča pomiče, svi u istom stupcu */.pn .pzw{top:0}.cb:not([data-z]) .ed .pzb{margin-right:19px}.cb:not([data-z]) .pn .pzb{top:30px;margin-right:7px}.cb:not([data-z]) .zt .pzb{right:6px}.io{flex-direction:column;gap:4px}.fts{display:flex}.pns{display:block;overflow:visible;flex:none}.pn{display:none}.pn.on{display:flex}.pn .ph,.fadd.side{display:none}.fmn{height:32px;width:30px}.fnm{height:30px;font-size:16px}}
@@ -495,7 +496,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end}
 .shn{display:flex;align-items:center;gap:9px;margin:12px 0 10px;font-size:16px;cursor:pointer}.shn input{width:19px;height:19px;margin:0;accent-color:var(--brand)}
 #shUrl{width:100%;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--mut);font-size:14px}
 #shX{position:absolute;right:10px;top:12px;width:38px;height:38px;padding:0;border:0;border-radius:8px;background:none;color:var(--mut);display:grid;place-items:center}#shX:hover{background:#8883;color:var(--ink)}#shX svg{width:19px;height:19px}#shB[hidden]{display:none}#shDlg #shB{margin-top:8px}
-#shDlg .row{margin-top:12px;flex-wrap:wrap;justify-content:flex-start}#shDlg .row .ib{padding:0 12px}#shDlg .ib.pr{background:var(--acc);border-color:var(--acc);color:#06121f;font-weight:600}html.light #shDlg .ib.pr{color:#fff}#shDlg .ib[hidden]{display:none}
+#shDlg .row{margin-top:12px;flex-wrap:wrap;justify-content:flex-start}#shDlg .row .ib{padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:8px}#shDlg .row .ib svg{width:17px;height:17px;flex:none}#shDlg .ib.pr{background:var(--acc);border-color:var(--acc);color:#06121f;font-weight:600}html.light #shDlg .ib.pr{color:#fff}#shDlg .ib[hidden]{display:none}
 #shDlg.big{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#fff}#shDlg.big>:not(#shQr){display:none}
 #shDlg.big #shQr{width:min(100vw,100vh);width:min(100vw,100dvh);height:100%;margin:0 auto;border-radius:0;display:grid;align-content:center;cursor:zoom-out}
 /* poruka za instalaciju: redak pri dnu, ne prekriva ploču */
@@ -766,6 +767,15 @@ const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const OPENI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4h7v7M20 4l-9.500 9.500M18 14v5a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 19V7.500A1.500 1.500 0 0 1 5 6h5"/></svg>';
 const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.800"/><circle cx="6" cy="12" r="2.800"/><circle cx="18" cy="19" r="2.800"/><path d="M8.500 10.600l7-4.100M8.500 13.400l7 4.100"/></svg>';
 const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 0 1 3 0l.5.5a2.100 2.100 0 0 1 0 3L8.500 19z"/><path d="M14.500 6l3.500 3.500"/></svg>';
+// ikone stavki dijeljenja
+const MI = Object.fromEntries(Object.entries({
+  pl: 'M5.500 4h13A2.500 2.500 0 0 1 21 6.500v11a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 17.500v-11A2.500 2.500 0 0 1 5.500 4zM7 9l3 3-3 3M13 9h4.500M13 15h4.500', // ploča (kao znak aplikacije)
+  dl: 'M12 4v11M7 10.500l5 5 5-5M4.500 20h15',
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.500v2.500M20 14v.01M20 17v3h-3M14 20v.01',
+  em: 'M8 7l-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14',
+  im: 'M5.500 4h13A1.500 1.500 0 0 1 20 5.500v13a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500v-13A1.500 1.500 0 0 1 5.500 4zM4.500 17l4.500-5 4 4 2.500-2.500 4 4M15.500 8.500v.01',
+  li: 'M10 14a4 4 0 0 0 5.700 0l3.500-3.500a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0l-3.500 3.500a4 4 0 0 0 5.700 5.700L12 17.700',
+}).map(([k, d]) => [k, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>']));
 const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>';
 const STEP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 5.2v8.6l6.9-4.3z" fill="currentColor" stroke="none"/><path d="M13 9.5h8.6M13 17.5h5.2"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8l4.6 4.6L19.4 7"/></svg>';
@@ -2417,7 +2427,7 @@ function fileMenu(el, f, x, y) {
 function popMenu(items, x, y, btn) {
   fmClose();
   const m = document.createElement('div'); m.id = 'fmenu'; m.setAttribute('role', 'menu'); m._b = btn;
-  for (const [t, fn] of items) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('role', 'menuitem'); b.addEventListener('click', () => { fmClose(); fn(); }); m.append(b); }
+  for (const [t, fn, ic] of items) { const b = document.createElement('button'); b.type = 'button'; if (ic) { b.innerHTML = ic; const s = document.createElement('span'); s.textContent = t; b.append(s); } else b.textContent = t; b.setAttribute('role', 'menuitem'); b.addEventListener('click', () => { fmClose(); fn(); }); m.append(b); }
   document.body.append(m);
   // uz gumb: prati ga pri pomicanju ploče i kad se zatvori tipkovnica
   if (btn) m._at = () => {
@@ -4349,10 +4359,11 @@ function shareMenu(el, btn) {
   const one = { n: codeFile(el).replace(/\.\w+$/, ''), b: [nodeData(el)] }; let emb = ''; const embP = boardLink(false, one).then(u => (emb = embCode(u, one.n)), () => '');
   const embCopy = async () => { const t = emb || await embP; if (!t) { toast('Preglednik je prestar za izradu koda za ugradnju.', null); return; } copyText(t, btn); toast('Kod za ugradnju ispunjava element u koji se umetne: tom elementu zadaj visinu.', null, 9000); };
   const dl = dlNs !== null, save = () => saveText(codeFile(el), code.replace(/\n*$/, '\n'), btn, true);
-  popMenu([[fl ? 'Kopiraj pseudokod' : 'Kopiraj kod', () => copyText(code, btn)],
-    ...(dl && fl ? [['Preuzmi sliku (.svg)', () => saveText(codeFile(el, 'svg'), flowSvg(el), btn)]] : []),
-    ...(dl ? [[fl ? 'Preuzmi pseudokod (.txt)' : 'Preuzmi kod (.' + extOf(el) + ')', save]] : []),
-    ['Link i QR kod', () => shareOpen(one)], ['Kopiraj kod za ugradnju', embCopy]], 0, 0, btn);
+  popMenu([['Kopiraj za ploču', () => copyText(nodeText(el) + '\n', btn), MI.pl], // @jezik … @ ili %jezik … %, za lijepljenje na drugu ploču
+    [fl ? 'Kopiraj pseudokod' : 'Kopiraj kod', () => copyText(code, btn), COPY],
+    ...(dl && fl ? [['Preuzmi sliku (.svg)', () => saveText(codeFile(el, 'svg'), flowSvg(el), btn), MI.im]] : []),
+    ...(dl ? [[fl ? 'Preuzmi pseudokod (.txt)' : 'Preuzmi kod (.' + extOf(el) + ')', save, MI.dl]] : []),
+    ['Link i QR kod', () => shareOpen(one), MI.qr], ['Kopiraj kod za ugradnju', embCopy, MI.em]], 0, 0, btn);
 }
 let dlNs; // undefined: još se ne zna, null: ovdje nije moguće
 const dlUse = window.claude && claude.use ? claude.use('downloads').then(d => { dlNs = d; return d; }, () => { dlNs = null; return null; }) : null;
@@ -5026,6 +5037,7 @@ bname.addEventListener('paste', e => { const t = (e.clipboardData && e.clipboard
   $('#share').addEventListener('click', () => shareOpen());
   $('#shText').addEventListener('click', () => copyBoard($('#shText')));
   $('#shTxt').addEventListener('click', () => saveText(boardFile(), boardSave(NB.checked), $('#shTxt')));
+  for (const [id, h] of [['shCopy', MI.li], ['shSend', SHARE], ['shPng', MI.dl], ['shEmb', MI.em], ['shText', MI.pl], ['shTxt', MI.dl]]) $('#' + id).insertAdjacentHTML('afterbegin', h);
   NB.addEventListener('change', draw);
   $('#shSk').checked = store.get('embs', true); $('#shSk').addEventListener('change', () => store.set('embs', $('#shSk').checked));
   $('#shQr').addEventListener('click', () => { const b = D.classList.toggle('big'); $('#shQr').title = b ? 'Smanji' : 'Preko cijelog zaslona'; });

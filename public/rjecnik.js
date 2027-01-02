@@ -1666,5 +1666,6 @@ self.ZRj = {
   "Za ugradnju na web-stranicu (iframe). Ispunjava element u koji se umetne, pa tom elementu zadaj visinu. Ako stranica ne dopušta skripte, isključi skriptu.": "For embedding in a web page (iframe). It fills the element it is placed in, so give that element a height. If the page does not allow scripts, turn the script off.",
   "Dupliciraj (Alt + Shift + ↓)": "Duplicate (Alt + Shift + ↓)",
   "dupliciraj blok iznad / ispod": "duplicate the block above / below",
-  "Novi redak ovdje": "New line here"
+  "Novi redak ovdje": "New line here",
+  "Kopiraj za ploču": "Copy for the board"
 };

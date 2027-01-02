@@ -189,16 +189,17 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 /* puni zaslon jednog okvira: gumb je uvijek u gornjem desnom kutu okvira */
 .ed{position:relative}
 .pzw{position:absolute;inset:0;pointer-events:none;z-index:5}
-.pzb{position:sticky;top:30px;float:right;margin:6px 14px 6px 6px;pointer-events:auto;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:color-mix(in srgb,var(--bg) 78%,transparent);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+/* sve strelice na istoj liniji: sredina 40 px od desnog ruba bloka, lijevo od klizača */
+.pzb{position:sticky;top:30px;float:right;margin:6px 26px 6px 6px;pointer-events:auto;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:color-mix(in srgb,var(--bg) 78%,transparent);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .pzb:hover{background:#2a3037;color:var(--ink)}html.light .pzb:hover{background:#e3e7eb}
 .pzb svg{width:12px;height:12px}.pzb .i{display:none}.cb.full .pzb{transform:none!important}
 .pn .pzw{top:30px}.pn .pzb{top:0;margin:4px 14px 4px 4px}
-.zt .pzw{position:sticky;top:0;left:0;right:auto;bottom:auto;width:100%;height:0;z-index:3}.zt .pzb{position:absolute;float:none;top:3px;right:7px;margin:0}
+.zt .pzw{position:sticky;top:0;left:0;right:auto;bottom:auto;width:100%;height:0;z-index:3}.zt .pzb{position:absolute;float:none;top:3px;right:19px;margin:0}
 .zt thead th:last-child{padding-right:34px}
 /* inline kod: strelice ispod ikone za cijeli zaslon, lijevo od klizača; prate pomicanje ploče dok se okvir vidi */
-.ilc{position:relative}.il .pzb{top:-16px;margin:6px 15px 6px 6px}.il .ilc .pzb{margin:38px 14px 6px 6px}
+.ilc{position:relative}.il .pzb{top:-16px;margin:6px 28px 6px 6px}.il .ilc .pzb{margin:38px 27px 6px 6px}
 .il.full .pzb{top:6px}.il.full .ilc .pzb{margin-top:6px}.il.full:not([data-z]) .ilt{right:calc(clamp(16px,4vw,56px) + 8px)}
-@media (min-width:761px) and (hover:hover){.il.one:not(.tall):not(.full) .ilc .pzb{margin-top:9px}.il.one:not(.tall):not(.full) .ilt{margin:3px 35px 0 0}}
+@media (min-width:761px) and (hover:hover){.il.one:not(.tall):not(.full) .ilc .pzb{margin-top:9px}.il.one:not(.tall):not(.full) .ilt{margin:3px 48px 0 0}}
 .cb[data-z=ed] .ed .pzb,.cb[data-z=zt] .zt .pzb,.pn.pz .pzb,.il[data-z=c] .ilc .pzb,.il[data-z=o] .iow .pzb{color:var(--lc)}
 :is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilc,.il[data-z=o] .iow) .pzb .o{display:none}
 :is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilc,.il[data-z=o] .iow) .pzb .i{display:inline}
@@ -316,7 +317,7 @@ body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:
 .io textarea.trk{background:transparent;color:transparent;caret-color:var(--ink);position:relative}
 .io textarea.lock{color:var(--mut);cursor:not-allowed}
 /* Ulaz, Izlaz i datoteke jedno do drugoga (jednake širine), + desno; na malom zaslonu kartice */
-.io{display:flex;gap:8px;padding:4px 12px 12px;align-items:stretch}
+.io{position:relative;display:flex;gap:8px;padding:4px 12px 12px;align-items:stretch}
 .pns{flex:1;min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min(100%,210px),1fr);gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
 .pn{position:relative;min-width:0;display:flex;flex-direction:column;gap:4px}
 .ph{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--mut);height:26px;min-width:0}
@@ -343,7 +344,7 @@ body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:
 .fmn{flex:none;background:none;border:0;color:var(--mut);width:26px;height:26px;padding:0;margin-left:-4px;cursor:pointer;font-size:14px}
 .fmn:hover,.fadd:hover{color:var(--ink)}
 .fadd{display:inline-flex;flex:none;align-items:center;justify-content:center;width:34px;height:30px;padding:0;background:none;border:1px solid var(--line);border-radius:6px;color:var(--mut);font-size:17px;line-height:1;cursor:pointer}
-.fadd.side{width:22px;height:44px;align-self:center;position:relative;top:15px}
+.fadd.side{position:absolute;z-index:2;right:12px;top:5px;width:28px;height:24px;background:var(--panel)}.cb:not(.stepping) .pn:last-child .ph{padding-right:34px}
 .cb.stepping .fadd,.cb.stepping .fmn{display:none}
 .fnm{flex:none;height:24px;width:11em;border:1px solid var(--acc);border-radius:6px;background:var(--bg);color:var(--ink);font-size:13px;padding:0 6px;outline:none}
 #fmenu{position:fixed;z-index:75;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 12px 32px #0006}
@@ -351,7 +352,7 @@ body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:
 #fmenu button:has(svg){display:flex;align-items:center;gap:11px;padding-left:11px;white-space:nowrap}#fmenu svg{width:18px;height:18px;flex:none;color:var(--mut)}
 #fmenu button:hover,#fmenu button:focus-visible{background:#8883;outline:none}
 @media(any-pointer:coarse){#fmenu button{height:44px;font-size:16px}}
-@media(max-width:700px){/* gumbi za povećanje: ispod zaglavlja bloka dok se ploča pomiče, svi u istom stupcu */.pn .pzw{top:0}.cb:not([data-z]) .ed .pzb{margin-right:19px}.cb:not([data-z]) .pn .pzb{top:30px;margin-right:7px}.cb:not([data-z]) .zt .pzb{right:6px}.io{flex-direction:column;gap:4px}.fts{display:flex}.pns{display:block;overflow:visible;flex:none}.pn{display:none}.pn.on{display:flex}.pn .ph,.fadd.side{display:none}.fmn{height:32px;width:30px}.fnm{height:30px;font-size:16px}}
+@media(max-width:700px){/* gumbi za povećanje: ispod zaglavlja bloka dok se ploča pomiče, svi u istom stupcu */.pn .pzw{top:0}.cb:not([data-z]) .pn .pzb{top:30px}.cb:not([data-z]) .zt .pzb{right:13px}.io{flex-direction:column;gap:4px}.fts{display:flex}.pns{display:block;overflow:visible;flex:none}.pn{display:none}.pn.on{display:flex}.pn .ph,.fadd.side{display:none}.fmn{height:32px;width:30px}.fnm{height:30px;font-size:16px}}
 .io textarea,.io pre{margin:0;height:var(--ioh,9.5em);min-height:48px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;font:calc(var(--fs)*.75)/1.45 "JetBrains Mono",Consolas,monospace;color:var(--ink)}
 .io textarea{resize:none;outline:none;width:100%;overflow:auto;white-space:pre}
 .io textarea:focus{border-color:var(--acc)}
@@ -1793,7 +1794,7 @@ function makeInline(lang, code, st) {
   const tallSoon = () => { if (!tf) tf = requestAnimationFrame(() => {
     tf = 0; if (!el.isConnected || el.classList.contains('full')) return;
     const w = el.clientWidth, e = cm.charCoords({ line: 0, ch: cm.getLine(0).length }, 'local'), s0 = cm.charCoords({ line: 0, ch: 0 }, 'local');
-    el.classList.toggle('tall', e.top > s0.top + 2 || 64 + e.right + 56 > w - el.querySelector('.ilt').offsetWidth);
+    el.classList.toggle('tall', e.top > s0.top + 2 || 64 + e.right + 70 > w - el.querySelector('.ilt').offsetWidth);
     el.classList.toggle('one', cm.lineCount() < 2); // jedan redak: strelice su uvijek na kraju tog retka, a zaglavlje se pojavi lijevo od njih
   }); };
   new ResizeObserver(tallSoon).observe(el);

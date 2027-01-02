@@ -190,7 +190,7 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .ed{position:relative}
 .pzw{position:absolute;inset:0;pointer-events:none;z-index:5}
 /* sve strelice na istoj liniji: sredina 40 px od desnog ruba bloka, lijevo od klizača */
-.pzb{position:sticky;top:30px;float:right;margin:6px 26px 6px 6px;pointer-events:auto;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:color-mix(in srgb,var(--bg) 78%,transparent);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.pzb{position:sticky;top:30px;float:right;z-index:1;margin:6px 26px 6px 6px;pointer-events:auto;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:var(--bg);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .pzb:hover{background:#2a3037;color:var(--ink)}html.light .pzb:hover{background:#e3e7eb}
 .pzb svg{width:12px;height:12px}.pzb .i{display:none}.cb.full .pzb{transform:none!important}
 .pn .pzw{top:30px}.pn .pzb{top:0;margin:4px 14px 4px 4px}
@@ -2435,7 +2435,23 @@ function delFile(el, f) {
 }
 /* gumica u okviru: briše kod, ulaz, izlaz ili sadržaj datoteke; poruka nudi povratak */
 function wipe(el, b) {
-  const il = el.classList.contains('il'), p = b.closest('.pn'), cm = el._cm || el._icm, ok = f => () => { if (el.isConnected) { if (el._tr) exitStep(el); stop(el); f(); save(); } };
+  const t0 = board.scrollTop, back = holdBoard(el, b.closest('.ilc') || el, b.closest('.ilc,.iow,.ed,.pn')); wipe1(el, b, () => board.scrollTop, t0); back();
+}
+/* ploča ostaje na mjestu kad se okvir smanji: miruje sve iznad okvira, a ako je vrh okvira iznad vidljivog dijela, sve ispod njega */
+function holdBoard(el, q, p) {
+  const top = () => el.getBoundingClientRect().top, bot = () => q.getBoundingClientRect().bottom, up = (p || el).getBoundingClientRect().top < board.getBoundingClientRect().top, f = up ? bot : top, y = f();
+  return () => keepY(() => board.scrollTop + f() - y);
+}
+function keepY(want) {
+  const go = () => {
+    const w = Math.max(0, want()); if (Math.abs(w - board.scrollTop) < 1) return;
+    const lack = w - (board.scrollHeight - board.clientHeight); if (lack > 0) board.style.paddingBottom = (parseFloat(getComputedStyle(board).paddingBottom) || 0) + lack + 'px';
+    board.scrollTo({ top: w, behavior: 'instant' });
+  };
+  go(); requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
+}
+function wipe1(el, b, now, t0) {
+  const il = el.classList.contains('il'), p = b.closest('.pn'), cm = el._cm || el._icm, ok = f => { let t1 = -1; setTimeout(() => { t1 = now(); }, 80); return () => { if (!el.isConnected) return; const same = Math.abs(now() - t1) < 2, back = holdBoard(el, el); if (el._tr) exitStep(el); stop(el); f(); save(); if (same) keepY(() => t0); else back(); }; };
   if (el._tr || runs.has(el) || el.querySelector('.ilw')) return;
   if (!p && !b.closest('.iow')) { // kod
     if (el._flow) {

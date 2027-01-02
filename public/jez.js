@@ -201,7 +201,7 @@ function raise(out, b, o) {
     // sliceanje: X._public_Lik.kopija()
     if (upR) t = t.replace(RX('((?:' + W + '|\\.|\\[[^\\]\\n]*\\])+)\\.(?:' + [...BS].map(esc).join('|') + ')\\.kopija\\(\\)'), (w, e) => { const y = w.slice(e.length + 1).split('.')[0].replace(/^_(?:public|private|protected)_/, ''); if (!T4) throw new JErr('dodjela izvedenog objekta varijabli tipa ' + y + ' (kopira se samo dio klase ' + y + ') ne prevodi se u ' + NM[b]); return 'new ' + y + '(' + e + ')'; });
     t = upd(t);
-    const nm = names(q), stF = x => { const pre = T4 && c === x.c && !nm.has(x.t) ? '' : x.c.n + '.'; return pre + x.t; };
+    const nm = new Set([...names(q)].flatMap(n => [n, String(n).replace(/^_ref_/, "")])), stF = x => { const pre = T4 && c === x.c && !nm.has(x.t) ? '' : x.c.n + '.'; return pre + x.t; };
     for (const x of F.values()) if (x.st) t = t.replace(RX(ID + '(?:_const_)?' + esc(x.f.m) + IE), () => stF(x));
     t = t.replace(/(?<![\p{L}\p{N}_])_this\.(_(?:public|private|protected)_[\p{L}\p{N}_]+)/gu, (w, m) => { const L = byM.get(m); if (!L) return w; const x = L.find(x => c && anc(c.n).includes(x.c)) || L[0]; return T4 ? (nm.has(x.t) ? 'this.' : '') + x.t : SELF + '.' + x.t; });
     if (T4) t = t.replace(RX('(?<![\\p{L}\\p{N}_])_this\\.(' + W + '+)'), (w, m) => (nm.has(m) ? w : m));

@@ -2891,7 +2891,8 @@ function ps2cpp(src) {
     const tyE = (a, at) => {
       a = a.trim(); let m; if (/^\((.*)\)$/.test(a) && !/\).*\(/.test(a)) return tyE(a.slice(1, -1), at); if (/^"/.test(a)) return 'string'; if (/^'/.test(a)) return 'char';
       if ((m = new RegExp('^(' + ID + ')((?:\\[[^\\[\\]]*\\])*)$', 'u').exec(a))) { const q = tyAt(m[1], at); if (!q) return ''; let t = q.t, k = (m[2].match(/\[/g) || []).length; if (q.arr && k) k--; while (k--) t = t === 'string' ? 'char' : /^vector</.test(t) ? t.slice(7, -1) : t; return t; }
-      if ((m = new RegExp('^(' + ID + ')\\([^()]*(?:\\([^()]*\\)[^()]*)*\\)$', 'u').exec(a))) return fnRet.get(m[1]) || (/^string$/.test(m[1]) ? 'string' : ''); return '';
+      if ((m = new RegExp('^(' + ID + ')\\([^()]*(?:\\([^()]*\\)[^()]*)*\\)$', 'u').exec(a))) return fnRet.get(m[1]) || (/^string$/.test(m[1]) ? 'string' : '');
+      if ((m = new RegExp('^[\\p{L}\\p{N}_.\\[\\]>()*-]*(?:->|\\.)(' + ID + ')$', 'u').exec(a))) { const T = new Set([...c.matchAll(new RegExp('\\n[ \\t]+([\\p{L}_][\\p{L}\\p{N}_<>]*)[ \\t]+' + m[1] + '[ \\t]*;', 'gu'))].map(x => x[1]).filter(t => t !== 'return')); if (T.size === 1) return [...T][0]; } return '';
     };
     c = c.replace(/\((int|double|float)\)\(((?:[^()"\n]|"(?:[^"\\\n]|\\.)*"|\([^()\n]*\))*)\)/g, (m, t, a, at) => (tyE(a, at) === 'string' ? (t === 'int' ? 'stoi(' : 'stod(') + a + ')' : m));
     c = c.replace(/(?<![\p{L}\p{N}_]|new )string\(((?:[^()"\n]|"(?:[^"\\\n]|\\.)*"|\((?:[^()\n]|\([^()\n]*\))*\))*)\)/gu, (m, a, at) => { const t = tyE(a, at); return /^\s*\d+\s*,/.test(a) || splitC(a).length > 1 ? m : t === 'string' ? '(' + a + ')' : t === 'char' ? 'string(1, ' + a + ')' : 'to_string(' + a + ')'; });
@@ -3120,6 +3121,8 @@ self.ZDyn = {
   enc: n => n.replace(/[^\x00-\x7f]/g, c => '_u' + c.charCodeAt(0).toString(16) + '_').replace(CKW, '_uk_$1'),
   dec: s => s.replace(/_uk_/g, '').replace(/_u([0-9a-f]{2,4})_/g, (m, h) => String.fromCharCode(parseInt(h, 16))),
   runSrc(code) {
+    // PI je ugrađena konstanta, osim ako je program sam uvodi
+    if (/(?<![\p{L}\p{N}_.])PI(?![\p{L}\p{N}_])/u.test(code) && !/(?:cijeli|decimalni|realni)\s+PI(?![\p{L}\p{N}_])/iu.test(code)) code = code.replace(/\/\/.*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|(?<![\p{L}\p{N}_.])PI(?![\p{L}\p{N}_])/gu, x => (x === 'PI' ? '3.141592653589793' : x));
     // program bez riječi početak: naredbe iza definicija čine glavni program (retci ostaju na svojim mjestima)
     let noM = -1; if (!/^[ \t]*po[čc]etak(?![\p{L}\p{N}_])/imu.test(code)) {
       const M = mask(code).split('\n'); let d = 0, def = false, loose = -1, bad = false; noM = 0;

@@ -17,7 +17,7 @@ importScripts('names.js');
 importScripts('files.js');
 importScripts('konst.js');
 importScripts('stat.js');
-importScripts('poruke.js', 'izn.js', 'oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js', 'zad.js', 'lis.js', 'mapr.js', 'upt.js', 'red.js', 'lam.js');
+importScripts('poruke.js', 'izn.js', 'oop.js', 'klase.js', 'vek.js', 'pred.js', 'ugn.js', 'ovl.js', 'zad.js', 'lis.js', 'mapr.js', 'upt.js', 'red.js', 'lam.js', 'rjr.js');
 // preopterećene funkcije dobivaju zasebne nazive samo tijekom izvođenja; poruke i koraci nose prave
 let OVB = null, UPV = false; const post0 = self.postMessage; self.postMessage = (m, ...r) => { if (m && m.t === 'trace' && m.steps && UPV) for (const s of m.steps) if (s.v) s.v = s.v.filter(x => !/^\*?_zu[nri]$/.test(x[0])); return post0.call(self, OVB && m && m.t !== 'out' ? OVB(m) : m, ...r); };
 let IZJ = false; // Java i C# s iznimkama: provjera indeksa polja
@@ -158,6 +158,7 @@ const handle = async e => {
   const lang = e.data.lang === 'ps' ? 'pseudo' : e.data.lang; PSX = lang === 'pseudo';
   const SRC0 = IZS = code;
   if (lang === 'java' && typeof code === 'string') code = self.ZSImp(code);
+  if (lang === 'cpp' && typeof code === 'string' && self.ZRjr.has(code)) code = self.ZRjr.app(code); if (lang === 'cpp' && typeof code === 'string') code = self.ZRjr.veze(code, e.data.check);
   if (typeof code === 'string') { code = self.ZObl.run(code, lang); if (lang === 'pseudo') code = self.ZObl.psPre(code); }
   { let z = null; try { if (lang === 'pseudo' && self.ZMapR.has(code)) { const q = self.ZMapR.run(code); if (!e.data.check) code = q; } UPV = lang === 'cpp' && self.ZUpt.has(code); if (lang === 'cpp') code = self.ZUpt.prep(self.ZRed.prep(self.ZLam.prep(code)), self.ZIzn.has(code, lang) || e.data.check); z = self.ZIzn.run(code, lang); } catch (x) { if (!x || !x.izn) throw x;
       const m = String(x.message).replace(/ \(redak (\d+)\)$/, ''), l = +(/ \(redak (\d+)\)$/.exec(x.message) || [0, 1])[1], M = m[0].toUpperCase() + m.slice(1) + '.';
@@ -944,6 +945,8 @@ function cppVec(code) { code = tupVec(code);
     if (!d) { const show = el.replace(VRE, z => V.find(q => q.name === z).text); V.push(d = { name: '__zbv' + V.length, el, n, l, ds, cf, ad: /queue$|^stack$/.test(kind), text: kind + '<' + show + (n !== null ? ', ' + n : '') + (ds || cf ? ', vector<' + show + '>, ' + (cf || 'greater<' + show + '>') : '') + '>' }); }
     return d.name;
   };
+  // predložak s pokazivačem: V() → NULL
+  for (let x; (x = /(?<=[,({=]\s*)\w+\s*\*\s*\(\s*\)/.exec(m)); ) cut(x.index, x.index + x[0].length, '(' + x[0].replace(/\s*\(\s*\)$/, '') + ')NULL');
   for (let from = 0; ; ) {
     const re = RC('\\b(#)\\s*<', 'g'); re.lastIndex = from; const x = re.exec(m); if (!x) break;
     if (/#\s*include\s*$/.test(m.slice(Math.max(0, x.index - 20), x.index))) { from = x.index + x[0].length; continue; }
@@ -1026,7 +1029,7 @@ function cppVec(code) { code = tupVec(code);
   for (const h of m.matchAll(/\b(\w+)\s*\(([^;{}()]*)\)\s*(?:const\s*)?[{;]/g)) { const ps = h[2].split(',').map(p => (/^\s*(?:const\s+)?(__zbv\d+)c?\b\s*&?\s*\w*/.exec(p) || [])[1] || null); if (ps.some(Boolean) && !fP[h[1]]) fP[h[1]] = ps; }
   for (const f in fP) for (let from = 0; ; ) { const re = new RegExp('(?<![\\w.])' + f + '\\s*\\(', 'g'); re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1; from = o; const c = close(o); if (c < 0) continue; const ps = split(o + 1, c); for (let i = ps.length - 1; i >= 0; i--) { const s = ws(ps[i][0]); if (fP[f][i] && m[s] === '{') cut(s, close(s) + 1, IL(fP[f][i]) + br(s + 1, close(s)).trim() + ')'); } }
   // v.push_back({…}), v.insert(it, {…}), m[i].push_back({…})
-  if (V.length) for (let from = 0; ; ) { const re = /\.\s*(push_back|push|insert|insert_after|assign|push_front|resize|emplace_back|emplace|insert_or_assign|find|count|erase|at)\s*\(/g; re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1; from = o; const c = close(o); if (c > 0 && /\{/.test(m.slice(o, c))) cut(o + 1, c, br(o + 1, c)); }
+  if (V.length) for (let from = 0; ; ) { const re = /\.\s*(push_back|push|insert|insert_after|assign|push_front|resize|emplace_back|emplace|insert_or_assign|find|count|contains|lower_bound|upper_bound|equal_range|erase|at)\s*\(/g; re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1; from = o; const c = close(o); if (c > 0 && /\{/.test(m.slice(o, c))) cut(o + 1, c, br(o + 1, c)); }
   for (let from = 0; ; ) { const re = /\b(?:max|min)\s*\(\s*\{/g; re.lastIndex = from; const x = re.exec(m); if (!x) break; const o = x.index + x[0].length - 1, c = close(o); from = o; if (c < 0) continue; cut(o, c + 1, '__zbbr(' + code.slice(o + 1, c) + ')'); }
   // v[i] = {a, b};  v.back() = {…};  o.p = {…};  (par, n-torka ili struktura): tip određuje lijeva strana
   if (V.length || hasB) for (let from = 0; ; ) {
@@ -1057,7 +1060,7 @@ function cppVec(code) { code = tupVec(code);
   // m.begin()->first → (*m.begin()).first
   if (V.some(q => q.mp !== undefined)) for (let x; (x = /(?:\.|->)\s*(?:c?r?begin|find|lower_bound|upper_bound)\s*\(/g, [...m.matchAll(x)].find(y => { let d = 0, k = y.index + y[0].length - 1; for (; k < m.length; k++) { if (m[k] === '(') d++; else if (m[k] === ')' && !--d) break; } const w = /^\s*->/.exec(m.slice(k + 1)); if (!w) return false; let i = y.index; for (;;) { while (i > 0 && /[)\]]/.test(m[i - 1])) { let e = 0; for (i--; i >= 0; i--) { if (')]'.includes(m[i])) e++; else if ('(['.includes(m[i]) && !--e) break; } } while (i > 0 && /[\w$]/.test(m[i - 1])) i--; if (m[i - 1] === '.') i--; else if (m.slice(i - 2, i) === '->') i -= 2; else break; } cut(k + 1, k + 1 + w[0].length, ').'); cut(i, i, '(*'); return true; })); ) ;
   // it->first i kad nema struktura
-  if (!/\bstruct\b/.test(m) && /->\s*(?:first|second|size|push_back|begin|end|length)\b/.test(m)) for (let x; (x = /\b(\w+)\s*->\s*(?=\w)/.exec(m)); ) cut(x.index, x.index + x[0].length, '(*' + x[1] + ').');
+  if (!/\bstruct\b/.test(m) && /->\s*(?:first|second|size|push_back|begin|end|length)\b/.test(m)) for (let x; (x = /(?<![\w.>])((?:\w+\s*\.\s*)*\w+)\s*->\s*(?=\w)/.exec(m)); ) cut(x.index, x.index + x[0].length, '(*' + x[1] + ').');
   self.__zbVecNeed = V.length > 0 || /\b__zb(?:n|br)\b/.test(m);
   return code;
 }

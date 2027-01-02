@@ -93,6 +93,7 @@ header select{font-weight:500;padding-right:6px}
 body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 /* klik između dva bloka stvara novi redak */
 #board.ingap{cursor:text}
+#insP{position:fixed;z-index:21;height:34px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:flex-end;pointer-events:none}#insP[hidden]{display:none}#insP::before{content:"";flex:1;height:2px;border-radius:1px;background:linear-gradient(90deg,transparent,var(--acc))}#insP svg{width:34px;height:34px;padding:8px;flex:none;border-radius:50%;background:var(--acc);color:#06121f;pointer-events:auto}html.light #insP svg{color:#fff}
 #insL{position:fixed;height:2px;pointer-events:none;z-index:20;background:linear-gradient(90deg,var(--acc) 0 2px,#3a4048 2px);border-radius:1px}
 #insL::before{content:"";position:absolute;left:0;top:-9px;width:2px;height:20px;background:var(--acc);animation:blink 1s steps(1) infinite}
 
@@ -115,13 +116,14 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .ilw:has(.ili:not(:focus):not(:placeholder-shown))::after{display:none}
 @keyframes blink{50%{opacity:0}}
 .ilt{position:absolute;top:6px;right:8px;z-index:5;pointer-events:none;display:flex;gap:4px;align-items:center;opacity:0;transition:opacity .15s;font:500 13px Roboto,system-ui,sans-serif}
-.il:hover .ilt,.il:focus-within .ilt{opacity:1}
+/* zaglavlje inline koda vidi se samo kad je kod ili njegov izlaz odabran (i u punom zaslonu te u samostalnoj ugradnji) */
+.il:not(.full):not(:has(>.act)) .ilt{visibility:hidden}.il:has(>.act) .ilt{opacity:1}
 .ilt .lg{color:var(--lc);font-weight:700;margin-right:4px;pointer-events:auto;background:transparent;border:0;font:700 13px Roboto,system-ui,sans-serif;cursor:pointer;padding:2px 0}
 .ilt .lg option{background:var(--panel);color:var(--ink)}
-.ilt .ibl,.ilt .ifx,.ilt .icp,.ilt .idel{pointer-events:auto;height:24px;min-width:24px;width:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--mut);display:inline-flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
+.ilt .ibl,.ilt .ifx,.ilt .icp{pointer-events:auto;height:24px;min-width:24px;width:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--mut);display:inline-flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
 .ilt .ifx svg{width:14px;height:14px}.ilt .ifx .i{display:none}
 .ilt .ibl{font:700 16px 'Roboto Mono',ui-monospace,monospace}
-.ilt .ibl:hover,.ilt .ifx:hover,.ilt .icp:hover,.ilt .idel:hover{background:#2a3037;color:var(--ink)}
+.ilt .ibl:hover,.ilt .ifx:hover,.ilt .icp:hover{background:#2a3037;color:var(--ink)}
 .il.full{position:fixed;inset:0;z-index:30;background:var(--bg);padding:48px clamp(16px,4vw,56px) 24px;font-size:var(--fs);overflow:auto}
 .il.full .ilt{opacity:1;position:fixed;top:12px;right:clamp(16px,4vw,56px)}
 .il.full .ifx{color:var(--lc)}.il.full .ifx .o{display:none}.il.full .ifx .i{display:inline}
@@ -129,18 +131,28 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .ilt button{height:30px;min-width:30px;border:1px solid var(--line);border-radius:7px;background:#16191ccc;color:var(--ink);font-size:16px;line-height:1;padding:0 6px}
 .ilt button:hover{background:#2a3037}
 /* inline kod: gumb za izvođenje u lijevom kutu, kod počinje desno od njega */
-.irun{position:absolute;top:6px;left:7px;z-index:5;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:var(--acc);color:#06121f;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}html.light .irun{color:#fff}
+.irun{position:absolute;top:6px;left:27px;z-index:5;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:var(--acc);color:#06121f;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}html.light .irun{color:#fff}
 .irun:hover{filter:brightness(1.1)}.irun.on{background:var(--bad)}
 .irun:focus-visible{outline:2px solid var(--lc);outline-offset:2px}
 .irun svg{width:14px;height:14px;margin:0}.irun .s,.irun.on .p{display:none}.irun .p,.irun.on .s{display:inline-flex}
-.il .ilc{padding-left:44px;min-height:44px}
+.il .ilc{padding-left:64px;min-height:44px}body.e1 .il .ilc{padding-left:44px}
 .il.full .irun{position:fixed;top:12px;left:clamp(16px,4vw,56px)}.il.full .ilc{padding-left:10px}
 /* gumbi ostaju u okviru koda; okvir se proširi za jedan redak kad bi kod došao ispod njih (na uskom ekranu uvijek) */
 .il.tall:not(.full) .ilc{padding-left:10px;padding-top:42px}
 @media (max-width:760px),(hover:none){
-.il:not(.full) .ilt{opacity:1}
-.il:not(.full) .ilc{padding-left:10px;padding-top:42px}
+
+body.e1 .il:not(.full) .ilc{padding-left:10px;padding-top:42px}
 }
+/* zaglavlje ne zauzima mjesto: kad je kod odabran, lebdi iznad okvira cijelom širinom (točkice i gumb za izvođenje su u njemu lijevo), pa se kod i ploča ne pomiču */
+body:not(.e1) .il:not(.full) .ilc{padding-left:10px;padding-top:6px}
+body:not(.e1) .il:not(.full) .ilt{top:-33px;left:0;right:0;justify-content:flex-end;height:34px;padding:0 6px 0 68px;background:var(--panel);border:1px solid var(--lc);border-radius:10px 10px 0 0;z-index:8;pointer-events:auto}
+body:not(.e1) .il:not(.full):has(>.act)>.ilc{border-top-left-radius:0;border-top-right-radius:0}
+body:not(.e1) .il:not(.full) .ilc .pzb{top:10px;margin-top:9px}body:not(.e1) .il:not(.full) .ilc .pzw.g{--pt:9px}
+body:not(.e1) .il:not(.full)>.grip{top:-31px;left:5px;z-index:9}
+body:not(.e1) .il:not(.full)>.irun{top:-30px;left:31px;width:28px;height:28px;z-index:9}
+body:not(.e1) .il:not(.full):not(:has(>.act))>:is(.grip,.irun){visibility:hidden}
+.il.full>.irun{transform:none!important}
+.il.full .ilt{transform:none!important}
 
 /* code block */
 .cb{--lc:var(--acc);border:2px solid var(--lc);border-radius:12px;background:#121418;overflow:clip;cursor:auto;font-size:calc(var(--fs)*.72)}
@@ -176,9 +188,9 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .cbh select{margin-left:auto;text-align:left;background:transparent;border:0;color:var(--lc);font-weight:700;font-size:15px;height:32px;cursor:pointer}
 .cbh select option{background:var(--panel);color:var(--ink)}
 .cbh .kb{color:var(--mut);font-size:13px}
-.cbh .x,.cbh .cp{border:0;background:transparent;color:var(--mut);width:36px;height:32px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;padding:0}
-.cbh .x svg,.cbh .cp svg{width:18px;height:18px}.ilt .icp svg,.ilt .idel svg{width:15px;height:15px}
-.cbh .x:hover,.cbh .cp:hover{background:#2a2f35;color:var(--ink)}
+.cbh .cp{border:0;background:transparent;color:var(--mut);width:36px;height:32px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.cbh .cp svg{width:18px;height:18px}.ilt .icp svg{width:15px;height:15px}
+.cbh .cp:hover{background:#2a2f35;color:var(--ink)}
 .cbh .fx{border:0;background:transparent;color:var(--mut);width:36px;height:32px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .cbh .fx svg{width:18px;height:18px}.cbh .fx .i{display:none}
 .cbh .fx:hover{background:#2a2f35;color:var(--ink)}
@@ -188,22 +200,36 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 /* puni zaslon jednog okvira: gumb je uvijek u gornjem desnom kutu okvira */
 .ed{position:relative}
 .pzw{position:absolute;inset:0;pointer-events:none;z-index:5}
-.pzb{position:sticky;top:44px;float:right;margin:6px 14px 6px 6px;pointer-events:auto;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:color-mix(in srgb,var(--bg) 78%,transparent);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+/* sve strelice na istoj liniji: sredina 40 px od desnog ruba bloka, lijevo od klizača */
+.pzb{position:sticky;top:30px;float:right;z-index:1;margin:6px 26px 6px 6px;pointer-events:auto;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:var(--bg);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .pzb:hover{background:#2a3037;color:var(--ink)}html.light .pzb:hover{background:#e3e7eb}
-.pzb svg{width:12px;height:12px}.pzb .i{display:none}
-.pn .pzw{top:30px}.pn .pzb{top:0;margin:4px 12px 4px 4px}
-.zt .pzw{position:sticky;top:0;left:0;right:auto;bottom:auto;width:100%;height:0;z-index:3}.zt .pzb{position:absolute;float:none;top:3px;right:4px;margin:0}
+.pzb svg{width:12px;height:12px}.pzb .i{display:none}.cb.full .pzb{transform:none!important}
+.pn .pzw{top:30px}.pn .pzb{top:0;margin:4px 14px 4px 4px}
+.zt .pzw{position:sticky;top:0;left:0;right:auto;bottom:auto;width:100%;height:0;z-index:3}.zt .pzb{position:absolute;float:none;top:3px;right:19px;margin:0}
 .zt thead th:last-child{padding-right:34px}
-.iow .pzb{position:absolute;float:none;top:6px;right:12px;margin:0}
-.ilt .pzb{position:static;float:none;margin:0;width:24px;min-width:24px;height:24px;border:0;background:transparent;color:var(--mut);padding:0}.ilt .pzb svg{width:12px;height:12px}
-.cb[data-z=ed] .ed .pzb,.cb[data-z=zt] .zt .pzb,.pn.pz .pzb,.il[data-z=c] .ilt .pzb,.il[data-z=o] .iow .pzb{color:var(--lc)}
-:is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilt,.il[data-z=o] .iow) .pzb .o{display:none}
-:is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilt,.il[data-z=o] .iow) .pzb .i{display:inline}
+/* inline kod: strelice ispod ikone za cijeli zaslon, lijevo od klizača; prate pomicanje ploče dok se okvir vidi */
+.ilc{position:relative}.il .pzb{top:-16px;margin:6px 28px 6px 6px}.il .ilc .pzb{margin:38px 27px 6px 6px}
+.il.full .pzb{top:6px}.il.full .ilc .pzb{margin-top:6px}.il.full:not([data-z]) .ilt{right:calc(clamp(16px,4vw,56px) + 8px)}
+@media (min-width:761px) and (hover:hover){.il.one:not(.tall):not(.full) .ilc .pzb{margin-top:9px}}
+/* strelice i gumica vide se samo u odabranom okviru (dodir, klik ili pokazivač u njemu) */
+.pzw :is(.pzb,.gmb){visibility:hidden}.act>.pzw :is(.pzb,.gmb),.full[data-z] .pzw :is(.pzb,.gmb){visibility:visible}
+/* gumica: briše sadržaj okvira; dolje desno, na liniji sa strelicama, a u niskom okviru (jedan redak) lijevo od njih */
+.pzw.g{container-type:size;--pr:26px;--pt:6px}.pn .pzw.g{--pr:14px;--pt:4px}.il .pzw.g{--pr:28px}.il .ilc .pzw.g{--pr:27px}
+.gmb{position:absolute;right:var(--pr);bottom:6px;pointer-events:auto;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:color-mix(in srgb,var(--bg) 78%,transparent);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.gmb:hover{background:#2a3037;color:var(--ink)}html.light .gmb:hover{background:#e3e7eb}.gmb:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.gmb svg{width:14px;height:14px}.cb.stepping .gmb{display:none}:is(.cb:has(>.cbh .run.stop),.il:has(>.irun.on),.cb:has(.con .ilw),.il:has(.ilw)) .gmb{visibility:hidden;transition:visibility 0s .15s}/* dok se program izvodi ili čeka upis; kratko izvođenje ne trepće */.pn.hex .gmb{bottom:38px}
+@container (max-height:59px){.gmb{bottom:auto;top:var(--pt);right:calc(var(--pr) + 26px)}}
+@container (max-height:91px){body.e1 .il:not(.full) .ilc .gmb{bottom:auto;top:38px;right:calc(var(--pr) + 26px)}}
+@media (min-width:761px) and (hover:hover){@container (max-height:91px){body.e1 .il:not(.full) .ilc .gmb{bottom:auto;top:38px;right:calc(var(--pr) + 26px)}}}
+@media (min-width:761px) and (hover:hover){@container (max-height:91px){body.e1 .il.one:not(.tall):not(.full) .ilc .gmb{top:9px}}}
+.cb[data-z=ed] .ed .pzb,.cb[data-z=zt] .zt .pzb,.pn.pz .pzb,.il[data-z=c] .ilc .pzb,.il[data-z=o] .iow .pzb{color:var(--lc)}
+:is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilc,.il[data-z=o] .iow) .pzb .o{display:none}
+:is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilc,.il[data-z=o] .iow) .pzb .i{display:inline}
 .cb.full[data-z]{bottom:0;display:flex;flex-direction:column;background:var(--bg)}body.kb .cb.full[data-z]{bottom:calc(var(--kb) - var(--vt,0px))}
 /* puni zaslon i tipkovnica: prikaz ostaje na mjestu (--vt: pomak vidljivog dijela), pomiče se samo sadržaj */
 body.kb :is(.cb,.il).full{top:var(--vt,0px)}
 .full :is(.CodeMirror-scroll,textarea,pre,.zt,.hxg,.fdv),.il.full{overscroll-behavior:contain!important}
-.cb[data-z]>:is(.cbh,.bar,.ed,.io,.zt,.hs,.vs),.il[data-z] .irun,.il[data-z] .ilt>:not(.pzb),.il[data-z=o] .ilt,.il[data-z=c] .iow,.il[data-z=o] .ilc{display:none!important}
+.cb[data-z]>:is(.cbh,.bar,.ed,.io,.zt,.hs,.vs),.il[data-z] .irun,.il[data-z] .ilt,.il[data-z=c] .iow,.il[data-z=o] .ilc{display:none!important}
 .cb[data-z=ed]>.ed{display:block!important;flex:1 1 0;min-height:0;overflow:hidden;padding:0!important}
 .cb[data-z=zt]>.zt{display:block!important;flex:1 1 0;min-height:0;height:auto!important;max-height:none!important;margin:0!important;border:0;border-radius:0;align-self:stretch!important;position:relative!important;top:0!important}
 .cb[data-z=ed] .ed .pzb{top:0}
@@ -211,11 +237,13 @@ body.kb :is(.cb,.il).full{top:var(--vt,0px)}
 .cb[data-z=io] :is(.fts,.fadd){display:none!important}.cb[data-z=io] .pns{display:flex!important;flex:1;min-height:0;overflow:hidden}
 .cb[data-z=io] .pn{display:none}.cb[data-z=io] .pn.pz{display:flex;flex:1;min-height:0}.cb[data-z=io] .pn.pz .ph{display:none}.cb[data-z=io] .pn.pz .pzw{top:0}
 .cb[data-z=io] .pn.pz>:is(textarea,pre,.hx){flex:1 1 0;height:auto;min-height:0;max-height:none;border:0;border-radius:0}
-.il.full[data-z]{padding:0;border:2px solid var(--lc)}body.kb .il.full[data-z]{padding-bottom:var(--kb)}.il[data-z] :is(.ilc,.ilo){border:0;border-radius:0}.il.full[data-z=c] .ilt{top:6px;right:12px}
+.il.full[data-z]{padding:0;border:2px solid var(--lc)}body.kb .il.full[data-z]{padding-bottom:0}.il[data-z] :is(.ilc,.ilo){border:0;border-radius:0}
 .il[data-z=o] .iow{flex:1 1 0;min-height:0}.il[data-z=o] .ilo{flex:1 1 0;min-height:0;max-height:none}
 .ed .CodeMirror{height:auto;font:calc(var(--fs)*.85)/1.5 "JetBrains Mono",Consolas,monospace;background:#121418;color:#d4d4d4;padding:8px 0}
 .ed .CodeMirror-gutters{background:#121418;border-right:1px solid var(--line)}
-.ed .CodeMirror-linenumber{color:#4d555d;padding:0 10px 0 6px}
+.ed .CodeMirror-linenumber{color:#4d555d;padding:0 8px 0 6px}
+/* prostor između broja retka i koda: dodir stavlja kursor na početak retka, a ne pokreće korake */
+.ed .CodeMirror pre.CodeMirror-line,.ed .CodeMirror pre.CodeMirror-line-like{padding-left:12px}@media(pointer:coarse){.ed .CodeMirror pre.CodeMirror-line,.ed .CodeMirror pre.CodeMirror-line-like{padding-left:20px}}
 .ed .zb-go .CodeMirror-linenumber{cursor:pointer}
 /* provjera sintakse: valovita crta, crveni broj retka, poruka pri prelasku mišem */
 .ed .zb-err{text-decoration:underline wavy #f85149;text-decoration-skip-ink:none;text-underline-offset:3px}
@@ -224,7 +252,7 @@ body.kb :is(.cb,.il).full{top:var(--vt,0px)}
 html.light .zb-tip{background:#fff5f5;color:#82071e;border-color:#cf222e}
 html.light .ed .zb-err{text-decoration-color:#cf222e}.ed .zb-err.zb-wrn{text-decoration-color:#e3b341}html.light .ed .zb-err.zb-wrn{text-decoration-color:#bf8700}
 html.light .ed .zb-errl .CodeMirror-linenumber{color:#cf222e}
-.ed .CodeMirror-linenumber:hover{color:#ffd23c}
+@media(hover:hover){.ed .CodeMirror-linenumber:hover{color:#ffd23c}}@media(pointer:coarse){.ed .zb-go .CodeMirror-linenumber{cursor:auto}}
 .io textarea.trk::selection{background:#2257b8;color:var(--ink)}html.light .io textarea.trk::selection{background:#b9d4fb}
 #upd{width:max-content;max-width:calc(100vw - 16px);position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:15px;white-space:nowrap;box-shadow:0 8px 24px #0008}
 #upd button{height:34px;padding:0 14px;border:0;border-radius:7px;background:var(--acc);color:#06121f;font-weight:600}html.light #upd button{color:#fff}
@@ -239,10 +267,10 @@ textarea.one{resize:none;overflow:hidden;white-space:pre;vertical-align:middle;b
 #kbar button{position:relative;flex:0 1 40px;min-width:0;aspect-ratio:1;padding:0;-webkit-tap-highlight-color:transparent;border:1px solid var(--line);border-radius:50%;background:var(--bg);color:var(--ink);font:600 19px/1 "JetBrains Mono",Consolas,monospace;display:grid;place-items:center;touch-action:manipulation}
 #kbar button svg{width:58%;height:58%}#kbar button::after{content:"";position:absolute;inset:-9px -2px}
 #kbar button:disabled{opacity:.35}@media(pointer:coarse){header .ib.ur{display:none}}
-#kbar button:active{background:var(--acc);border-color:var(--acc);color:#06121f}
+#kbar button[hidden]{display:none}#kbar button:active{background:var(--acc);border-color:var(--acc);color:#06121f}
 body.kb #board::after{content:"";flex:none;height:var(--kb)}body.ks :is(#notes:not(.full),#split){display:none}
 body.kb #notes:focus-within:not(.full){margin-bottom:48px}body.kb #notes.full{height:calc(100% - var(--kb))!important}
-body.kb .il.full{padding-bottom:calc(24px + var(--kb))}
+/* okvir završava iznad tipkovnice i trake, pa se vidi cijeli */body.kb .il.full{bottom:calc(var(--kb) - var(--vt,0px));padding-bottom:24px}
 body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:calc(12px + var(--kt))}body.kb #upd{bottom:calc(12px + var(--kb))}
 /* objašnjenje gumba pri dugom pritisku na dodirnom zaslonu */
 #ttip{position:fixed;z-index:100;max-width:min(320px,calc(100vw - 16px));padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:15px;line-height:1.35;box-shadow:0 8px 24px #0008;pointer-events:none}#ttip[hidden]{display:none}
@@ -258,7 +286,7 @@ body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:
 #tsel button{touch-action:manipulation;border:0;background:transparent;color:var(--ink);font:500 14px Roboto,system-ui,sans-serif;height:42px;padding:0 13px;white-space:nowrap}
 #tsel button:active{background:color-mix(in srgb,var(--acc) 25%,transparent)}
 .ed .CodeMirror-cursor,.ilc .CodeMirror-cursor{border-left:2px solid #fff}
-.ed .CodeMirror-selected,.ed .CodeMirror-focused .CodeMirror-selected{background:#264f78}
+:is(.ed,.ilc) .CodeMirror-selected,:is(.ed,.ilc) .CodeMirror-focused .CodeMirror-selected{background:#264f78}.cm-s-zb .CodeMirror-line::selection,.cm-s-zb .CodeMirror-line ::selection{background:#264f78}
 .ed .CodeMirror-matchingbracket{color:#fff!important;outline:1px solid #888}
 .cm-s-zb .cm-keyword{color:#569cd6}.cm-s-zb .cm-def{color:#dcdcaa}.cm-s-zb .cm-variable{color:#9cdcfe}
 .cm-s-zb .cm-variable-2{color:#9cdcfe}.cm-s-zb .cm-variable-3,.cm-s-zb .cm-type{color:#4ec9b0}
@@ -311,7 +339,7 @@ body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:
 .io textarea.trk{background:transparent;color:transparent;caret-color:var(--ink);position:relative}
 .io textarea.lock{color:var(--mut);cursor:not-allowed}
 /* Ulaz, Izlaz i datoteke jedno do drugoga (jednake širine), + desno; na malom zaslonu kartice */
-.io{display:flex;gap:8px;padding:4px 12px 12px;align-items:stretch}
+.io{position:relative;display:flex;gap:8px;padding:4px 12px 12px;align-items:stretch}
 .pns{flex:1;min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min(100%,210px),1fr);gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
 .pn{position:relative;min-width:0;display:flex;flex-direction:column;gap:4px}
 .ph{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--mut);height:26px;min-width:0}
@@ -338,14 +366,15 @@ body.hi #toast,body.hi #upd{bottom:calc(12px + var(--ih))}body.kt #toast{bottom:
 .fmn{flex:none;background:none;border:0;color:var(--mut);width:26px;height:26px;padding:0;margin-left:-4px;cursor:pointer;font-size:14px}
 .fmn:hover,.fadd:hover{color:var(--ink)}
 .fadd{display:inline-flex;flex:none;align-items:center;justify-content:center;width:34px;height:30px;padding:0;background:none;border:1px solid var(--line);border-radius:6px;color:var(--mut);font-size:17px;line-height:1;cursor:pointer}
-.fadd.side{width:22px;height:44px;align-self:center;position:relative;top:15px}
+.fadd.side{position:absolute;z-index:2;right:12px;top:5px;width:28px;height:24px;background:var(--panel)}.cb:not(.stepping) .pn:last-child .ph{padding-right:34px}
 .cb.stepping .fadd,.cb.stepping .fmn{display:none}
 .fnm{flex:none;height:24px;width:11em;border:1px solid var(--acc);border-radius:6px;background:var(--bg);color:var(--ink);font-size:13px;padding:0 6px;outline:none}
 #fmenu{position:fixed;z-index:75;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 12px 32px #0006}
 #fmenu button{display:block;width:100%;height:36px;padding:0 14px;border:0;border-radius:7px;background:none;text-align:left;font-size:14px;cursor:pointer}
+#fmenu button:has(svg){display:flex;align-items:center;gap:11px;padding-left:11px;white-space:nowrap}#fmenu svg{width:18px;height:18px;flex:none;color:var(--mut)}
 #fmenu button:hover,#fmenu button:focus-visible{background:#8883;outline:none}
 @media(any-pointer:coarse){#fmenu button{height:44px;font-size:16px}}
-@media(max-width:700px){.pn .pzw{top:0}.io{flex-direction:column;gap:4px}.fts{display:flex}.pns{display:block;overflow:visible;flex:none}.pn{display:none}.pn.on{display:flex}.pn .ph,.fadd.side{display:none}.fmn{height:32px;width:30px}.fnm{height:30px;font-size:16px}}
+@media(max-width:700px){/* gumbi za povećanje: ispod zaglavlja bloka dok se ploča pomiče, svi u istom stupcu */.pn .pzw{top:0}.cb:not([data-z]) .pn .pzb{top:30px}.cb:not([data-z]) .zt .pzb{right:13px}.io{flex-direction:column;gap:4px}.fts{display:flex}.pns{display:block;overflow:visible;flex:none}.pn{display:none}.pn.on{display:flex}.pn .ph,.fadd.side{display:none}.fmn{height:32px;width:30px}.fnm{height:30px;font-size:16px}}
 .io textarea,.io pre{margin:0;height:var(--ioh,9.5em);min-height:48px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;font:calc(var(--fs)*.75)/1.45 "JetBrains Mono",Consolas,monospace;color:var(--ink)}
 .io textarea{resize:none;outline:none;width:100%;overflow:auto;white-space:pre}
 .io textarea:focus{border-color:var(--acc)}
@@ -371,15 +400,22 @@ body.hdragging,body.hdragging *{cursor:col-resize!important;user-select:none}
 .cb.stepping .sc{display:flex}
 .sc .ib2.stop{background:var(--bad);border-color:var(--bad);color:#1a0505;font-weight:700}html.light .sc .ib2.stop{color:#fff}.sc .ib2.stop:hover{filter:brightness(1.1)}
 @media(max-width:700px){.sc{flex-wrap:nowrap}.sc .tx{display:none}.cbh .sc .ib2{width:44px;padding:0;justify-content:center}.cbh .sc .ib2 svg{width:18px;height:18px}}
-@media(max-width:440px){.cb.stepping .cbh{padding-left:8px;padding-right:8px}.cbh .sc{gap:4px}.cbh .sc .ib2{width:38px;min-width:0}.cb.stepping .cbh>button{width:30px;min-width:0;padding:0}}
+@media(max-width:440px){.cb.stepping .cbh{padding-left:8px;padding-right:11px}.cbh .sc{gap:4px}.cbh .sc .ib2{width:38px;min-width:0}.cb.stepping .cbh>button{width:30px;min-width:0;padding:0}}
 /* koraci: ispod 1060 px strelice bez natpisa; na mobitelu su dijeljenje i brisanje skriveni dok traje izvođenje */
 @media(max-width:1060px){.sc .ib2:not(.stop):not(.pri) .tx{display:none}.cbh .sc .ib2:not(.stop):not(.pri){width:44px;padding:0;justify-content:center}}
-@media(max-width:520px){.cb.stepping .cbh .cp,.cb.stepping .cbh .x{display:none}.cb.stepping .cbh .sc{flex:1 1 0;min-width:0;gap:4px}.cbh .sc .ib2,.cbh .sc .ib2:not(.stop):not(.pri){flex:1 1 0;width:auto;min-width:0;max-width:52px}}
+@media(max-width:520px){.cb.stepping .cbh .cp{display:none}.cb.stepping .cbh .sc{flex:1 1 0;min-width:0;gap:4px}.cbh .sc .ib2,.cbh .sc .ib2:not(.stop):not(.pri){flex:1 1 0;width:auto;min-width:0;max-width:52px}}
 /* uski mobitel: svi gumbi zaglavlja bloka u jednom retku */
-@media(max-width:374px){.cbh{flex-wrap:nowrap;padding:6px 6px 6px 8px}.cbh .run,.cbh .stp{width:38px;flex:none}.cbh .run{margin-right:0}.cbh .fx,.cbh .cp,.cbh .x{width:32px;flex:none}.cbh select{min-width:0}}
-@media(max-width:350px){.cbh{gap:2px}.cbh .run,.cbh .stp,.cbh .sc .ib2{width:34px}.cbh .run{margin-right:2px}.cbh .fx,.cbh .cp,.cbh .x{width:28px}}
+.grip{border:0!important;background:transparent!important;color:var(--mut);padding:0!important;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}.grip svg{width:16px;height:16px}.grip:hover,.grip[aria-pressed=true]{color:var(--lc)}
+.cbh .grip{width:22px;height:34px;margin:0 -2px 0 -6px;flex:none}.il>.grip{position:absolute;top:6px;left:4px;z-index:5;width:22px;height:30px}
+.full .grip,body.e1 .grip{display:none!important}@media(max-width:520px){.cb.stepping .grip{display:none}}
+#board>.bsel{outline:3px solid var(--acc);outline-offset:2px;border-radius:12px}#board>.tb.bsel{outline-width:1px;outline-style:dashed;outline-offset:3px}
+#bbar{position:fixed;left:50%;transform:translateX(-50%);z-index:26;display:flex;gap:2px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 6px 24px #0008}#bbar[hidden]{display:none}body:has(#toast.on) #bbar{margin-top:-76px}
+#bbar{max-width:calc(100vw - 12px)}#bbar [data-b=undo]{display:none!important}@media(hover:none){#bbar [data-b=undo]{display:inline-flex!important}}#bbar button{width:40px;flex:0 1 auto;height:40px;min-width:0;padding:0;border:0;border-radius:8px;background:transparent;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}#bbar button svg{width:20px;height:20px}#bbar button:hover{background:#2a3037}html.light #bbar button:hover{background:#e3e7eb}#bbar button:disabled{opacity:.35}
+#bbar [data-b=ddown],#bbar [data-b=end]{margin-left:7px}@media(max-width:400px){#bbar button{width:36px}#bbar [data-b]{margin-left:0}}
+@media(max-width:410px){.cbh{flex-wrap:nowrap;padding:6px 10px 6px 8px}.cbh .run,.cbh .stp{width:38px;flex:none}.cbh .run{margin-right:0}.cbh .fx,.cbh .cp{width:32px;flex:none}.cbh select{min-width:0}}
+@media(max-width:350px){.cbh{gap:2px;padding-right:12px}.cbh .run,.cbh .stp,.cbh .sc .ib2{width:34px}.cbh .run{margin-right:2px}.cbh .fx,.cbh .cp{width:28px}}
 .cb.stepping .run,.cb.stepping .stp,.cb.stepping .cbh select{display:none}
-.cb.stepping .cbh .fx{margin-left:auto}
+.cb.stepping .cbh .cp{margin-left:auto}@media(max-width:520px){.cb.stepping .cbh .fx{margin-left:auto}body.nofs .cb.stepping .cbh a.eo{margin-left:auto}}
 .bar{flex-wrap:wrap;padding:6px 12px;min-height:0}
 .bar:has(.st:empty){display:none}
 .ed .zb-cur{background:rgba(255,210,60,.12)}
@@ -483,7 +519,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end}
 .shn{display:flex;align-items:center;gap:9px;margin:12px 0 10px;font-size:16px;cursor:pointer}.shn input{width:19px;height:19px;margin:0;accent-color:var(--brand)}
 #shUrl{width:100%;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--mut);font-size:14px}
 #shX{position:absolute;right:10px;top:12px;width:38px;height:38px;padding:0;border:0;border-radius:8px;background:none;color:var(--mut);display:grid;place-items:center}#shX:hover{background:#8883;color:var(--ink)}#shX svg{width:19px;height:19px}#shB[hidden]{display:none}#shDlg #shB{margin-top:8px}
-#shDlg .row{margin-top:12px;flex-wrap:wrap;justify-content:flex-start}#shDlg .row .ib{padding:0 12px}#shDlg .ib.pr{background:var(--acc);border-color:var(--acc);color:#06121f;font-weight:600}html.light #shDlg .ib.pr{color:#fff}#shDlg .ib[hidden]{display:none}
+#shDlg .row{margin-top:12px;flex-wrap:wrap;justify-content:flex-start}#shDlg .row .ib{padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:8px}#shDlg .row .ib svg{width:17px;height:17px;flex:none}#shDlg .ib.pr{background:var(--acc);border-color:var(--acc);color:#06121f;font-weight:600}html.light #shDlg .ib.pr{color:#fff}#shDlg .ib[hidden]{display:none}
 #shDlg.big{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#fff}#shDlg.big>:not(#shQr){display:none}
 #shDlg.big #shQr{width:min(100vw,100vh);width:min(100vw,100dvh);height:100%;margin:0 auto;border-radius:0;display:grid;align-content:center;cursor:zoom-out}
 /* poruka za instalaciju: redak pri dnu, ne prekriva ploču */
@@ -524,15 +560,15 @@ html.light #split::after,html.light .hs::before,html.light .vs::before{backgroun
 html.light #insL{background:linear-gradient(90deg,var(--acc) 0 2px,#c4cad1 2px)}
 html.light .ilc{background:#fff;color:#1d2228}html.light .ilc .CodeMirror{color:#1d2228}
 html.light .ilo{background:#fbfcfd}
-html.light .ilt .ibl:hover,html.light .ilt .ifx:hover,html.light .ilt .icp:hover,html.light .ilt .idel:hover,html.light .ilt button:hover{background:#e3e7eb}
+html.light .ilt .ibl:hover,html.light .ilt .ifx:hover,html.light .ilt .icp:hover,html.light .ilt button:hover{background:#e3e7eb}
 html.light .ilt button{background:#ffffffcc}
 html.light .cb{background:#fff}
 html.light .cbh{background:color-mix(in srgb,var(--lc) 10%,#fff)}
-html.light .cbh .x:hover,html.light .cbh .cp:hover,html.light .cbh .fx:hover{background:#e3e7eb}
+html.light .cbh .cp:hover,html.light .cbh .fx:hover{background:#e3e7eb}
 html.light .ed .CodeMirror,html.light .ed .CodeMirror-gutters{background:#fff;color:#1d2228}
 html.light .ed .CodeMirror-linenumber{color:#9aa2ab}
 html.light .ed .CodeMirror-cursor,html.light .ilc .CodeMirror-cursor{border-left-color:#1d2228}
-html.light .ed .CodeMirror-selected,html.light .ed .CodeMirror-focused .CodeMirror-selected,html.light .ilc .CodeMirror-selected{background:#add6ff}
+html.light .ed .CodeMirror-selected,html.light .ed .CodeMirror-focused .CodeMirror-selected,html.light .ilc .CodeMirror-selected{background:#add6ff}html.light .cm-s-zb .CodeMirror-line::selection,html.light .cm-s-zb .CodeMirror-line ::selection{background:#add6ff}
 html.light .ed .CodeMirror-matchingbracket{color:#000!important;outline-color:#999}
 html.light .cm-s-zb .cm-keyword,html.light .cm-s-zb .cm-atom,html.light .cm-s-zb .cm-tag{color:#0000ff}
 html.light .cm-s-zb .cm-def,html.light .cm-s-zb .cm-property{color:#795e26}
@@ -627,14 +663,14 @@ html.light .zfp button:hover{background:#f0f2f5}
 html.light .zfp .zfi{background:#f6f8fa;border-color:#d0d7de}
 html.light .zfp .zfr button{border-color:#d0d7de}
 /* ugrađeni prikaz (iframe) */
-html.emb body:not(.ep) header,html.emb body:not(.ep) :is(#split,#notes),html.emb :is(#clear,#help,#lang,#share,.bnc),body.en0 :is(#split,#notes,#notesB),body.nofs #full,body.e1.nofs :is(.fx,.ifx),body.e1 :is(#board>.tb,.cbh .x,.ilt .ibl,.ilt .idel),body.ebad #board,body.ep #board a.eo{display:none!important}
+html.emb body:not(.ep) header,html.emb body:not(.ep) :is(#split,#notes),html.emb :is(#clear,#help,#lang,#share,.bnc),body.en0 :is(#split,#notes,#notesB),body.nofs #full,body.e1.nofs :is(.fx,.ifx),body.e1 :is(#board>.tb,.ilt .ibl),body.ebad #board,body.ep #board a.eo{display:none!important}
 html.emb #bname{padding-right:10px;opacity:1;-webkit-text-fill-color:currentColor;color:var(--ink);cursor:default}
 a.eo{color:var(--mut);text-decoration:none;flex:none}a.eo:hover{color:var(--ink);background:#8883}#eoB{color:var(--ink)}
 .cbh a.eo{width:36px;height:32px;padding:0;border-radius:6px;display:inline-flex;align-items:center;justify-content:center}.cbh a.eo svg{width:18px;height:18px}
 .ilt a.eo{pointer-events:auto;width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center}.ilt a.eo svg{width:15px;height:15px}
 @media(max-width:700px){html.emb .io textarea:not(.fnm,.hxi,.ili),html.emb .io pre,html.emb .hx{height:var(--ioh,48px)}}
 body.e1 .cb.full{border:0}body.e1 #board{padding:0;gap:0;scrollbar-gutter:auto}
-body.e1 #board>.il{flex:1 0 auto;padding:8px}body.e1 #board>.il .ilc{flex:1 0 auto}body.e1 #board>.il .ilt{top:14px;right:16px;opacity:1}body.e1 #board>.il .irun{top:14px;left:15px}
+body.e1 #board>.il{flex:1 0 auto;padding:8px}body.e1 #board>.il .ilc{flex:1 0 auto}body.e1 #board>.il .ilt{top:14px;right:16px;opacity:1;visibility:visible}body.e1 #board>.il .irun{top:14px;left:15px}
 body.e1 #board>.il.full{padding:0}
 body.e1 .cb.full .cbh .fx{color:var(--mut)}body.e1 :is(.fx,.ifx) .o{display:inline!important}body.e1 :is(.fx,.ifx) .i{display:none!important}
 html:fullscreen body.e1 :is(.fx,.ifx) .o{display:none!important}html:fullscreen body.e1 :is(.fx,.ifx) .i{display:inline!important}
@@ -666,7 +702,7 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
     <button class="ib" id="share" title="Podijeli ploču: link, QR kod, ugradnja, kopiranje i preuzimanje" aria-label="Podijeli ploču" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.800"/><circle cx="6" cy="12" r="2.800"/><circle cx="18" cy="19" r="2.800"/><path d="M8.500 10.600l7-4.100M8.500 13.400l7 4.100"/></svg></button>
     <button class="ib" id="full" title="Cijeli zaslon (Alt + F11)" aria-label="Cijeli zaslon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <a class="ib eo" id="eoB" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu"></a>
-    <button class="ib" id="clear" title="Očisti ploču (Alt + Delete)" aria-label="Očisti ploču"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 3.5h4M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></svg></button>
+    <button class="ib" id="clear" title="Očisti ploču (Alt + Delete)" aria-label="Očisti ploču"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 20H20M8.5 20l-4.6-4.6a2 2 0 0 1 0-2.8l8.7-8.7a2 2 0 0 1 2.8 0l4.7 4.7a2 2 0 0 1 0 2.8L11.500 20M8.200 8.300l7.500 7.500"/></svg></button>
   </div>
 </header>
 
@@ -689,10 +725,11 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
   <input id="shUrl" type="text" readonly aria-label="Link ploče">
   <div class="row"><button class="ib pr" id="shCopy">Kopiraj link</button><button class="ib" id="shSend">Podijeli</button><button class="ib" id="shPng">Preuzmi QR</button></div>
   <div class="row"><button class="ib" id="shEmb">Kopiraj kod za ugradnju</button></div>
-  <p class="shh">Za ugradnju na web-stranicu (iframe). Ispunjava element u koji se umetne, pa tom elementu zadaj visinu.</p>
+  <label class="shn" id="shSkL"><input type="checkbox" id="shSk"> Dodaj skriptu za tipkovnicu mobitela</label>
+  <p class="shh">Za ugradnju na web-stranicu (iframe). Ispunjava element u koji se umetne, pa tom elementu zadaj visinu. Ako stranica ne dopušta skripte, isključi skriptu.</p>
   <div class="row" id="shB"><button class="ib" id="shText">Kopiraj kao tekst</button><button class="ib" id="shTxt">Preuzmi .txt</button></div>
 </dialog>
-<dialog id="helpDlg" aria-labelledby="helpT"><div class="hh"><h2 id="helpT">Tipkovnički prečaci</h2><button type="button" class="nx" id="helpClose" title="Zatvori" aria-label="Zatvori"></button></div><div class="hl"><div class="hjz" role="radiogroup" aria-label="Jezik" data-raw><span>Jezik / Language</span><button type="button" role="radio" data-l="hr" lang="hr">Hrvatski</button><button type="button" role="radio" data-l="en" lang="en">English</button></div><h3>Ploča</h3><table><tr><td><kbd>Alt</kbd> + <kbd>F11</kbd></td><td>cijeli zaslon (uključi / isključi)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>I</kbd></td><td>ovi prečaci (otvori / zatvori)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Delete</kbd></td><td>očisti ploču (uz potvrdu)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>T</kbd></td><td>svijetli / tamni način</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>poništi zadnju promjenu</td></tr><tr><td><span class="nm"><kbd>Ctrl</kbd> + <kbd>Y</kbd> ili </span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></td><td>ponovi poništeno</td></tr><tr><td>lijepljenje teksta s <kbd>@cpp</kbd> … <kbd>@</kbd> i <kbd>%cpp</kbd> … <kbd>%</kbd></td><td>postaje blok koda i kod u tekstu (Podijeli → Kopiraj kao tekst i Preuzmi .txt daju isti zapis). U bloku iza koda: redak <kbd>&gt;&gt;</kbd> pa ulaz, redak <kbd>&lt;&lt;</kbd> pa izlaz, redak <kbd>~ime.txt</kbd> pa sadržaj datoteke. Iza koda u tekstu: <kbd>&gt;&gt;</kbd> ispred svakog ulaznog i <kbd>&lt;&lt;</kbd> ispred svakog izlaznog retka. Redak koda jednak oznaci piše se s <kbd>\</kbd> ispred</td></tr><tr><td>kopiranje i lijepljenje teksta</td><td>podebljano i podcrtano ostaje (i iz Worda, Google dokumenata, weba)</td></tr></table><h3>Tekst na ploči</h3><table><tr><td><kbd>Alt</kbd> + <kbd>+</kbd> / <kbd>Alt</kbd> + <kbd>−</kbd> ili <kbd>Alt</kbd> + kotačić miša</td><td>veća / manja slova (kao gumbi A+ i A−)</td></tr><tr><td><kbd>@</kbd> + jezik, npr. <kbd>@py</kbd></td><td>blok koda (izbornik jezika; <kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Enter</kbd> ili <kbd>Tab</kbd> potvrđuje)</td></tr><tr><td><kbd>%</kbd> + jezik, npr. <kbd>%js</kbd></td><td>kod u tekstu (pravokutnik)</td></tr><tr><td><kbd>@dijag</kbd></td><td>dijagram toka: klik na crtu dodaje lik (deklaracija, ulaz, izlaz, naredba, grananje, petlje, break, continue, pokušaj … uhvati), klik na lik ga mijenja ili briše; poziv nepostojeće funkcije dodaje njezin dijagram iznad glavnog programa; pokreće se i izvodi korak po korak kao kod (klik na lik u koracima izvodi do njega); izbornik jezika prevodi kod u dijagram toka i dijagram u kod; dijagram se kopira kao pseudokod, a zalijepljeni <kbd>@dijag</kbd> … <kbd>@</kbd> s pseudokodom postaje dijagram</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>B</kbd> / <kbd>Ctrl</kbd> + <kbd>U</kbd></td><td>podebljano / podcrtano</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni redak ili označene retke gore / dolje</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj redak ili označene retke iznad / ispod</td></tr><tr><td>klik između redaka</td><td>novi prazan redak</td></tr><tr><td><kbd>Backspace</kbd> na početku</td><td>spoji s retkom iznad / briše prazan redak</td></tr><tr><td><kbd>Delete</kbd> na praznom retku</td><td>briše redak, blok ispod se diže</td></tr></table><h3>Kod (blok i kod u tekstu)</h3><table><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>pokreni kod</td></tr><tr><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>pokreni kod i prijeđi u novi red ispod</td></tr><tr><td><kbd>Enter</kbd></td><td>novi red u kodu (s uvlakom); retku dodaje <kbd>;</kbd>, razmake oko operatora i razmak iza zareza (<kbd>int a, b;</kbd>)</td></tr><tr><td>pisanje slova</td><td>izbornik prijedloga (<kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Tab</kbd> ili <kbd>Enter</kbd> prihvaća, <kbd>Esc</kbd> zatvara)</td></tr><tr><td><kbd>Tab</kbd> u predlošku</td><td>skok na sljedeće mjesto <kbd>?</kbd></td></tr><tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd></td><td>uvuci / izvuci</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni retke koda; u izvođenju korak po korak, s kursorom u retku koji se sljedeći izvodi: Prethodni / Sljedeći korak bez ulaska u funkcije</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj retke koda</td></tr><tr><td><kbd>Backspace</kbd> na početku koda</td><td>briše prazan redak iznad</td></tr><tr><td><kbd>↑</kbd> / <kbd>↓</kbd> na rubu</td><td>u tekst iznad / ispod</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koda (ili iz prikaza preko cijele stranice)</td></tr><tr><td>stanka u pisanju</td><td>provjera sintakse: greška je podcrtana crvenom valovitom crtom, broj retka je crven, a poruka na hrvatskom pojavi se kad miš prijeđe preko greške ili broja retka (redak koji se upravo piše provjerava se tek nakon dulje stanke ili prelaska u drugi redak)</td></tr></table><h3>Korak po korak (blok koda)</h3><table><tr><td><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td>pokreni korak po korak (iz početka)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>Alt</kbd> + <kbd>→</kbd></td><td>Natrag / Naprijed: jedan korak, ulazi i u funkcije</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd><br><span class="hn">(u kodu: kursor u retku koji se sljedeći izvodi)</span></td><td>Prethodni / Sljedeći: korak bez ulaska u funkcije</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd> / <kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>izvedi do kraja i izađi</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Home</kbd> / <kbd>Alt</kbd> + <kbd>End</kbd></td><td>prvi / zadnji korak (bez izlaska)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Pause/Break</kbd></td><td>prekini izvođenje (i pokrenuti program, npr. beskonačnu petlju)</td></tr><tr><td>klik na broj retka ili <kbd>Ctrl</kbd> + klik na redak koda</td><td>pokreni korak po korak i izvedi do tog retka (u koracima: do sljedećeg izvođenja tog retka)</td></tr><tr><td>klik na vrijednost u tablici</td><td>promijeni vrijednost varijable</td></tr><tr><td>pisanje u kodu</td><td>mijenja kod koji još nije izveden (izvedeni retci su zaključani, njihovi brojevi su zeleni); prikaz ostaje gdje jest; razmaci i <code>;</code> dodaju se na Enter, prelaskom u drugi redak ili prije sljedećeg koraka</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koraka</td></tr></table></div></dialog>
+<dialog id="helpDlg" aria-labelledby="helpT"><div class="hh"><h2 id="helpT">Tipkovnički prečaci</h2><button type="button" class="nx" id="helpClose" title="Zatvori" aria-label="Zatvori"></button></div><div class="hl"><div class="hjz" role="radiogroup" aria-label="Jezik" data-raw><span>Jezik / Language</span><button type="button" role="radio" data-l="hr" lang="hr">Hrvatski</button><button type="button" role="radio" data-l="en" lang="en">English</button></div><h3>Ploča</h3><table><tr><td><kbd>Alt</kbd> + <kbd>F11</kbd></td><td>cijeli zaslon (uključi / isključi)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>I</kbd></td><td>ovi prečaci (otvori / zatvori)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Delete</kbd></td><td>očisti ploču (uz potvrdu)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>T</kbd></td><td>svijetli / tamni način</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>poništi zadnju promjenu</td></tr><tr><td><span class="nm"><kbd>Ctrl</kbd> + <kbd>Y</kbd> ili </span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></td><td>ponovi poništeno</td></tr><tr><td>lijepljenje teksta s <kbd>@cpp</kbd> … <kbd>@</kbd> i <kbd>%cpp</kbd> … <kbd>%</kbd></td><td>postaje blok koda i kod u tekstu (Podijeli → Kopiraj kao tekst i Preuzmi .txt daju isti zapis). U bloku iza koda: redak <kbd>&gt;&gt;</kbd> pa ulaz, redak <kbd>&lt;&lt;</kbd> pa izlaz, redak <kbd>~ime.txt</kbd> pa sadržaj datoteke. Iza koda u tekstu: <kbd>&gt;&gt;</kbd> ispred svakog ulaznog i <kbd>&lt;&lt;</kbd> ispred svakog izlaznog retka. Redak koda jednak oznaci piše se s <kbd>\</kbd> ispred</td></tr><tr><td>kopiranje i lijepljenje teksta</td><td>podebljano i podcrtano ostaje (i iz Worda, Google dokumenata, weba)</td></tr></table><h3>Tekst na ploči</h3><table><tr><td><kbd>Alt</kbd> + <kbd>+</kbd> / <kbd>Alt</kbd> + <kbd>−</kbd> ili <kbd>Alt</kbd> + kotačić miša</td><td>veća / manja slova (kao gumbi A+ i A−)</td></tr><tr><td><kbd>@</kbd> + jezik, npr. <kbd>@py</kbd></td><td>blok koda (izbornik jezika; <kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Enter</kbd> ili <kbd>Tab</kbd> potvrđuje)</td></tr><tr><td><kbd>%</kbd> + jezik, npr. <kbd>%js</kbd></td><td>kod u tekstu (pravokutnik)</td></tr><tr><td><kbd>@dijag</kbd></td><td>dijagram toka: klik na crtu dodaje lik (deklaracija, ulaz, izlaz, naredba, grananje, petlje, break, continue, pokušaj … uhvati), klik na lik ga mijenja ili briše; poziv nepostojeće funkcije dodaje njezin dijagram iznad glavnog programa; pokreće se i izvodi korak po korak kao kod (klik na lik u koracima izvodi do njega); izbornik jezika prevodi kod u dijagram toka i dijagram u kod; dijagram se kopira kao pseudokod, a zalijepljeni <kbd>@dijag</kbd> … <kbd>@</kbd> s pseudokodom postaje dijagram</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>B</kbd> / <kbd>Ctrl</kbd> + <kbd>U</kbd></td><td>podebljano / podcrtano</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni redak ili označene retke gore / dolje, i preko blokova koda</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj redak ili označene retke iznad / ispod</td></tr><tr><td>strelice iznad tipkovnice na mobitelu</td><td>dodir pomiče redak, dulji pritisak ga kopira iznad / ispod</td></tr><tr><td>klik između redaka</td><td>novi prazan redak</td></tr><tr><td><kbd>Backspace</kbd> na početku</td><td>spoji s retkom iznad / briše prazan redak</td></tr><tr><td><kbd>Delete</kbd> na praznom retku</td><td>briše redak, blok ispod se diže</td></tr></table><h3>Označeni blok ili kod u tekstu</h3><table><tr><td>gumb s točkicama ili dvaput <kbd>Ctrl</kbd> + <kbd>A</kbd> u kodu</td><td>označi cijeli blok</td></tr><tr><td><kbd>Shift</kbd> + <kbd>↓</kbd> / <kbd>Shift</kbd> + <kbd>↑</kbd> na rubu teksta</td><td>označi blok ispod / iznad</td></tr><tr><td><kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>proširi oznaku na susjedni blok</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni blok gore / dolje</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>dupliciraj blok iznad / ispod</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>Ctrl</kbd> + <kbd>X</kbd> / <kbd>Ctrl</kbd> + <kbd>V</kbd></td><td>kopiraj / izreži / zalijepi ispod</td></tr><tr><td><kbd>Delete</kbd></td><td>obriši blok</td></tr><tr><td><kbd>Enter</kbd> / <kbd>Esc</kbd></td><td>u kod / natrag u tekst</td></tr></table><h3>Kod (blok i kod u tekstu)</h3><table><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>pokreni kod</td></tr><tr><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>pokreni kod i prijeđi u novi red ispod</td></tr><tr><td><kbd>Enter</kbd></td><td>novi red u kodu (s uvlakom); retku dodaje <kbd>;</kbd>, razmake oko operatora i razmak iza zareza (<kbd>int a, b;</kbd>)</td></tr><tr><td>pisanje slova</td><td>izbornik prijedloga (<kbd>↑</kbd> <kbd>↓</kbd> odabir, <kbd>Tab</kbd> ili <kbd>Enter</kbd> prihvaća, <kbd>Esc</kbd> zatvara)</td></tr><tr><td><kbd>Tab</kbd> u predlošku</td><td>skok na sljedeće mjesto <kbd>?</kbd></td></tr><tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd></td><td>uvuci / izvuci</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd></td><td>pomakni retke koda; u izvođenju korak po korak, s kursorom u retku koji se sljedeći izvodi: Prethodni / Sljedeći korak bez ulaska u funkcije</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↓</kbd></td><td>kopiraj retke koda</td></tr><tr><td><kbd>Backspace</kbd> na početku koda</td><td>briše prazan redak iznad</td></tr><tr><td><kbd>↑</kbd> / <kbd>↓</kbd> na rubu</td><td>u tekst iznad / ispod</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koda (ili iz prikaza preko cijele stranice)</td></tr><tr><td>stanka u pisanju</td><td>provjera sintakse: greška je podcrtana crvenom valovitom crtom, broj retka je crven, a poruka na hrvatskom pojavi se kad miš prijeđe preko greške ili broja retka (redak koji se upravo piše provjerava se tek nakon dulje stanke ili prelaska u drugi redak)</td></tr></table><h3>Korak po korak (blok koda)</h3><table><tr><td><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td>pokreni korak po korak (iz početka)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>Alt</kbd> + <kbd>→</kbd></td><td>Natrag / Naprijed: jedan korak, ulazi i u funkcije</td></tr><tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>Alt</kbd> + <kbd>↓</kbd><br><span class="hn">(u kodu: kursor u retku koji se sljedeći izvodi)</span></td><td>Prethodni / Sljedeći: korak bez ulaska u funkcije</td></tr><tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd> / <kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>izvedi do kraja i izađi</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Home</kbd> / <kbd>Alt</kbd> + <kbd>End</kbd></td><td>prvi / zadnji korak (bez izlaska)</td></tr><tr><td><kbd>Alt</kbd> + <kbd>Pause/Break</kbd></td><td>prekini izvođenje (i pokrenuti program, npr. beskonačnu petlju)</td></tr><tr><td>klik na broj retka ili <kbd>Ctrl</kbd> + klik na redak koda</td><td>pokreni korak po korak i izvedi do tog retka (u koracima: do sljedećeg izvođenja tog retka)</td></tr><tr><td>klik na vrijednost u tablici</td><td>promijeni vrijednost varijable</td></tr><tr><td>pisanje u kodu</td><td>mijenja kod koji još nije izveden (izvedeni retci su zaključani, njihovi brojevi su zeleni); prikaz ostaje gdje jest; razmaci i <code>;</code> dodaju se na Enter, prelaskom u drugi redak ili prije sljedećeg koraka</td></tr><tr><td><kbd>Esc</kbd></td><td>izlaz iz koraka</td></tr></table></div></dialog>
 <div id="lm" role="listbox" aria-label="Odabir jezika" hidden></div>
 <div id="toast" role="status"><span id="toastText"></span><button id="toastUndo">Vrati</button><button class="nx" id="toastX" title="Zatvori" aria-label="Zatvori obavijest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 
@@ -732,7 +769,7 @@ try { if (!window.__emb && JSON.parse(localStorage.getItem('zboard:v1:theme')) =
 <script src="lam.js"></script>
 <script src="par.js"></script>
 <script src="obl.js"></script>
-<script src="oblt.js"></script><script src="pyf.js"></script><script src="ugf.js"></script>
+<script src="oblt.js"></script><script src="pyf.js"></script><script src="ugf.js"></script><script src="rjr.js"></script>
 <script src="pomoc.js"></script>
 <script src="members.js"></script>
 <script src="complete.js"></script>
@@ -744,6 +781,8 @@ const board = $('#board');
 let oldTopic = ''; // naslov iz starih zapisa ploče: ne prikazuje se, ali se čuva
 // puni zaslon jednog okvira (kod, ulaz, izlaz, datoteka, tablica)
 const ZOOM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="o" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/><path class="i" d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></svg>';
+const ERASE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 20H20M8.5 20l-4.6-4.6a2 2 0 0 1 0-2.8l8.7-8.7a2 2 0 0 1 2.8 0l4.7 4.7a2 2 0 0 1 0 2.8L11.500 20M8.200 8.300l7.500 7.500"/></svg>';
+const PZG = t => PZB.replace('"pzw"', '"pzw g"').replace('</div>', '<button type="button" class="gmb" title="' + t + '" aria-label="' + t + '">' + ERASE + '</button></div>');
 const PZB = '<div class="pzw"><button type="button" class="pzb" title="Samo ovaj okvir preko cijelog zaslona" aria-label="Samo ovaj okvir preko cijelog zaslona" aria-pressed="false">' + ZOOM + '</button></div>';
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
 const FOCUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="o" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="i" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>';
@@ -753,6 +792,15 @@ const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const OPENI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4h7v7M20 4l-9.500 9.500M18 14v5a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 19V7.500A1.500 1.500 0 0 1 5 6h5"/></svg>';
 const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.800"/><circle cx="6" cy="12" r="2.800"/><circle cx="18" cy="19" r="2.800"/><path d="M8.500 10.600l7-4.100M8.500 13.400l7 4.100"/></svg>';
 const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 0 1 3 0l.5.5a2.100 2.100 0 0 1 0 3L8.500 19z"/><path d="M14.500 6l3.500 3.500"/></svg>';
+// ikone stavki dijeljenja
+const MI = Object.fromEntries(Object.entries({
+  pl: 'M5.500 4h13A2.500 2.500 0 0 1 21 6.500v11a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 17.500v-11A2.500 2.500 0 0 1 5.500 4zM7 9l3 3-3 3M13 9h4.500M13 15h4.500', // ploča (kao znak aplikacije)
+  dl: 'M12 4v11M7 10.500l5 5 5-5M4.500 20h15',
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.500v2.500M20 14v.01M20 17v3h-3M14 20v.01',
+  em: 'M8 7l-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14',
+  im: 'M5.500 4h13A1.500 1.500 0 0 1 20 5.500v13a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500v-13A1.500 1.500 0 0 1 5.500 4zM4.500 17l4.500-5 4 4 2.500-2.500 4 4M15.500 8.500v.01',
+  li: 'M10 14a4 4 0 0 0 5.700 0l3.500-3.500a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0l-3.500 3.500a4 4 0 0 0 5.700 5.700L12 17.700',
+}).map(([k, d]) => [k, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>']));
 const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>';
 const STEP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 5.2v8.6l6.9-4.3z" fill="currentColor" stroke="none"/><path d="M13 9.5h8.6M13 17.5h5.2"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8l4.6 4.6L19.4 7"/></svg>';
@@ -760,6 +808,7 @@ const SPREV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const SUP = SPREV.replace(/<path.*\/>/, '<path d="M12 20V4.5M5.5 11 12 4.5l6.5 6.5"/>'), SDOWN = SPREV.replace(/<path.*\/>/, '<path d="M12 4v15.5M5.5 13l6.5 6.5 6.5-6.5"/>');
 const SNEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15.5M13 5.5l6.5 6.5-6.5 6.5"/></svg>';
 const STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
+const GRIP = '<button type="button" class="grip" title="Označi blok za pomicanje i kopiranje (Ctrl + A dvaput u kodu)" aria-label="Označi blok" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.900"/><circle cx="15" cy="5" r="1.900"/><circle cx="9" cy="12" r="1.900"/><circle cx="15" cy="12" r="1.900"/><circle cx="9" cy="19" r="1.900"/><circle cx="15" cy="19" r="1.900"/></svg></button>';
 const LANGS = {
   ps:   { name: 'Pseudokod', get mode() { return ZDvoj.on ? 'pseudo-en' : 'pseudo'; }, get tpl() { return ZDvoj.on ? 'begin;\n    \nend;' : 'početak;\n    \nkraj;'; }, cur: [1, 4] },
   c:    { name: 'C', mode: 'text/x-csrc', tpl: '#include <stdio.h>\n\nint main()\n{\n    \n    return 0;\n}', cur: [4, 4] },
@@ -816,6 +865,7 @@ const tok = (st, s0) => {
       if (/^[.>]$/.test(s0 && s0.last || '') && FF.has(w)) return 'variable';
       if (/^(?:poku[sš]aj|kona[cč]no|uhvati|baci)$/iu.test(w) ? /^(?:p|k)/i.test(w) ? st.match(/^\s*(?:\{|$)/, false) && !/[^\s}]/.test(st.string.slice(0, st.start)) : /^u/i.test(w) ? st.match(/^\s*\(/, false) && !/[^\s}]/.test(st.string.slice(0, st.start)) : st.match(/^\s*(?:;|[\p{L}_\d"'])/u, false) : KW.has(w.toLowerCase()) && !(/^(?:javn|privatn|za[šs]ti|naslje|virtualn|apstraktn|nadja|prijatelj)/i.test(w) && !st.match(/^\s+[\p{L}_]/u, false)) && !(/^operator$/i.test(w) && !st.match(/^\s*[-+*\/%=<>![(]/, false)) && !(/^(?:konstruktor|destruktor|ovaj)$/i.test(w) && !st.match(/^\s*[(;,)\-.]/, false))) return 'keyword';
       if (TY.has(w.toLowerCase()) || /^(?:mapa|skup)$/.test(w) && st.match(/^\s*</, false)) return 'type';
+      if ((w === 'redom' || E && st.current() === 'ordered') && /^,$/.test(s0 && s0.last || '') && st.match(/^\s*>/, false)) return 'keyword';
       if (w === 'silazno' && (/^,$/.test(s0 && s0.last || '') && st.match(/^\s*>/, false) || st.match(E ? /^\s*(?:$|\{|do\b|\/\/)/ : /^\s+(?:činiti|ciniti|čini|cini)/, false))) return 'keyword';
       if (OP.has(w.toLowerCase()) || w === 'I') return 'operator-word';
       if (FN.has(w) || FF.has(w) && st.match(/^\s*\(/, false) || /^(?:dodavanje|(?:čitanje_pisanje|čitanje|pisanje)(?:_nakraj|_kraj|_odbaci|_binarna)*)$/.test(w) && st.match(/^\s*\)/, false)) return 'builtin';
@@ -1001,11 +1051,11 @@ function moveText(ta, down) {
   let le = v.indexOf('\n', b > a && v[b - 1] === '\n' ? b - 1 : b); if (le < 0) le = v.length;
   const t = v.slice(ls, le);
   if (!down) {
-    if (ls === 0) return;
+    if (ls === 0) return hopText(ta, false); // preko bloka iznad
     const ps = v.lastIndexOf('\n', ls - 2) + 1, pl = v.slice(ps, ls - 1);
     ta.setSelectionRange(ps, le); typeText(ta, t + '\n' + pl); ta.setSelectionRange(a - pl.length - 1, b - pl.length - 1);
   } else {
-    if (le >= v.length) return;
+    if (le >= v.length) return hopText(ta, true);
     let ne = v.indexOf('\n', le + 1); if (ne < 0) ne = v.length;
     const nl = v.slice(le + 1, ne);
     ta.setSelectionRange(ls, ne); typeText(ta, nl + '\n' + t); ta.setSelectionRange(a + nl.length + 1, b + nl.length + 1);
@@ -1212,6 +1262,9 @@ function textKey(e, ta) {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && /^[bBuU]$/.test(e.key)) { e.preventDefault(); toggleMark(ta, /[bB]/.test(e.key) ? '_b' : '_u'); return; }
   if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); closeMenu(); dupText(ta, e.key === 'ArrowDown'); return; }
   if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); closeMenu(); moveText(ta, e.key === 'ArrowDown'); return; }
+  if (e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !menu && pos === ta.selectionEnd && (e.key === 'ArrowDown' && pos === v.length || e.key === 'ArrowUp' && pos === 0)) { // s ruba teksta: označi blok
+    if (ZSel.pick(e.key === 'ArrowDown' ? ta.nextElementSibling : ta.previousElementSibling)) { e.preventDefault(); return; }
+  }
   if (!menu && pairKey(e, ta)) return;
   if (menu && menu.ta === ta) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -1286,7 +1339,7 @@ function makeCode(lang, code, input = '') {
   const el = document.createElement('section');
   el.className = 'cb'; el.dataset.lang = lang;
   el.innerHTML =
-    '<div class="cbh">' + '<button class="run" title="Pokreni (Ctrl + Enter; Shift + Enter i prelazi u novi red ispod)" aria-label="Pokreni">' + PLAY + '<span class="tx">Pokreni</span></button>' +
+    '<div class="cbh">' + GRIP + '<button class="run" title="Pokreni (Ctrl + Enter; Shift + Enter i prelazi u novi red ispod)" aria-label="Pokreni">' + PLAY + '<span class="tx">Pokreni</span></button>' +
     '<button class="ib2 stp" title="Korak po korak (Alt + Enter)" aria-label="Korak po korak">' + STEP + '<span class="tx">Korak po korak</span></button>' +
     '<span class="sc"><button class="ib2 stop" data-s="exit" title="Zaustavi izvođenje (Alt + Pause)" aria-label="Zaustavi">' + STOP + '<span class="tx">Zaustavi</span></button>' +
     '<button class="ib2" data-s="prev" title="Natrag: jedan korak (Alt + ←), prvi korak (Alt + Home)" aria-label="Natrag">' + SPREV + '<span class="tx">Natrag</span></button>' +
@@ -1297,15 +1350,15 @@ function makeCode(lang, code, input = '') {
     '<select aria-label="Programski jezik">' +
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>' + (k === 'ps' ? '<option value="dijag">Dijagram toka</option>' : '')).join('') +
     '</select><span class="kb"></span>' +
-    '<button class="fx" title="Kod preko cijele stranice" aria-label="Kod preko cijele stranice" aria-pressed="false">' + FOCUS + '</button>' +
-    '<button class="cp" title="Podijeli: kopiraj, preuzmi, link, QR kod i ugradnja" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' + (EMB ? '<a class="eo" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu">' + OPENI + '</a>' : '') +
-    '<button class="x" title="Obriši blok" aria-label="Obriši blok">' + TRASH + '</button></div>' +
-    '<div class="ed">' + PZB + '</div>' +
+    '<button class="cp" title="Podijeli: kopiraj, preuzmi, link, QR kod i ugradnja" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' +
+    '<button class="fx" title="Kod preko cijele stranice" aria-label="Kod preko cijele stranice" aria-pressed="false">' + FOCUS + '</button>' + (EMB ? '<a class="eo" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu">' + OPENI + '</a>' : '') +
+    '</div>' +
+    '<div class="ed">' + PZG('Obriši kod') + '</div>' +
     '<div class="hs" title="Povuci gore ili dolje" aria-hidden="true"></div>' +
     '<div class="bar"><span class="st"></span></div>' +
     '<div class="io"><div class="fts"><div class="ftl" role="tablist" aria-label="Ulaz, izlaz i datoteke"></div><button class="fadd" title="Nova datoteka" aria-label="Nova datoteka">+</button></div>' +
-    '<div class="pns"><div class="pn" data-f=":in"><div class="ph"><span class="fn">Ulaz</span></div><textarea class="in" wrap="off" spellcheck="false" aria-label="Ulaz"></textarea>' + PZB + '</div>' +
-    '<div class="pn" data-f=""><div class="ph"><span class="fn jl">Ulaz</span>' + jbHtml(true) + '<span class="fn">Izlaz</span></div><pre class="out" aria-live="polite"></pre><pre class="con" tabindex="0" aria-live="polite" aria-label="Ulaz i izlaz"></pre>' + PZB + '</div></div>' +
+    '<div class="pns"><div class="pn" data-f=":in"><div class="ph"><span class="fn">Ulaz</span></div><textarea class="in" wrap="off" spellcheck="false" aria-label="Ulaz"></textarea>' + PZG('Obriši ulaz') + '</div>' +
+    '<div class="pn" data-f=""><div class="ph"><span class="fn jl">Ulaz</span>' + jbHtml(true) + '<span class="fn">Izlaz</span></div><pre class="out" aria-live="polite"></pre><pre class="con" tabindex="0" aria-live="polite" aria-label="Ulaz i izlaz"></pre>' + PZG('Obriši izlaz') + '</div></div>' +
     '<button class="fadd side" title="Nova datoteka" aria-label="Nova datoteka">+</button></div>' +
     '<div class="vs" title="Povuci lijevo ili desno" aria-hidden="true"></div>' +
     '<div class="zt" hidden>' + PZB + '<table><thead><tr><th>Tip</th><th>Varijabla</th><th>Vrijednost</th></tr></thead><tbody></tbody></table></div>';
@@ -1329,6 +1382,7 @@ function makeCode(lang, code, input = '') {
       'Shift-Tab': cm => cm.indentSelection('subtract'),
       Backspace: c => backUp(el, c) ? undefined : CodeMirror.Pass,
       'Shift-Alt-Up': cm => dupCm(cm, false), 'Shift-Alt-Down': cm => dupCm(cm, true),
+      'Ctrl-A': c => ZSel.all(el, c), 'Cmd-A': c => ZSel.all(el, c),
       'Alt-Up': cm => stepOver(el, cm, -1) || moveCm(cm, false), 'Alt-Down': cm => stepOver(el, cm, 1) || moveCm(cm, true),
       Esc: cm => el.classList.contains('full') ? setFull(el, false) : exitDown(cm),
       Down: cm => cm.getCursor().line === cm.lastLine() ? exitDown(cm) : CodeMirror.Pass,
@@ -1357,7 +1411,12 @@ function makeCode(lang, code, input = '') {
     }
   });
   // klik na broj retka: korak po korak do tog retka
-  cm.on('gutterClick', (c, line) => goLine(el, line + 1));
+  // dodir tik uz broj preglednik zna pripisati broju: mjerilo je stvarno mjesto dodira, a u razmaku se kursor stavlja na početak retka
+  let gx = null, gy = 0; cm.getWrapperElement().addEventListener('pointerdown', e => { gx = e.pointerType === 'touch' ? e.clientX : null; gy = e.clientY; }, true);
+  cm.on('gutterClick', (c, line) => {
+    if (gx !== null && gx >= c.getGutterElement().getBoundingClientRect().right - 4) { const p = c.coordsChar({ left: gx, top: gy }, 'window'); setTimeout(() => { c.focus(); c.setCursor(p); }, 0); return; }
+    goLine(el, line + 1);
+  });
   // Ctrl + klik na redak koda: isto kao klik na broj retka (običan klik ostaje za pisanje)
   cm.on('mousedown', (c, e) => {
     if (e.button !== 0 || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || el._flow) return;
@@ -1487,32 +1546,18 @@ function makeCode(lang, code, input = '') {
     if (e.key === 'Escape' && window.ZComplete && ZComplete.isOpen()) return; // Esc najprije zatvara prijedloge
     if (e.key === 'Escape') { e.preventDefault(); exitStep(el); }
   }, true);
-  el.querySelector('.x').addEventListener('click', () => removeCode(el));
   el.querySelector('.fx').addEventListener('click', () => ONE() ? realFull() : setFull(el, !el.classList.contains('full')));
   el.querySelector('.cp').addEventListener('click', e => shareMenu(el, e.currentTarget));
   new ResizeObserver(() => layoutSoon()).observe(el.querySelector('.io')); // ulaz/izlaz ručno povećan
   new ResizeObserver(() => { if (el.dataset.z === 'ed') layoutSoon(); }).observe(el.querySelector('.ed'));
-  el.addEventListener('mousedown', e => { if (e.target.closest('.pzb')) e.preventDefault(); });
+  el.addEventListener('mousedown', e => { if (e.target.closest('.pzb,.gmb')) e.preventDefault(); });
   el.addEventListener('click', e => {
+    const g = e.target.closest('.gmb'); if (g) { e.stopPropagation(); wipe(el, g); return; }
     const b = e.target.closest('.pzb'); if (!b) return; e.stopPropagation();
     const p = b.closest('.pn'), z = p || (b.closest('.zt') ? 'zt' : 'ed'), on = p ? p.classList.contains('pz') : el.dataset.z === z;
     zoomPane(el, on ? null : z);
   });
   return { el, cm };
-}
-
-function removeCode(el) {
-  if (ONE()) return;
-  stop(el); exitStep(el);
-  const prev = el.previousElementSibling, next = el.nextElementSibling;
-  const snap = serialize();
-  if (prev && next && prev.classList.contains('tb') && next.classList.contains('tb')) {
-    prev.value = [prev.value, next.value].filter(Boolean).join('\n'); next.remove(); fit(prev);
-  }
-  el.remove();
-  if (!board.lastElementChild || !board.lastElementChild.classList.contains('tb')) board.append(makeText());
-  fitAll(); updatePH(); save();
-  toast('Blok koda obrisan', () => { ZHist.to(snap); save(); });
 }
 
 /* ---------- inline kod: >jezik stvara pravokutnik s kodom u tekstu ---------- */
@@ -1719,16 +1764,16 @@ function hiCode(pre, lang, code) {
 function makeInline(lang, code, st) {
   const el = document.createElement('section');
   el.className = 'il'; el.dataset.lang = lang; el._code = code;
-  el.innerHTML = '<div class="ilt"><select class="lg" aria-label="Programski jezik">' +
+  el.innerHTML = GRIP + '<div class="ilt"><select class="lg" aria-label="Programski jezik">' +
     Object.entries(LANGS).map(([k, L]) => '<option value="' + k + '">' + L.name + '</option>').join('') + '</select>' +
     '<button class="ibl" title="Pretvori u blok kod" aria-label="Pretvori u blok kod">@</button>' +
-    '<button class="ifx" title="Preko cijelog zaslona" aria-label="Preko cijelog zaslona" aria-pressed="false">' + FOCUS + '</button>' +
-    '<button class="icp" title="Podijeli: kopiraj, preuzmi, link, QR kod i ugradnja" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' + (EMB ? '<a class="eo" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu">' + OPENI + '</a>' : '') +
-    '<button class="idel" title="Obriši inline kod" aria-label="Obriši inline kod">' + TRASH + '</button>' + PZB.replace(/<\/?div[^>]*>/g, '') + '</div>' +
+    '<button class="icp" title="Podijeli: kopiraj, preuzmi, link, QR kod i ugradnja" aria-label="Podijeli kod" aria-haspopup="menu">' + SHARE + '</button>' +
+    '<button class="ifx" title="Preko cijelog zaslona" aria-label="Preko cijelog zaslona" aria-pressed="false">' + FOCUS + '</button>' + (EMB ? '<a class="eo" target="_blank" rel="noopener" title="Otvori u EduCodeBoardu" aria-label="Otvori u EduCodeBoardu">' + OPENI + '</a>' : '') + '</div>' +
     '<button class="irun" title="Pokreni (Ctrl + Enter; Shift + Enter i prelazi u novi red ispod)" aria-label="Pokreni"><span class="p">' + PLAY + '</span><span class="s">' + STOP + '</span></button>' +
-    '<div class="ilc"></div><div class="iow"><pre class="ilo" aria-live="polite"></pre>' + PZB + '</div>';
-  el.querySelector('.ilt .pzb').addEventListener('click', () => zoomInline(el, 'c')); el.querySelector('.iow .pzb').addEventListener('click', () => zoomInline(el, 'o'));
-  el.querySelector('.iow .pzb').addEventListener('mousedown', e => e.preventDefault());
+    '<div class="ilc">' + PZG('Obriši kod') + '</div><div class="iow"><pre class="ilo" aria-live="polite"></pre>' + PZG('Obriši izlaz') + '</div>';
+  el.querySelector('.ilc .pzb').addEventListener('click', () => zoomInline(el, 'c')); el.querySelector('.iow .pzb').addEventListener('click', () => zoomInline(el, 'o'));
+  for (const b of el.querySelectorAll('.pzb,.gmb')) b.addEventListener('mousedown', e => e.preventDefault());
+  for (const b of el.querySelectorAll('.gmb')) b.addEventListener('click', e => { e.stopPropagation(); wipe(el, b); });
   // kod se piše u pravokutniku: Enter novi red, Shift+Enter pokreće, Ctrl+Enter pokreće i izlazi ispod
   const go = () => { el._code = cm.getValue(); el._s = { inputs: [], at: [], seed: newSeed(), segs: [], wait: false, msg: '' }; };
   const outDown = () => {
@@ -1748,7 +1793,6 @@ function makeInline(lang, code, st) {
   el.querySelector('.ibl').addEventListener('click', () => inlineToBlock(el));
   el.querySelector('.icp').addEventListener('click', e => shareMenu(el, e.currentTarget));
   el.querySelector('.ifx').addEventListener('click', () => ONE() ? realFull() : setInlineFull(el, !el.classList.contains('full')));
-  el.querySelector('.idel').addEventListener('click', () => { if (el.classList.contains('full')) setInlineFull(el, false); removeInline(el); });
   for (const b of el.querySelectorAll('.ilt button')) b.addEventListener('mousedown', e => e.preventDefault());
   const cm = CodeMirror(el.querySelector('.ilc'), {
     value: code, mode: LANGS[lang].mode, theme: 'zb', inputStyle: 'textarea', lineNumbers: false, indentUnit: 4, tabSize: 4,
@@ -1757,6 +1801,7 @@ function makeInline(lang, code, st) {
       Enter: c => smartEnter(c, el.dataset.lang),
       'Ctrl-Enter': () => { go(); runInline(el, true); }, 'Cmd-Enter': () => { go(); runInline(el, true); },
       'Shift-Enter': () => { go(); runInline(el); outDown(); },
+      'Ctrl-A': c => ZSel.all(el, c), 'Cmd-A': c => ZSel.all(el, c),
       'Alt-Up': c => moveCm(c, false), 'Alt-Down': c => moveCm(c, true),
       'Shift-Alt-Up': c => dupCm(c, false), 'Shift-Alt-Down': c => dupCm(c, true),
       Tab: c => c.somethingSelected() ? c.indentSelection('add') : c.replaceSelection(' '.repeat(4 - c.getCursor().ch % 4)),
@@ -1775,7 +1820,8 @@ function makeInline(lang, code, st) {
   const tallSoon = () => { if (!tf) tf = requestAnimationFrame(() => {
     tf = 0; if (!el.isConnected || el.classList.contains('full')) return;
     const w = el.clientWidth, e = cm.charCoords({ line: 0, ch: cm.getLine(0).length }, 'local'), s0 = cm.charCoords({ line: 0, ch: 0 }, 'local');
-    el.classList.toggle('tall', e.top > s0.top + 2 || 44 + e.right + 20 > w - el.querySelector('.ilt').offsetWidth);
+    el.classList.toggle('tall', e.top > s0.top + 2 || 64 + e.right + 96 > w - el.querySelector('.ilt').offsetWidth);
+    el.classList.toggle('one', cm.lineCount() < 2); // jedan redak: strelice su uvijek na kraju tog retka, a zaglavlje se pojavi lijevo od njih
   }); };
   new ResizeObserver(tallSoon).observe(el);
   // promjena jezika (gore desno): kod se prevodi kao u bloku koda
@@ -2143,7 +2189,7 @@ const fmnHtml = f => '<button class="fmn" title="Preimenuj, preuzmi ili obriši"
 const NEWDOT = '<b title="Promijenjeno pri izvođenju">•</b>';
 function filePanel(el, f) {
   const p = document.createElement('div'); p.className = 'pn fp'; p.dataset.f = f;
-  p.innerHTML = '<div class="ph"><span class="fn"></span></div><textarea class="fe" wrap="off" spellcheck="false"></textarea>' + PZB;
+  p.innerHTML = '<div class="ph"><span class="fn"></span></div><textarea class="fe" wrap="off" spellcheck="false"></textarea>' + PZG('Obriši sadržaj datoteke');
   const ta = p.querySelector('.fe');
   ta.addEventListener('input', () => {
     const n = p.dataset.f; if (!el._files || !(n in el._files)) return;
@@ -2401,6 +2447,70 @@ function delFile(el, f) {
   setFiles(el, F); el._ft = ''; fdraw(el); save();
   toast('Datoteka ' + f + ' obrisana', () => { if (!el.isConnected) return; if (el._tr) exitStep(el); setFiles(el, was); showFile(el, f); save(); });
 }
+let ilPos = () => {};
+/* odabrani okvir (.act): u njemu se vide strelice i gumica */
+(() => {
+  let cur = null, tm = 0;
+  const set = p => { if (p === cur && (!p || p.classList.contains('act'))) return; if (cur) cur.classList.remove('act'); cur = p; if (p) { p.classList.add('act'); p._actT = performance.now(); ilPos(); } };
+  const pick = t => { // okvir, null (izvan okvira) ili undefined (bez promjene)
+    if (!t || !t.closest || !board.contains(t)) return undefined;
+    const p = t.closest('.ed,.pn,.zt,.ilc,.iow'); if (p) return p;
+    const el = t.closest('.cb,.il'); if (el && t.closest('.ft')) return el.querySelector(el.classList.contains('tz') ? '.zt' : '.pn.on');
+    return el && cur && el.contains(cur) ? undefined : null; // zaglavlje istog bloka ne mijenja odabir
+  };
+  // s odgodom, da isti dodir ne pogodi gumb koji se tek pojavio
+  const on = e => { const t = e.target; clearTimeout(tm); tm = setTimeout(() => { const p = pick(t); if (p !== undefined) set(p); }, 60); };
+  document.addEventListener('pointerup', on, true); document.addEventListener('focusin', on, true);
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.pzb,.gmb'); if (b && performance.now() - (b.closest('.pzw').parentNode._actT || -1e4) < 250) { e.preventDefault(); e.stopPropagation(); } }, true);
+})();
+/* gumica u okviru: briše kod, ulaz, izlaz ili sadržaj datoteke; poruka nudi povratak */
+function wipe(el, b) {
+  const t0 = board.scrollTop, back = holdBoard(el, b.closest('.ilc') || el, b.closest('.ilc,.iow,.ed,.pn')); wipe1(el, b, () => board.scrollTop, t0); back();
+}
+/* ploča ostaje na mjestu kad se okvir smanji: miruje sve iznad okvira, a ako je vrh okvira iznad vidljivog dijela, sve ispod njega */
+function holdBoard(el, q, p) {
+  const top = () => el.getBoundingClientRect().top, bot = () => q.getBoundingClientRect().bottom, up = (p || el).getBoundingClientRect().top < board.getBoundingClientRect().top, f = up ? bot : top, y = f();
+  return () => keepY(() => board.scrollTop + f() - y);
+}
+function keepY(want) {
+  const go = () => {
+    const w = Math.max(0, want()); if (Math.abs(w - board.scrollTop) < 1) return;
+    const lack = w - (board.scrollHeight - board.clientHeight); if (lack > 0) board.style.paddingBottom = (parseFloat(getComputedStyle(board).paddingBottom) || 0) + lack + 'px';
+    board.scrollTo({ top: w, behavior: 'instant' });
+  };
+  go(); requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
+}
+function wipe1(el, b, now, t0) {
+  const il = el.classList.contains('il'), p = b.closest('.pn'), cm = el._cm || el._icm, ok = f => { let t1 = -1; setTimeout(() => { t1 = now(); }, 80); return () => { if (!el.isConnected) return; const same = Math.abs(now() - t1) < 2, back = holdBoard(el, el); if (el._tr) exitStep(el); stop(el); f(); save(); if (same) keepY(() => t0); else back(); }; };
+  if (el._tr || runs.has(el) || el.querySelector('.ilw')) return;
+  if (!p && !b.closest('.iow')) { // kod
+    if (el._flow) {
+      const was = JSON.stringify(el._flow); if (!cm.getValue().trim()) return;
+      ZFlow.attach(el, null); save(); toast('Kod obrisan', ok(() => { if (el._flow) ZFlow.attach(el, JSON.parse(was)); })); return;
+    }
+    const was = cm.getValue(), l = el.dataset.lang; if (!was) return;
+    cm.replaceRange('', { line: 0, ch: 0 }, { line: cm.lastLine(), ch: cm.getLine(cm.lastLine()).length }, '+gumica'); cm.scrollTo(0, 0);
+    if (!matchMedia('(pointer:coarse)').matches) cm.focus();
+    save(); toast('Kod obrisan', ok(() => { if (el.dataset.lang === l && !el._flow) cm.setValue(was); })); return;
+  }
+  if (il) { // izlaz inline koda (s upisanim podacima)
+    const was = el._s; el._s = { inputs: [], at: [], seed: newSeed(), segs: [], wait: false, msg: '' };
+    if (el.dataset.z === 'o') zoomInline(el, null);
+    drawInline(el); save(); toast('Izlaz obrisan', ok(() => { el._s = { ...was, wait: false }; drawInline(el); })); return;
+  }
+  const f = p.dataset.f;
+  if (f && f !== ':in') { // datoteka ostaje, bez sadržaja
+    const was = el._files[f]; if (!was) return;
+    const set = v => { if (el._files && el._files[f] !== undefined) { el._files[f] = v; if (p._s) p._s.i = p._s.n = 0; fdraw(el); } };
+    set(''); save(); toast('Sadržaj datoteke ' + f + ' obrisan', ok(() => set(was))); return;
+  }
+  const inp = el.querySelector('.in'), out = el.querySelector('.out'), J = joined(el), I = f === ':in' || J, O = f !== ':in';
+  if (!(I && inp.value) && !(O && out.textContent)) return;
+  const v = inp.value, N = [...out.childNodes], at = el._at;
+  if (I) inp.value = ''; if (O) { out.textContent = ''; el._at = J ? null : el._at; status(el, ''); }
+  drawCon(el); save();
+  toast(I && !J ? 'Ulaz obrisan' : 'Izlaz obrisan', ok(() => { if (I) inp.value = v; if (O) { out.replaceChildren(...N); el._at = at; } drawCon(el); }));
+}
 const fmClose = () => { const m = $('#fmenu'); if (m) m.remove(); };
 function fileMenu(el, f, x, y) {
   popMenu([['Preimenuj', () => nameFile(el, f)], [isBin(el, f) ? 'Prikaži kao tekst' : 'Prikaži kao HEX', () => { el._bin = { ...el._bin, [f]: isBin(el, f) ? 0 : 2 }; showFile(el, f); save(); }], ['Preuzmi', () => saveText(f, isBin(el, f) ? toBytes(el._files[f]).b : el._files[f], [...el.querySelectorAll('.fmn')].find(b => b.offsetParent && (b.closest('[data-f]') || {}).dataset?.f === f) || [...el.querySelectorAll('.fmn')].find(b => b.offsetParent))], ['Obriši', () => delFile(el, f)]].map(([t, fn]) => [t, () => { if (el._files && f in el._files) fn(); }]), x, y);
@@ -2408,7 +2518,7 @@ function fileMenu(el, f, x, y) {
 function popMenu(items, x, y, btn) {
   fmClose();
   const m = document.createElement('div'); m.id = 'fmenu'; m.setAttribute('role', 'menu'); m._b = btn;
-  for (const [t, fn] of items) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('role', 'menuitem'); b.addEventListener('click', () => { fmClose(); fn(); }); m.append(b); }
+  for (const [t, fn, ic] of items) { const b = document.createElement('button'); b.type = 'button'; if (ic) { b.innerHTML = ic; const s = document.createElement('span'); s.textContent = t; b.append(s); } else b.textContent = t; b.setAttribute('role', 'menuitem'); b.addEventListener('click', () => { fmClose(); fn(); }); m.append(b); }
   document.body.append(m);
   // uz gumb: prati ga pri pomicanju ploče i kad se zatvori tipkovnica
   if (btn) m._at = () => {
@@ -3425,6 +3535,14 @@ function deleteBoard(n) {
   };
   undo.keep = true; toast('Ploča „' + n + '” obrisana', undo, 10000);
 }
+// kopija ploče (sadržaj i bilješke): „naziv (kopija)”, zatim „naziv (kopija) 2”; otvorena ploča ostaje otvorena
+function dupBoard(o) {
+  flush();
+  const w = '(' + ZJezik.t('kopija') + ')', n = freeName(o.replace(/ \((?:kopija|copy)\)(?: \d+)?$/, '').slice(0, 80 - w.length - 5).trim() + ' ' + w);
+  store.set('p:' + n, store.get('p:' + o, null) || { blocks: [] });
+  if (!store.get('p:' + n, null)) { toast('Nema mjesta za kopiju ploče; obriši ploče koje više ne trebaš'); return ''; }
+  putList(n, Date.now()); return n;
+}
 /* polje s nazivom: klik otvara popis, upis ga filtrira, Enter otvara odabranu ili stvara novu ploču */
 $('#bname').addEventListener('blur', e => { e.target.scrollLeft = 0; });
 const bname = $('#bname'), blist = $('#blist'), bwrap = $('.subj'), bnPh = bname.placeholder;
@@ -3443,7 +3561,7 @@ function drawBoards() {
   };
   blist.innerHTML = (hit.length ? '' : '<div class="no">Nema ploče s tim nazivom.</div>') + brows.map((r, i) => r.n === undefined
     ? '<div class="bi new' + (i === bon ? ' on' : '') + '" role="option" id="bi' + i + '" data-i="' + i + '"><span class="bt">+ Nova ploča' + (r.add ? ' „' + esc(r.add) + '”' : '') + '</span></div>'
-    : '<div class="bi' + (i === bon ? ' on' : '') + (r.n === cur ? ' cur' : '') + '" role="option" id="bi' + i + '" aria-selected="' + (r.n === cur) + '" data-i="' + i + '"><span class="bt" data-raw>' + hl(r.n) + '</span><button type="button" tabindex="-1" data-a="ren" title="Preimenuj" aria-label="Preimenuj ploču ' + esc(r.n) + '">' + PEN + '</button><button type="button" tabindex="-1" class="x" data-a="del" title="Obriši" aria-label="Obriši ploču ' + esc(r.n) + '">' + TRASH + '</button></div>').join('');
+    : '<div class="bi' + (i === bon ? ' on' : '') + (r.n === cur ? ' cur' : '') + '" role="option" id="bi' + i + '" aria-selected="' + (r.n === cur) + '" data-i="' + i + '"><span class="bt" data-raw>' + hl(r.n) + '</span><button type="button" tabindex="-1" data-a="ren" title="Preimenuj" aria-label="Preimenuj ploču ' + esc(r.n) + '">' + PEN + '</button><button type="button" tabindex="-1" data-a="dup" title="Dupliciraj" aria-label="Dupliciraj ploču ' + esc(r.n) + '">' + COPY + '</button><button type="button" tabindex="-1" class="x" data-a="del" title="Obriši" aria-label="Obriši ploču ' + esc(r.n) + '">' + TRASH + '</button></div>').join('');
   bname.setAttribute('aria-activedescendant', 'bi' + bon);
   sizeBoards();
 }
@@ -3502,7 +3620,9 @@ blist.addEventListener('mousedown', e => { if (e.target.tagName !== 'TEXTAREA') 
 blist.addEventListener('click', e => {
   const row = e.target.closest('.bi'), b = e.target.closest('button'); if (!row || e.target.tagName === 'TEXTAREA') return;
   const i = +row.dataset.i, r = brows[i]; if (!b) { if (!row.querySelector('input')) pick(i); return; }
-  if (b.dataset.a === 'ren') rowRename(row, r.n); else { deleteBoard(r.n); bname.value = bq; drawBoards(); }
+  if (b.dataset.a === 'ren') rowRename(row, r.n);
+  else if (b.dataset.a === 'dup') { const n = dupBoard(r.n); if (!n) return; bname.value = bq; drawBoards(); bon = Math.max(0, brows.findIndex(x => x.n === n)); drawBoards(); const o = blist.querySelector('.on'); if (o) o.scrollIntoView({ block: 'nearest' }); }
+  else { deleteBoard(r.n); bname.value = bq; drawBoards(); }
 });
 bwrap.addEventListener('focusout', () => setTimeout(() => {
   if (bmode === '' || bwrap.contains(document.activeElement) || !document.hasFocus()) return;
@@ -3772,7 +3892,7 @@ function zoomPane(el, z) {
 }
 function zoomInline(el, z) {
   const was = el.dataset.z;
-  for (const [k, q] of [['c', '.ilt'], ['o', '.iow']]) { const b = el.querySelector(q + ' .pzb'), on = z === k && was !== z; b.setAttribute('aria-pressed', on); b.title = on ? 'Vrati ostale okvire' : 'Samo ovaj okvir preko cijelog zaslona'; b.setAttribute('aria-label', b.title); }
+  for (const [k, q] of [['c', '.ilc'], ['o', '.iow']]) { const b = el.querySelector(q + ' .pzb'), on = z === k && was !== z; b.setAttribute('aria-pressed', on); b.title = on ? 'Vrati ostale okvire' : 'Samo ovaj okvir preko cijelog zaslona'; b.setAttribute('aria-label', b.title); }
   if (!z || was === z) { if (!was) return; delete el.dataset.z; if (!el._zf) setInlineFull(el, false); else hideKb(); el._icm.refresh(); return; }
   if (!was) { el._zf = el.classList.contains('full'); if (!el._zf) setInlineFull(el, true); }
   el.dataset.z = z; el._icm.refresh();
@@ -3786,6 +3906,23 @@ document.addEventListener('keydown', e => {
 function fullVP() { document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1' + (document.querySelector('.full') ? ', interactive-widget=resizes-content' : ''); }
 // povratak iz punog zaslona na dodirnom uređaju: polje gubi fokus, pa se tipkovnica zatvara
 function hideKb() { if (!matchMedia('(pointer:coarse)').matches) return false; const a = document.activeElement; if (a && a !== document.body) a.blur(); return true; }
+/* više okvira jedan do drugoga pomiče se vodoravno (.pns), pa sticky ondje ne prati ploču: gumb za povećanje prati je ovdje */
+(() => {
+  let q = 0; const set = (b, d) => { const t = d > 0 ? 'translateY(' + Math.round(d) + 'px)' : ''; if (b.style.transform !== t) b.style.transform = t; };
+  const put = () => {
+    q = 0; const T = board.getBoundingClientRect().top + 2;
+    for (const el of board.querySelectorAll('.cb')) {
+      const P = el.querySelector('.pns'); if (!P) continue; const full = el.classList.contains('full'), on = !full && getComputedStyle(P).overflowX !== 'visible';
+      const r = el.getBoundingClientRect(), near = !full && r.bottom > 0 && r.top < T, h = near && el.querySelector('.cbh').getBoundingClientRect().bottom;
+      for (const b of P.querySelectorAll('.pn .pzb')) { const w = on && near && b.parentNode.getBoundingClientRect(); set(b, w && w.height ? Math.min(w.height - 32, h - w.top) : 0); }
+      const z = el.querySelector('.zt'), b = z && z.querySelector('.pzb'); if (b) { const w = near && z.getBoundingClientRect(); set(b, w && w.height ? Math.min(w.height - 32, h - w.top) : 0); }
+    }
+    // lebdeće zaglavlje odabranog inline koda ostaje na ploči i kad je vrh okvira iznad nje
+    const il = board.querySelector('.il:not(.full):has(>.act)'), h = il && il.querySelector('.ilt'); if (h) { const c = il.querySelector('.ilc'); const d = h.offsetTop < 0 ? Math.min(c.offsetHeight - 4, T - il.getBoundingClientRect().top - h.offsetTop) : 0; for (const x of [h, il.querySelector('.irun'), il.querySelector('.grip')]) set(x, d); }
+  };
+  const go = () => { if (!q) q = requestAnimationFrame(put); }; ilPos = go;
+  board.addEventListener('scroll', go, { passive: true }); addEventListener('resize', go);
+})();
 /* gumb: kod preko cijele stranice (i zaglavlja i bilješki) */
 /* položaj ploče prije prikaza preko cijelog zaslona: pri povratku je blok na istom mjestu kao prije otvaranja.
    Vraća se odmah i još nekoliko puta dok se tipkovnica zatvara i raspored smiruje, osim ako korisnik u međuvremenu nešto dodirne */
@@ -3834,8 +3971,10 @@ addEventListener('keydown', e => {
     if (Math.abs(d) >= 60) acc = 0;
   }, { passive: false, capture: true });
 }
-async function realFull() { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch {} }
+async function realFull() { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(window.__emb ? { navigationUI: 'show' } : undefined); } catch {} } // ugrađeni kod: gumbi mobitela na dnu ostaju vidljivi
 $('#full').addEventListener('click', realFull);
+// instalirana aplikacija na mobitelu već je preko cijelog zaslona: gumb nije potreban (u pregledniku ostaje)
+if (/;\s*wv\)/.test(navigator.userAgent) || window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() || matchMedia('(pointer:coarse)').matches && (navigator.standalone || ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia('(display-mode:' + m + ')').matches))) $('#full').style.display = 'none';
 
 const dlg = $('#dlg');
 // pomoć: popis tipkovničkih prečaca
@@ -3943,6 +4082,7 @@ const TS = (() => {
   return { show, hide, soon, is: c => cm === c };
 })();
 function touchSel(cm) {
+  cm.on('cursorActivity', () => { if (window.zbSel) zbSel(); });
   const w = cm.getWrapperElement(); let t = 0, x = 0, y = 0, on = null;
   const at = (l, r) => cm.coordsChar({ left: l, top: r }, 'window');
   let tg = null, no = 0;
@@ -4312,10 +4452,11 @@ function shareMenu(el, btn) {
   const one = { n: codeFile(el).replace(/\.\w+$/, ''), b: [nodeData(el)] }; let emb = ''; const embP = boardLink(false, one).then(u => (emb = embCode(u, one.n)), () => '');
   const embCopy = async () => { const t = emb || await embP; if (!t) { toast('Preglednik je prestar za izradu koda za ugradnju.', null); return; } copyText(t, btn); toast('Kod za ugradnju ispunjava element u koji se umetne: tom elementu zadaj visinu.', null, 9000); };
   const dl = dlNs !== null, save = () => saveText(codeFile(el), code.replace(/\n*$/, '\n'), btn, true);
-  popMenu([[fl ? 'Kopiraj pseudokod' : 'Kopiraj kod', () => copyText(code, btn)],
-    ...(dl && fl ? [['Preuzmi sliku (.svg)', () => saveText(codeFile(el, 'svg'), flowSvg(el), btn)]] : []),
-    ...(dl ? [[fl ? 'Preuzmi pseudokod (.txt)' : 'Preuzmi kod (.' + extOf(el) + ')', save]] : []),
-    ['Link i QR kod', () => shareOpen(one)], ['Kopiraj kod za ugradnju', embCopy]], 0, 0, btn);
+  popMenu([['Kopiraj za ploču', () => copyText(nodeText(el) + '\n', btn), MI.pl], // @jezik … @ ili %jezik … %, za lijepljenje na drugu ploču
+    [fl ? 'Kopiraj pseudokod' : 'Kopiraj kod', () => copyText(code, btn), COPY],
+    ...(dl && fl ? [['Preuzmi sliku (.svg)', () => saveText(codeFile(el, 'svg'), flowSvg(el), btn), MI.im]] : []),
+    ...(dl ? [[fl ? 'Preuzmi pseudokod (.txt)' : 'Preuzmi kod (.' + extOf(el) + ')', save, MI.dl]] : []),
+    ['Link i QR kod', () => shareOpen(one), MI.qr], ['Kopiraj kod za ugradnju', embCopy, MI.em]], 0, 0, btn);
 }
 let dlNs; // undefined: još se ne zna, null: ovdje nije moguće
 const dlUse = window.claude && claude.use ? claude.use('downloads').then(d => { dlNs = d; return d; }, () => { dlNs = null; return null; }) : null;
@@ -4562,7 +4703,7 @@ function gapAt(y) {
   return null;
 }
 // granica između dva retka teksta u istom bloku teksta: { ta, pos (početak donjeg retka), y }
-function lineGap(ta, y) {
+function lineGap(ta, y, tol = 4) {
   const v = ta.value; if (!v.includes('\n')) return null;
   const cs = getComputedStyle(ta), d = document.createElement('div');
   for (const p of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingLeft', 'paddingRight', 'tabSize', 'boxSizing']) d.style[p] = cs[p];
@@ -4576,7 +4717,7 @@ function lineGap(ta, y) {
   let pos = 0;
   for (let i = 1; i < ls.length; i++) {
     pos += ls[i - 1].length + 1;
-    if (Math.abs(ry - tops[i]) <= 4) return { ta, pos, y: r.top + tops[i] - ta.scrollTop, left: r.left, width: r.width };
+    if (Math.abs(ry - tops[i]) <= tol) return { ta, pos, y: r.top + tops[i] - ta.scrollTop, left: r.left, width: r.width };
   }
   return null;
 }
@@ -4621,6 +4762,33 @@ document.addEventListener('keydown', e => {
   if (ud) { const go = () => { if (c._tr) overStep(c, ud); }; if (!stepWait(c, go)) go(); return; }
   showStep(c, c._tr.k + (e.key === 'ArrowRight' ? 1 : -1));
 });
+// novi prazan redak: između dva retka teksta, odnosno između dva bloka
+function splitAt(g) { g.ta.focus(); g.ta.setSelectionRange(g.pos, g.pos); typeText(g.ta, '\n'); g.ta.setSelectionRange(g.pos, g.pos); fit(g.ta); save(); }
+function newAt(g) {
+  const t = makeText(''); if (g.b) g.b.before(t); else g.a.after(t);
+  insL.hidden = true; board.classList.remove('ingap'); fit(t); updatePH(); save(); t.focus();
+}
+/* dodir: razmak između blokova odmah daje novi redak; između dva retka teksta prst nije dovoljno precizan,
+   pa se kursor postavi kao i inače, a na granici se nakratko pojavi gumb + koji dodaje redak */
+{
+  const P = document.createElement('button'); P.type = 'button'; P.id = 'insP'; P.hidden = true; P.tabIndex = -1; P.title = 'Novi redak ovdje'; P.setAttribute('aria-label', 'Novi redak ovdje');
+  P.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'; document.body.append(P);
+  let at = null, T = 0, s = null;
+  const hide = () => { clearTimeout(T); at = null; P.hidden = true; };
+  const put = () => { if (!at) return; const r = at.ta.getBoundingClientRect(), q = board.getBoundingClientRect(), y = r.top + at.dy; if (!at.ta.isConnected || y < q.top + 4 || y > q.bottom) return hide(); Object.assign(P.style, { left: r.left + 'px', width: r.width + 'px', top: y - 17 + 'px' }); P.hidden = false; };
+  board.addEventListener('touchstart', e => { const t = e.touches[0]; s = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, n: document.elementFromPoint(t.clientX, t.clientY) || e.target, at: Date.now() } : null; }, { passive: true }); // e.target može biti susjedni element
+  board.addEventListener('touchend', e => {
+    const q = s, t = e.changedTouches[0]; s = null; hide();
+    if (!q || Date.now() - q.at > 400 || Math.hypot(t.clientX - q.x, t.clientY - q.y) > 8 || board.querySelector('.bsel')) return;
+    if (q.n === board) { const g = gapAt(q.y); if (g && e.cancelable) { e.preventDefault(); newAt(g); } return; }
+    if (!q.n.classList.contains('tb')) return;
+    const g = lineGap(q.n, q.y, 7); if (!g) return;
+    at = { ta: q.n, pos: g.pos, v: q.n.value, dy: g.y - q.n.getBoundingClientRect().top }; put(); T = setTimeout(hide, 2000);
+  });
+  board.addEventListener('scroll', put, { passive: true }); addEventListener('resize', put); board.addEventListener('input', hide);
+  P.addEventListener('pointerdown', e => e.preventDefault());
+  P.addEventListener('click', () => { const g = at; hide(); if (g && g.ta.isConnected && g.ta.value === g.v) splitAt(g); });
+}
 let lastPt = 'mouse';
 for (const t of ['pointerdown', 'pointermove']) addEventListener(t, e => { lastPt = e.pointerType || 'mouse'; }, { capture: true, passive: true });
 board.addEventListener('mousemove', e => {
@@ -4646,26 +4814,165 @@ board.addEventListener('mousedown', e => {
     const g = lineGap(e.target, e.clientY), x0 = e.clientX, y0 = e.clientY; insL.hidden = true; lgap = null;
     if (g) addEventListener('mouseup', u => {
       if (Math.hypot(u.clientX - x0, u.clientY - y0) > 3 || g.ta.selectionStart !== g.ta.selectionEnd) return;
-      g.ta.focus(); g.ta.setSelectionRange(g.pos, g.pos); typeText(g.ta, '\n'); g.ta.setSelectionRange(g.pos, g.pos);
-      fit(g.ta); save();
+      splitAt(g);
     }, { once: true });
     return;
   }
-  if (e.target !== board) return;
+  if (e.target !== board || e.clientX > board.getBoundingClientRect().left + board.clientWidth) return; // traka za pomicanje
   const g = gapAt(e.clientY);
   if (g) {
     e.preventDefault();
-    const t = makeText('');
-    if (g.b) g.b.before(t); else g.a.after(t);
-    insL.hidden = true; board.classList.remove('ingap');
-    fit(t); updatePH(); save(); t.focus();
-    return;
+    newAt(g); return;
   }
   const last = board.lastElementChild;
   if (last && last.classList.contains('tb')) { e.preventDefault(); last.focus(); last.setSelectionRange(last.value.length, last.value.length); }
 });
 new ResizeObserver(fitAll).observe(board);
 window.addEventListener('beforeunload', flush);
+
+/* ---------- pomicanje preko blokova i označavanje blokova ----------
+   Ploča je niz tekstova (tb), blokova koda (cb) i kodova u tekstu (il). Blok se pomiče tako da redak teksta
+   ispred ili iza njega prijeđe na drugu stranu: sam blok ostaje u dokumentu, pa program i koraci rade dalje. */
+const isCode = n => !!n && !!(n._cm || n._icm), isTb = n => !!n && n.classList.contains('tb');
+function setTb(ta, v, b, u) { ta.value = v; ta._pv = v; ta._b = boldNorm(b); ta._u = boldNorm(u); ta._noConv = false; fit(ta); }
+// dio teksta s oznakama podebljanog i podcrtanog
+const cutTb = (ta, a, b) => ({ v: ta.value.slice(a, b), b: sliceMarks(ta._b, a, b, -a), u: sliceMarks(ta._u, a, b, -a) });
+const joinTb = (x, y) => { const d = x.v.length + 1, m = R => R.map(([a, b]) => [a + d, b + d]); return { v: x.v + '\n' + y.v, b: [...x.b, ...m(y.b)], u: [...x.u, ...m(y.u)] }; };
+const allTb = ta => cutTb(ta, 0, ta.value.length);
+// vadi retke [a, b) s početka ili kraja teksta; prazan tekst nestaje, osim zadnjeg na ploči
+function pullTb(ta, a, b) {
+  const t = cutTb(ta, a, b), L = ta.value.length;
+  if (a === 0 && b === L) { if (ta === board.lastElementChild) setTb(ta, '', [], []); else ta.remove(); }
+  else { const r = a === 0 ? cutTb(ta, b + 1, L) : cutTb(ta, 0, a - 1); setTb(ta, r.v, r.b, r.u); }
+  return t;
+}
+// dodaje retke na kraj teksta ispred bloka n (end) ili na početak teksta iza njega; vraća tekst i mjesto umetanja
+function pushTb(n, t, before) {
+  const ta = before ? n.previousElementSibling : n.nextElementSibling;
+  if (!isTb(ta)) { const x = makeText(t.v, t.b, t.u); if (before) n.before(x); else n.after(x); return { ta: x, at: 0 }; }
+  const o = allTb(ta), empty = !before && !o.v && t.v && ta === board.lastElementChild;
+  const r = empty ? t : before ? joinTb(o, t) : joinTb(t, o); setTb(ta, r.v, r.b, r.u);
+  return { ta, at: before ? r.v.length - t.v.length : 0 };
+}
+const afterMove = () => { board.classList.remove('ingap'); insL.hidden = true; fitAll(); updatePH(); paintSoon(); save(); ZHist.mark(); };
+// Alt+↑ u prvom (Alt+↓ u zadnjem) retku teksta: označeni retci prelaze preko bloka koda ili koda u tekstu
+function hopText(ta, down) {
+  const n = down ? ta.nextElementSibling : ta.previousElementSibling; if (!isCode(n)) return;
+  boldSync(ta); const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, ls = v.lastIndexOf('\n', a - 1) + 1;
+  let le = v.indexOf('\n', b > a && v[b - 1] === '\n' ? b - 1 : b); if (le < 0) le = v.length;
+  if (!v && ta === board.lastElementChild) return;
+  const t = pullTb(ta, ls, le), r = pushTb(n, t, !down);
+  afterMove(); r.ta.focus({ preventScroll: true }); r.ta.setSelectionRange(r.at + Math.min(a - ls, t.v.length), r.at + Math.min(b - ls, t.v.length));
+  const y = caretXY(r.ta), q = board.getBoundingClientRect(); if (y.y < q.top + 8) board.scrollTop -= q.top + 24 - y.y; else if (y.y + y.h > q.bottom - 8) board.scrollTop += y.y + y.h - q.bottom + 24;
+  if (window.zbSel) zbSel();
+}
+/* označeni blokovi: od sidra A do glave B (uvijek kod; tekst između njih ide zajedno s njima) */
+const ZSel = (() => {
+  let A = null, B = null, hold = 0;
+  const S = (p, d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + p + '"/></svg>';
+  const bar = document.createElement('div'); bar.id = 'bbar'; bar.hidden = true; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Označeni blok');
+  for (const [k, t, h] of [['up', 'Pomakni gore (Alt + ↑)', S('M12 20V5M6 11l6-6 6 6')], ['down', 'Pomakni dolje (Alt + ↓)', S('M12 4v15M6 13l6 6 6-6')],
+    ['ddown', 'Dupliciraj (Alt + Shift + ↓)', COPY],
+    ['cut', 'Izreži (Ctrl + X)', S('M7.500 7.800L20 18.500M7.500 16.200L20 5.500M8.500 6a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM8.500 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z')], ['undo', 'Poništi (Ctrl + Z)', $('#undo').innerHTML], ['del', 'Obriši (Delete)', TRASH], ['end', 'Makni oznaku (Esc)', S('M6 6l12 12M18 6L6 18')]]) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.b = k; b.title = t; b.setAttribute('aria-label', t.replace(/ \(.*/, '')); b.innerHTML = h; bar.append(b);
+  }
+  document.body.append(bar);
+  const live = () => !!A && A.isConnected && B.isConnected, edge = () => (A === B || A.compareDocumentPosition(B) & 4 ? [A, B] : [B, A]);
+  const nodes = () => { if (!live()) return []; const [a, b] = edge(), L = []; for (let n = a; n; n = n.nextElementSibling) { L.push(n); if (n === b) break; } return L; };
+  const place = () => { if (bar.hidden) return; const r = board.getBoundingClientRect(); bar.style.top = Math.max(r.top + 8, r.bottom - bar.offsetHeight - 10) + 'px'; };
+  const near = (n, d) => { for (n = d < 0 ? n.previousElementSibling : n.nextElementSibling; n && !isCode(n); n = d < 0 ? n.previousElementSibling : n.nextElementSibling); return n; };
+  const draw = () => {
+    const L = new Set(nodes()); for (const n of board.querySelectorAll(':scope > .bsel')) if (!L.has(n)) n.classList.remove('bsel'); for (const n of L) n.classList.add('bsel');
+    for (const g of board.querySelectorAll('.grip')) g.setAttribute('aria-pressed', L.has(g.closest('.cb,.il')));
+    bar.hidden = !L.size; if (!L.size) return;
+    const [a, b] = edge(); bar.querySelector('[data-b=up]').disabled = !a.previousElementSibling; bar.querySelector('[data-b=down]').disabled = !canDown(b); place();
+  };
+  const canDown = b => { const n = b.nextElementSibling; return !!n && !(isTb(n) && !n.value && n === board.lastElementChild); };
+  const see = () => { // blok ostaje na vidljivom dijelu ploče
+    const r = B.getBoundingClientRect(), q = board.getBoundingClientRect(), end = q.bottom - 70;
+    if (r.top < q.top + 8) board.scrollTop -= q.top + 16 - r.top; else if (r.bottom > end) board.scrollTop += Math.min(r.bottom - end, r.top - q.top - 16);
+  };
+  const clear = () => { if (!A) return; const h = [A, B]; A = B = null; for (const n of h) n.removeAttribute('tabindex'); draw(); };
+  const pick = (a, b = a, quiet) => {
+    if (ONE() || !isCode(a) || !isCode(b) || a.classList.contains('full') || b.classList.contains('full')) return false;
+    if (B && B !== b) B.removeAttribute('tabindex'); closeMenu(); if (window.ZComplete) ZComplete.hide();
+    A = a; B = b; b.tabIndex = -1; b.focus({ preventScroll: true }); draw(); if (!quiet) see(); return true;
+  };
+  const again = (a, b) => { pick(a, b); if (window.zbSel) zbSel(); };
+  // jedan korak: redak teksta (ili susjedni blok) prelazi na drugu stranu označenih blokova
+  const move = down => {
+    if (!live()) return; const [a, b] = edge(), n = down ? b.nextElementSibling : a.previousElementSibling; if (!n || down && !canDown(b)) return;
+    if (isCode(n)) { if (down) a.before(n); else b.after(n); (n._cm || n._icm).refresh(); }
+    else {
+      boldSync(n); const v = n.value, x = down ? 0 : v.lastIndexOf('\n') + 1, y = down ? (v + '\n').indexOf('\n') : v.length, t = pullTb(n, x, y);
+      pushTb(down ? a : b, t, down);
+    }
+    afterMove(); again(A, B);
+  };
+  const clone = () => nodes().map(n => mkNode(JSON.parse(JSON.stringify(nodeData(n)))));
+  const settle = () => { requestAnimationFrame(() => { refresh(); if (live()) { see(); place(); } }); afterMove(); };
+  const dup = down => {
+    if (!live()) return; const [a, b] = edge(), N = clone(), back = A !== a; if (down) b.after(...N); else a.before(...N);
+    settle(); const x = N[0], y = N[N.length - 1]; again(back ? y : x, back ? x : y);
+  };
+  const text = () => nodes().map(n => { const t = nodeText(n); return t === null ? gapBefore(n) + n.value : t; }).join('\n') + '\n';
+  const del = msg => {
+    if (!live()) return; const L = nodes(), snap = serialize(), p = L[0].previousElementSibling, n = L[L.length - 1].nextElementSibling; clear();
+    for (const x of L) { if (runs.has(x)) stop(x); if (x._cm) exitStep(x); x.remove(); }
+    let f = isTb(n) ? n : p, at = 0;
+    if (isTb(p) && isTb(n)) { boldSync(p); boldSync(n); const r = !p.value ? allTb(n) : !n.value ? allTb(p) : joinTb(allTb(p), allTb(n)); at = p.value && n.value ? p.value.length + 1 : p.value.length; p.remove(); setTb(n, r.v, r.b, r.u); f = n; }
+    if (!isTb(board.lastElementChild)) { const t = makeText(); board.append(t); if (!f) f = t; }
+    afterMove(); if (isTb(f)) { if (!matchMedia('(pointer: coarse)').matches) { f.focus({ preventScroll: true }); f.setSelectionRange(at, at); } } else if (isCode(f)) pick(f);
+    toast(msg || (L.length > 1 ? 'Blokovi obrisani' : L[0]._icm ? 'Inline kod obrisan' : 'Blok obrisan'), () => { ZHist.to(snap); save(); });
+  };
+  // zalijepljeno dolazi ispod označenih blokova
+  const paste = raw => {
+    raw = raw.replace(/\r\n?/g, '\n').replace(/\n+$/, ''); if (!raw || !live()) return; const b = edge()[1], was = new Set(board.children), parts = pasteParts(raw);
+    let n = b.nextElementSibling; const own = !isTb(n); if (own) { n = makeText(''); b.after(n); }
+    if (parts) {
+      const empty = !n.value && n === board.lastElementChild, z = raw + (empty ? '' : '\n'); applyParts(n, pasteParts(z), z, [], [], 0, 0, null);
+      const N = [...board.children].filter(x => !was.has(x)), C = N.filter(isCode); for (const x of N) if (own && isTb(x) && !x.value && x !== board.lastElementChild) x.remove();
+      afterMove(); if (C.length) requestAnimationFrame(() => pick(C[0], C[C.length - 1]));
+    } else { const o = allTb(n), t = { v: raw, b: [], u: [] }, r = own || !o.v ? t : joinTb(t, o); setTb(n, r.v, r.b, r.u); clear(); afterMove(); n.focus({ preventScroll: true }); n.setSelectionRange(raw.length, raw.length); }
+  };
+  const enter = end => { const c = B._icm || !B._flow && B._cm; clear(); if (c) { c.focus(); if (end) c.setCursor(c.lineCount(), 0); } };
+  const leave = d => { const [a, b] = edge(), n = d < 0 ? a.previousElementSibling : b.nextElementSibling; if (isCode(n)) return pick(n); if (!n) return false; clear(); n.focus({ preventScroll: true }); const q = d < 0 ? n.value.length : 0; n.setSelectionRange(q, q); return true; };
+  const act = k => {
+    if (k === 'up' || k === 'down') move(k === 'down'); else if (k === 'ddown') dup(true); else if (k === 'del') del(); else if (k === 'undo') { const x = A, y = B; clear(); document.activeElement.blur(); $('#undo').click(); if (x.isConnected && y.isConnected) pick(x, y); } else if (k === 'end') { const b = document.activeElement; clear(); if (b) b.blur(); }
+    else { const t = text(), x = B, y = A; hold = Date.now() + 600; copyText(t, null); // rezervno kopiranje nakratko uzima fokus
+      setTimeout(() => { if (!live() || A !== y || B !== x) return; del('Blok izrezan'); }, 120); }
+  };
+  const mine = () => { const a = document.activeElement; return live() && (!a || a === document.body || a === A || a === B || bar.contains(a)) && !document.querySelector('dialog[open]'); };
+  document.addEventListener('keydown', e => {
+    if (!A || !mine() || e.isComposing) return; const k = e.key, ctl = e.ctrlKey || e.metaKey, ud = k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0; let ok = true;
+    if (bar.contains(document.activeElement) && /^(?:Enter| |Tab)$/.test(k)) return;
+    if (ud && e.altKey && !ctl) e.shiftKey ? dup(ud > 0) : move(ud > 0);
+    else if (ud && e.shiftKey && !ctl) { const n = near(B, ud); if (n) pick(A, n); }
+    else if (ud && !ctl && !e.altKey) ok = leave(ud) !== undefined;
+    else if (ctl && !e.altKey && !e.shiftKey && /^a$/i.test(k)) { const C = [...board.children].filter(isCode); pick(C[0], C[C.length - 1], true); }
+    else if (!ctl && !e.altKey && (k === 'Delete' || k === 'Backspace')) del();
+    else if (k === 'Enter' && !ctl && !e.altKey && !e.shiftKey) enter();
+    else if (k === 'Escape') { if (!leave(1)) act('end'); }
+    else ok = false;
+    if (ok) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  for (const ev of ['copy', 'cut']) document.addEventListener(ev, e => {
+    if (!A || !mine() || !e.clipboardData) return; const t = text(); e.preventDefault(); e.stopPropagation(); e.clipboardData.setData('text/plain', t); CLIP.t = t;
+    if (ev === 'cut') del('Blok izrezan');
+  }, true);
+  document.addEventListener('paste', e => { if (!A || !mine() || !e.clipboardData) return; e.preventDefault(); e.stopPropagation(); paste(e.clipboardData.getData('text/plain')); }, true);
+  const keep = t => t && t.closest && t.closest('#bbar,#undo,#redo,.grip');
+  // tek dodir ili klik odznačuje; pomicanje ploče prstom, kotačićem ili trakom ne
+  document.addEventListener('click', e => { if (A && e.isTrusted && !keep(e.target)) clear(); }, true);
+  document.addEventListener('focusin', e => { if (A && e.target !== A && e.target !== B && !keep(e.target) && !(Date.now() < hold && !e.target.closest('#board'))) clear(); });
+  for (const n of ['pointerdown', 'mousedown']) bar.addEventListener(n, e => e.preventDefault());
+  bar.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !live()) clear(); else if (b) act(b.dataset.b); });
+  board.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.grip')) e.preventDefault(); });
+  board.addEventListener('click', e => { const g = e.target.closest && e.target.closest('.grip'); if (!g) return; const n = g.closest('.cb,.il'); if (e.shiftKey && live()) pick(A, n, true); else if (live() && A === n && B === n) act('end'); else pick(n, n, true); });
+  new ResizeObserver(place).observe(board); addEventListener('resize', place);
+  new MutationObserver(() => { if (A && !live()) clear(); }).observe(board, { childList: true });
+  return { pick, clear, all(el, c) { if (el.classList.contains('full') || ONE() || c.getSelection() !== c.getValue()) return CodeMirror.Pass; pick(el); } };
+})();
 
 setFs(fs);
 /* ---------- dijeljenje ploče: link i QR kod ----------
@@ -4718,7 +5025,7 @@ async function readLink(t) {
 }
 let shareOpen = () => {};
 /* ugradnja: …/#e=1<l|d: tema><provjera><isti zapis kao link> */
-const embCode = (u, n) => '<iframe src="' + u.replace('#p=1', '#e=1' + (document.documentElement.classList.contains('light') ? 'l' : 'd')) + '" title="' + String(n || 'EduCodeBoard').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '" width="100%" height="100%" style="border:0" allow="clipboard-write; fullscreen" allowfullscreen></iframe>';
+const embCode = (u, n) => '<iframe src="' + u.replace('#p=1', '#e=1' + (document.documentElement.classList.contains('light') ? 'l' : 'd')) + '" title="' + String(n || 'EduCodeBoard').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '" width="100%" height="100%" style="border:0" allow="clipboard-write; fullscreen" allowfullscreen></iframe>' + (store.get('embs', true) ? '<script src="' + u.replace(/[^\/]*#.*$/, '') + 'ugradnja.js" async><\/script>' : '');
 // gumb Otvori u EduCodeBoardu vodi na sadržaj kakav je sada u okviru
 let embNo = 0;
 const embHref = u => { for (const a of document.querySelectorAll('a.eo')) a.href = u; };
@@ -4823,7 +5130,9 @@ bname.addEventListener('paste', e => { const t = (e.clipboardData && e.clipboard
   $('#share').addEventListener('click', () => shareOpen());
   $('#shText').addEventListener('click', () => copyBoard($('#shText')));
   $('#shTxt').addEventListener('click', () => saveText(boardFile(), boardSave(NB.checked), $('#shTxt')));
+  for (const [id, h] of [['shCopy', MI.li], ['shSend', SHARE], ['shPng', MI.dl], ['shEmb', MI.em], ['shText', MI.pl], ['shTxt', MI.dl]]) $('#' + id).insertAdjacentHTML('afterbegin', h);
   NB.addEventListener('change', draw);
+  $('#shSk').checked = store.get('embs', true); $('#shSk').addEventListener('change', () => store.set('embs', $('#shSk').checked));
   $('#shQr').addEventListener('click', () => { const b = D.classList.toggle('big'); $('#shQr').title = b ? 'Smanji' : 'Preko cijelog zaslona'; });
   D.addEventListener('cancel', e => { if (D.classList.contains('big')) { e.preventDefault(); D.classList.remove('big'); } });
   D.addEventListener('click', e => { if (e.target === D) D.close(); });
@@ -4859,44 +5168,71 @@ hashLink();
 /* ---------- krugovi sa znakovima dok je otvorena tipkovnica na zaslonu ---------- */
 (() => {
   const VV = window.visualViewport, bar = document.createElement('div'); bar.id = 'kbar'; bar.hidden = true; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Znakovi');
-  const N = { '\t': 'Tab: prihvati prijedlog ili uvuci', '`': 'kosi navodnik', '~': 'tilda', '\\': 'obrnuta kosa crta', '|': 'okomita crta', '{': 'otvorena vitičasta zagrada', '}': 'zatvorena vitičasta zagrada', ';': 'točka zarez' };
+  const N = { '\t': 'Tab: prihvati prijedlog ili uvuci', '`': 'kosi navodnik', '\\': 'obrnuta kosa crta', '|': 'okomita crta', '{': 'otvorena vitičasta zagrada', ';': 'točka zarez' };
   const TABI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h14M11.500 6.500L17 12l-5.500 5.500M21 5.500v13"/></svg>';
   for (const c in N) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.c = c; if (c === '\t') b.innerHTML = TABI; else b.textContent = c; b.setAttribute('aria-label', N[c]); bar.append(b); }
+  // pomicanje retka kao Alt + ↑/↓; dok je tekst označen, umjesto poništi i ponovi dupliciranje kao Alt + Shift + ↑/↓
+  const AR = { up: 'M12 20V5M6 11l6-6 6 6', down: 'M12 4v15M6 13l6 6 6-6', dup: 'M9 20V5M4 10l5-5 5 5M18 12v8M14 16h8', ddown: 'M9 4v15M4 14l5 5 5-5M18 4v8M14 8h8' };
+  const arrow = (d, dup, t) => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.m = d; if (dup) { b.dataset.d = '1'; b.hidden = true; } b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + AR[dup ? (d === 'up' ? 'dup' : 'ddown') : d] + '"/></svg>'; b.setAttribute('aria-label', t); bar.append(b); };
+  arrow('up', false, 'Pomakni redak gore'); arrow('down', false, 'Pomakni redak dolje'); arrow('up', true, 'Dupliciraj redak gore'); arrow('down', true, 'Dupliciraj redak dolje');
   // poništi i ponovi: na dodirnom zaslonu ovdje umjesto u zaglavlju
   for (const id of ['undo', 'redo']) { const h = document.getElementById(id), b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.u = id; b.innerHTML = h.innerHTML; b.setAttribute('aria-label', h.getAttribute('aria-label')); b.disabled = h.disabled; bar.append(b); }
   document.body.append(bar);
   const field = () => { const a = document.activeElement; return a && !a.readOnly && !a.disabled && !a.closest('dialog,header') && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|)$/.test(a.type))) ? a : null; };
   const cmOf = a => { const w = a.closest('.CodeMirror'); return w && w.CodeMirror; };
+  let sf = 0; const sel = () => { sf = 0; if (bar.hidden) return; const a = field(); if (!a) return; const cm = cmOf(a), ok = !!cm && !cm.getOption('readOnly') || a.classList.contains('tb'), s = ok && (cm ? cm.somethingSelected() : a.selectionStart !== a.selectionEnd); for (const b of bar.children) if (b.dataset.m) { b.disabled = !ok; if (b.dataset.d) b.hidden = !s; } else if (b.dataset.u) b.hidden = s; };
+  const selSoon = window.zbSel = () => { if (!sf) sf = requestAnimationFrame(sel); }; for (const n of ['selectionchange', 'select', 'focusin', 'input', 'keyup']) document.addEventListener(n, selSoon, true);
   // tipkovnica je otvorena kad je vidljivi dio stranice osjetno niži od najvišeg pri istoj širini
   const top = {}, inFrame = window.self !== window.top;
   // u okviru druge stranice (claude.ai) visualViewport ne vidi tipkovnicu: vidljivi dio okvira javlja IntersectionObserver
-  let seen = inFrame ? null : Infinity;
+  let seen = inFrame ? null : Infinity, seenT = 0;
+  /* ugrađeni kod (iframe na tuđoj stranici): većina preglednika tipkovnicu ne javlja ni tako, pa se traka prikazuje čim se dodirne polje.
+     fe: procijenjeni donji rub vidljivog dijela, isti do kraja upisa; mk: stvarna visina ipak se vidi, pa procjena ne treba
+     idle: ni zatvaranje tipkovnice (gumb natrag) ne javlja se, a polje i dalje ima fokus; zato se traka miče kad se neko vrijeme ne piše,
+     kad se sadržaj pomiče, kad se dodirne mjesto na kojem bi bila tipkovnica i kad tipkovnica sama završi riječ; vraća se čim se piše ili dodirne kod */
+  let fe = 0, mk = false, idle = false;
+  // stranica sa skriptom ugradnja.js javlja pravo stanje: k = tipkovnica je otvorena, b = dokle se okvir vidi; tada procjena ne treba
+  let ext = null, et = 0;
+  if (window.__emb && inFrame) addEventListener('message', e => {
+    const d = e.data; if (e.source !== window.parent || !d || d.ecb !== 1 || typeof d.b !== 'number' || !isFinite(d.b)) return;
+    const was = ext; ext = { k: !!d.k, b: d.b }; clearTimeout(et);
+    if (!was || was.k !== ext.k || bar.hidden) { upd(); return; }
+    if (ext.k) { putBar(extEnd()); et = setTimeout(upd, 120); } // dok se stranica pomiče, pomiče se samo traka
+  });
+  const extEnd = () => Math.max(0, Math.min(innerHeight, ext.b)), ask = () => { if (window.__emb && inFrame) window.parent.postMessage({ ecb: 'upit' }, '*'); };
+  setTimeout(ask, 0);
   if (inFrame && window.IntersectionObserver) {
     let rt = 0;
     const io = new IntersectionObserver(E => {
-      const v = E[E.length - 1].intersectionRect.bottom; if (seen !== null && Math.abs(v - seen) < 1) return;
+      const R = E[E.length - 1].intersectionRect, v = R.bottom; seenT = R.top; if (seen !== null && Math.abs(v - seen) < 1) return;
       seen = v; upd(); clearTimeout(rt); rt = setTimeout(again, 200);
     }, { threshold: Array.from({ length: 51 }, (_, i) => i / 50) });
     const again = () => { io.unobserve(document.documentElement); io.observe(document.documentElement); }; // točna visina na kraju animacije
     setTimeout(again, 0); addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(again, 200); });
   }
   let last = '', touch = false; // samo nakon dodira: na računalu se prozor smije smanjiti
-  addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; }, { capture: true, passive: true });
+  // ugrađeni kod: mjeri se od dodira, jer se vidljivi dio okvira mijenja i pomicanjem tuđe stranice i cijelim zaslonom
+  const anew = () => { for (const k in top) delete top[k]; fe = 0; mk = false; idle = false; };
+  addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; if (window.__emb && inFrame && !field()) anew(); }, { capture: true, passive: true });
+  if (window.__emb) document.addEventListener('fullscreenchange', () => { anew(); setTimeout(() => { anew(); upd(); see(); }, 400); });
   // traka je pri zumiranju (dva prsta) uvijek iste veličine i na dnu vidljivog dijela
   const putBar = end => { const s = VV.scale || 1; bar.style.width = VV.width * s + 'px'; bar.style.transform = 'translate(' + VV.offsetLeft + 'px,' + (end - 48 / s) + 'px)' + (s > 1.001 ? ' scale(' + 1 / s + ')' : ''); };
   let zh = 0, zw = 0, vt = 0;
   const upd = () => {
     if (!VV || seen === null) return;
-    const end = Math.min(VV.offsetTop + VV.height, seen), h = Math.min(VV.height * VV.scale, seen), w = document.documentElement.clientWidth, a = field(); top[w] = Math.max(top[w] || 0, h, a || inFrame ? 0 : innerHeight);
-    const on = !!a && touch && top[w] - h > 120;
+    const end0 = Math.min(VV.offsetTop + VV.height, seen), h0 = Math.min(VV.height * VV.scale, seen), w = document.documentElement.clientWidth, a = field(); top[w] = Math.max(top[w] || 0, h0, a || inFrame ? 0 : innerHeight);
+    const kbd = top[w] - h0 > 120; if (window.__emb && a && touch && kbd) mk = true;
+    const fe0 = !!window.__emb && inFrame && !!a && touch && !kbd && !mk && innerHeight >= 180, fb = ext ? fe0 && ext.k && extEnd() >= 96 : fe0 && !idle;
+    if (!fe0) fe = 0; else if (!fb) {} else if (ext) fe = extEnd(); else if (!fe) { fe = Math.min(innerHeight, Math.max(180, Math.round(seenT + Math.max(300, screen.height * (document.fullscreenElement ? .52 : .44))))); for (const t of [450, 900]) setTimeout(() => { if (fe && !bar.hidden) { const m = document.createElement('i'); m.style.cssText = 'position:absolute;left:0;width:1px;height:48px;top:' + (fe - 48) + 'px'; document.body.append(m); m.scrollIntoView({ block: 'nearest', inline: 'nearest' }); m.remove(); } }, t); } // fiksni element ne pomiče tuđu stranicu, običan pomiče
+    const h = fb ? fe : h0, end = fb ? fe : end0, on = !!a && touch && kbd || fb;
     // zumiranje ne mijenja tipkovnicu: pomiče se samo traka, bez novog slaganja stranice
     if (VV.scale > 1.01 && on === !bar.hidden && w === zw && Math.abs(h - zh) < 60) { if (on) putBar(end); return; }
     zh = h; zw = w;
-    if (on) { bar.hidden = false; putBar(end); }
+    if (on) { bar.hidden = false; putBar(end); selSoon(); }
     else bar.hidden = true;
     const kb = on ? Math.max(0, Math.round(innerHeight - h)) + 48 : 0;
     // obavijest mora biti iznad tipkovnice i kad trake nema (upis naziva ploče)
-    const kt = touch && top[w] - h > 120 ? Math.max(0, Math.round(innerHeight - h)) + (on ? 48 : 0) : 0;
+    const kt = on || touch && kbd ? Math.max(0, Math.round(innerHeight - h)) + (on ? 48 : 0) : 0;
     document.body.classList.toggle('kt', kt > 0); document.documentElement.style.setProperty('--kt', kt + 'px');
     window.zbTop = top[w]; if (!on) vt = 0; else if (VV.scale <= 1.01) vt = Math.round(VV.offsetTop); document.documentElement.style.setProperty('--vt', vt + 'px');
     if (!lm.hidden) placeMenu();
@@ -4942,15 +5278,35 @@ hashLink();
     e.preventDefault();
   }, { capture: true, passive: false });
   if (VV) { VV.addEventListener('resize', upd); VV.addEventListener('scroll', upd); }
+  if (window.__emb && inFrame) {
+    let it = 0, ct = 0, inT = 0;
+    const off = () => { clearTimeout(it); if (fe && !idle && !ext) { idle = true; upd(); } };
+    const act = fresh => { clearTimeout(it); clearTimeout(ct); it = setTimeout(off, 5000); if (idle) { idle = false; if (fresh) fe = 0; upd(); } };
+    document.addEventListener('focusin', () => { ask(); act(true); }, true);
+    for (const n of ['input', 'keydown', 'compositionstart']) document.addEventListener(n, () => { inT = performance.now(); act(false); }, true);
+    document.addEventListener('compositionend', () => { clearTimeout(ct); if (performance.now() - inT > 150) ct = setTimeout(off, 250); }, true);
+    addEventListener('pointerdown', e => { clearTimeout(ct); if (bar.contains(e.target)) act(false); else if (fe && !idle && e.clientY > fe) off(); }, { capture: true, passive: true });
+    addEventListener('pointercancel', off, { capture: true, passive: true }); // dodir je postao pomicanje
+    addEventListener('pointerup', e => { const a = field(); if (a && e.target.closest && !bar.contains(e.target) && (a.closest('.CodeMirror') || a).contains(e.target)) act(true); }, { capture: true, passive: true });
+  }
   addEventListener('resize', later); document.addEventListener('focusin', e => { later(); if (window.zbKb && e.target.closest && e.target.closest('.cb.full')) layoutSoon(); setTimeout(() => { upd(); see(); }, 350); }); document.addEventListener('focusout', later);
   document.addEventListener('input', () => { if (!bar.hidden) requestAnimationFrame(see); }, true);
   upd();
   // dodir ne oduzima fokus polju, pa tipkovnica ostaje otvorena
   for (const n of ['pointerdown', 'mousedown']) bar.addEventListener(n, e => { e.preventDefault(); e.stopPropagation(); });
   bar.addEventListener('contextmenu', e => e.preventDefault());
+  const arrowKey = (a, up, dup) => { const ev = new KeyboardEvent('keydown', { key: up ? 'ArrowUp' : 'ArrowDown', code: up ? 'ArrowUp' : 'ArrowDown', altKey: true, shiftKey: dup, bubbles: true, cancelable: true }); for (const k of ['keyCode', 'which']) Object.defineProperty(ev, k, { get: () => (up ? 38 : 40) }); a.dispatchEvent(ev); requestAnimationFrame(see); selSoon(); };
+  // dulji pritisak na strelicu: kopija retka iznad ili ispod (kao Alt + Shift + ↑/↓); klik nakon njega ne pomiče redak
+  let lp = false, lt = 0;
+  bar.addEventListener('pointerdown', e => {
+    clearTimeout(lt); lp = false; const b = e.target.closest('[data-m]'); if (!b || b.disabled || b.dataset.d || !e.isPrimary) return;
+    lt = setTimeout(() => { const a = field(); if (!a) return; lp = true; if (navigator.vibrate) navigator.vibrate(15); arrowKey(a, b.dataset.m === 'up', true); }, 450);
+  });
+  for (const n of ['pointerup', 'pointercancel', 'pointerleave']) bar.addEventListener(n, () => clearTimeout(lt));
   bar.addEventListener('click', e => {
     const b = e.target.closest('button'), a = field(); if (!b || !a) return;
     if (b.dataset.u) { document.getElementById(b.dataset.u).click(); requestAnimationFrame(see); return; }
+    if (b.dataset.m) { if (lp) { lp = false; return; } arrowKey(a, b.dataset.m === 'up', !!b.dataset.d); return; }
     const c = b.dataset.c, cm = cmOf(a); let done = false;
     if (c === '\t') { // tipka Tab: prijedlog, sljedeće mjesto ? ili uvlaka; gdje Tab nema posla, četiri razmaka
       const ev = new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true, cancelable: true });

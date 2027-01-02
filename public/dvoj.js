@@ -141,6 +141,7 @@ self.ZDvoj = {};
         }
       }
       if (is(j, /^silazno$/, /^descending$/) && ANG[j] && p === ',' && a === '>') { out[j] = H ? 'descending' : 'silazno'; continue; }
+      if (is(j, /^redom$/, /^ordered$/) && ANG[j] && p === ',' && a === '>') { out[j] = H ? 'ordered' : 'redom'; continue; }
       // mali / veliki / pozitivni cijeli
       if (s.includes('_') && s.split('_').every(x => S.INT.has(x))) { out[j] = s.split('_').map(x => S.INT.get(x)).join('_'); continue; }
       if (is(j, /^(?:mali|veliki|pozitivni)$/, /^(?:short|long|unsigned)$/)) { let k = j + 1; while (is(k, /^(?:mali|veliki|pozitivni)$/, /^(?:short|long|unsigned)$/)) k++; if (is(k, /^(?:cijeli|znak)$/, /^(?:integer|character)$/)) { out[j] = S.INT.get(s); continue; } }
@@ -230,7 +231,7 @@ self.ZDvoj = {};
     vk = { k, v }; return v;
   }
   // samo tip (tablica varijabli, popisi): cijeli → integer, vektor<znakovi> → vector<string>
-  const type = s => String(s).replace(/[\p{L}_][\p{L}\p{N}_]*/gu, w => (w.includes('_') && w.split('_').every(x => D.hr.INT.has(x)) ? w.split('_').map(x => D.hr.INT.get(x)).join('_') : modE(w) || D.hr.HARD.get(w) || D.hr.TYPE.get(w) || D.hr.ERR.get(w) || D.hr.INT.get(w) || (w === 'silazno' ? 'descending' : w)));
+  const type = s => String(s).replace(/[\p{L}_][\p{L}\p{N}_]*/gu, w => (w.includes('_') && w.split('_').every(x => D.hr.INT.has(x)) ? w.split('_').map(x => D.hr.INT.get(x)).join('_') : modE(w) || D.hr.HARD.get(w) || D.hr.TYPE.get(w) || D.hr.ERR.get(w) || D.hr.INT.get(w) || (w === 'silazno' ? 'descending' : w === 'redom' ? 'ordered' : w)));
   // ime iz hrvatskog koda u prikazu: end → end_ se ne mijenja, ključne riječi drugog jezika dobivaju _
   const nm = s => String(s).replace(/[\p{L}_][\p{L}\p{N}_]*/gu, w => { const b = w.replace(/_+$/, ''); return !b || RES.en.has(b) === RES.hr.has(b) ? w : RES.en.has(b) ? w + '_' : w !== b ? w.slice(0, -1) : w; }).replace(/::konstruktor$/, '::constructor').replace(/::destruktor$/, '::destructor');
   // isječak s mjestima ? i oznakama \u0001…\u0002 (predlošci, prijedlozi)

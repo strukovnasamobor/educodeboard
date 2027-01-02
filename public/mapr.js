@@ -18,9 +18,9 @@ function types(src) {
   let code = src, m = mask(code); const DS = new Map(), user = new Set(m.match(RX(NM)) || []); const cut = (a, z, t) => { code = code.slice(0, a) + t + code.slice(z); m = mask(code); };
   for (let g = 0; g < 500; g++) {
     const L = [...m.matchAll(RX(ID + '(mapa|skup)\\s*<', 'gu'))]; if (!L.length) break; const x = L.pop(), e = closeT(m, x.index + x[0].length - 1), mp = /^mapa$/.test(x[1]); if (e < 0) fail(code, x.index, 'nedovršen tip ' + x[1] + ': ' + (mp ? 'mapa<znakovi, cijeli>' : 'skup<cijeli>'));
-    const A = tsplit(code.slice(x.index + x[0].length, e)); const dz = A.length === (mp ? 3 : 2) && /^silazno$/i.test(A[A.length - 1]); if (dz) A.pop(); if (A.length !== (mp ? 2 : 1)) fail(code, x.index, mp ? 'mapa traži tip ključa i tip vrijednosti: mapa<znakovi, cijeli>' : 'skup traži jedan tip: skup<cijeli>');
+    const A = tsplit(code.slice(x.index + x[0].length, e)); const rd = mp && A.length === 3 && /^redom$/i.test(A[2]); if (rd) A.pop(); const dz = A.length === (mp ? 3 : 2) && /^silazno$/i.test(A[A.length - 1]); if (dz) A.pop(); if (A.length !== (mp ? 2 : 1)) fail(code, x.index, mp ? 'mapa traži tip ključa i tip vrijednosti: mapa<znakovi, cijeli>' : 'skup traži jedan tip: skup<cijeli>');
     if (!BT.test(A[0])) fail(code, x.index, (mp ? 'ključ mape' : 'element skupa') + ' ne može biti tipa ' + (DS.get(A[0]) || { text: A[0] }).text + ': mogući su brojevi, znak i znakovi');
-    const k = A[0], v = mp ? A[1].replace(/\s*\*\s*$/, ' *') : null; let V = [...DS.values()].find(d => d.mp === mp && d.k === k && d.v === v && d.ds === dz); if (!V) { let n = 'zbm' + DS.size + '_'; while (user.has(n)) n += '_'; V = { V: n, mp, k, v, ds: dz, kind: mp ? 'mapa' : 'skup', text: (mp ? 'mapa' : 'skup') + '<' + k + (mp ? ', ' + (DS.get(v) ? DS.get(v).text   : v) : '') + (dz ? ', silazno' : '') + '>' }; DS.set(n, V); } cut(x.index, e + 1, V.V);
+    const k = A[0], v = mp ? A[1].replace(/\s*\*\s*$/, ' *') : null; let V = [...DS.values()].find(d => d.mp === mp && d.k === k && d.v === v && d.ds === dz && d.rd === rd); if (!V) { let n = 'zbm' + DS.size + '_'; while (user.has(n)) n += '_'; V = { V: n, mp, k, v, ds: dz, rd, kind: mp ? 'mapa' : 'skup', text: (mp ? 'mapa' : 'skup') + '<' + k + (mp ? ', ' + (DS.get(v) ? DS.get(v).text   : v) : '') + (dz ? ', silazno' : rd ? ', redom' : '') + '>' }; DS.set(n, V); } cut(x.index, e + 1, V.V);
   }
   return { code, DS };
 }
@@ -49,7 +49,7 @@ function run(src) {
   }
   for (const x of m.matchAll(RX(ID + 'duljina\\s*\\(', 'giu'))) { const o = x.index + x[0].length - 1, A = args(m, o); if (A.length === 1 && DS.has(Q.ty(code.slice(...A[0]), x.index))) E.push([x.index, A[0][0], ''], [A[0][1], endOf(m, o) + 1, '.size()']); }
   code = VK.cut(code, E);
-  for (let g = 0; g < 9; g++) for (const d of DS.values()) code = code.replace(RX(ID + d.V + IE), () => (d.mp ? 'map' : 'set') + '<' + d.k + (d.mp ? ', ' + d.v : '') + (d.ds ? ', greater<' + d.k + '>' : '') + '>');
+  for (let g = 0; g < 9; g++) for (const d of DS.values()) code = code.replace(RX(ID + d.V + IE), () => (d.rd ? 'unordered_map' : d.mp ? 'map' : 'set') + '<' + d.k + (d.mp ? ', ' + d.v : '') + (d.ds ? ', greater<' + d.k + '>' : '') + '>');
   return code;
 }
 // mapa<znakovi, cijeli> → cijeli + razmaci (ista duljina)
@@ -57,5 +57,5 @@ function kaoTip(code) { for (let g = 0; g < 500; g++) { const m = mask(code), x 
 self.ZMapR = { kaoTip, has, run, types, typer, MET, BT, tsplit, closeT };
 // pseudokod kao C++: zaglavlja za map i set
 if (self.ZDyn) hook(); else self.ZMapRHook = hook;
-function hook() { const D = self.ZDyn, r0 = D.runSrc, u0 = D.uses; if (D.mpr) return; D.mpr = 1; const MS = /(?<![\p{L}\p{N}_])(?:map|set)\s*<[^;=\n]*>/u; D.runSrc = function (code) { if (has(code)) code = run(code); const s = r0.call(D, code); return MS.test(code) ? s.replace('#include <algorithm>', '#include <bits/stdc++.h>') : s; }; D.uses = function (c, l, ...r) { return (l === 'pseudo' || l === 'ps') && (has(c) || MS.test(mask(c))) || u0.call(D, c, l, ...r); }; }
+function hook() { const D = self.ZDyn, r0 = D.runSrc, u0 = D.uses; if (D.mpr) return; D.mpr = 1; const MS = /(?<![\p{L}\p{N}_])(?:unordered_)?(?:map|set)\s*<[^;=\n]*>/u; D.runSrc = function (code) { if (has(code)) code = run(code); const s = r0.call(D, code); return MS.test(code) ? s.replace('#include <algorithm>', '#include <bits/stdc++.h>') : s; }; D.uses = function (c, l, ...r) { return (l === 'pseudo' || l === 'ps') && (has(c) || MS.test(mask(c))) || u0.call(D, c, l, ...r); }; }
 })();

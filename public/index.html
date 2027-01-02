@@ -141,8 +141,13 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .il.tall:not(.full) .ilc{padding-left:10px;padding-top:42px}
 @media (max-width:760px),(hover:none){
 
-.il:not(.full) .ilc{padding-left:10px;padding-top:42px}
+body.e1 .il:not(.full) .ilc{padding-left:10px;padding-top:42px}
+/* zaglavlje ne zauzima mjesto: kad je kod odabran, lebdi iznad okvira, pa se kod i ploča ne pomiču */
+body:not(.e1) .il:not(.full) .ilc{padding-left:64px;padding-top:6px}
+body:not(.e1) .il:not(.full) .ilt{top:-33px;right:0;height:34px;padding:0 6px 0 10px;background:var(--panel);border:1px solid var(--lc);border-radius:9px;z-index:8;pointer-events:auto;box-shadow:0 2px 8px #0006}
+body:not(.e1) .il:not(.full) .ilc .pzb{top:10px;margin-top:9px}body:not(.e1) .il:not(.full) .ilc .pzw.g{--pt:9px}
 }
+.il.full .ilt{transform:none!important}
 
 /* code block */
 .cb{--lc:var(--acc);border:2px solid var(--lc);border-radius:12px;background:#121418;overflow:clip;cursor:auto;font-size:calc(var(--fs)*.72)}
@@ -209,7 +214,8 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .gmb:hover{background:#2a3037;color:var(--ink)}html.light .gmb:hover{background:#e3e7eb}.gmb:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .gmb svg{width:14px;height:14px}.cb.stepping .gmb{display:none}:is(.cb:has(>.cbh .run.stop),.il:has(>.irun.on),.cb:has(.con .ilw),.il:has(.ilw)) .gmb{visibility:hidden;transition:visibility 0s .15s}/* dok se program izvodi ili čeka upis; kratko izvođenje ne trepće */.pn.hex .gmb{bottom:38px}
 @container (max-height:59px){.gmb{bottom:auto;top:var(--pt);right:calc(var(--pr) + 26px)}}
-@container (max-height:91px){.il:not(.full) .ilc .gmb{bottom:auto;top:38px;right:calc(var(--pr) + 26px)}}
+@container (max-height:91px){body.e1 .il:not(.full) .ilc .gmb{bottom:auto;top:38px;right:calc(var(--pr) + 26px)}}
+@media (min-width:761px) and (hover:hover){@container (max-height:91px){.il:not(.full) .ilc .gmb{bottom:auto;top:38px;right:calc(var(--pr) + 26px)}}}
 @media (min-width:761px) and (hover:hover){@container (max-height:91px){.il.one:not(.tall):not(.full) .ilc .gmb{top:9px}}}
 .cb[data-z=ed] .ed .pzb,.cb[data-z=zt] .zt .pzb,.pn.pz .pzb,.il[data-z=c] .ilc .pzb,.il[data-z=o] .iow .pzb{color:var(--lc)}
 :is(.cb[data-z=ed] .ed,.cb[data-z=zt] .zt,.pn.pz,.il[data-z=c] .ilc,.il[data-z=o] .iow) .pzb .o{display:none}
@@ -2436,10 +2442,11 @@ function delFile(el, f) {
   setFiles(el, F); el._ft = ''; fdraw(el); save();
   toast('Datoteka ' + f + ' obrisana', () => { if (!el.isConnected) return; if (el._tr) exitStep(el); setFiles(el, was); showFile(el, f); save(); });
 }
+let ilPos = () => {};
 /* odabrani okvir (.act): u njemu se vide strelice i gumica */
 (() => {
   let cur = null, tm = 0;
-  const set = p => { if (p === cur && (!p || p.classList.contains('act'))) return; if (cur) cur.classList.remove('act'); cur = p; if (p) { p.classList.add('act'); p._actT = performance.now(); } };
+  const set = p => { if (p === cur && (!p || p.classList.contains('act'))) return; if (cur) cur.classList.remove('act'); cur = p; if (p) { p.classList.add('act'); p._actT = performance.now(); ilPos(); } };
   const pick = t => { // okvir, null (izvan okvira) ili undefined (bez promjene)
     if (!t || !t.closest || !board.contains(t)) return undefined;
     const p = t.closest('.ed,.pn,.zt,.ilc,.iow'); if (p) return p;
@@ -3905,8 +3912,10 @@ function hideKb() { if (!matchMedia('(pointer:coarse)').matches) return false; c
       for (const b of P.querySelectorAll('.pn .pzb')) { const w = on && near && b.parentNode.getBoundingClientRect(); set(b, w && w.height ? Math.min(w.height - 32, h - w.top) : 0); }
       const z = el.querySelector('.zt'), b = z && z.querySelector('.pzb'); if (b) { const w = near && z.getBoundingClientRect(); set(b, w && w.height ? Math.min(w.height - 32, h - w.top) : 0); }
     }
+    // mobitel: lebdeće zaglavlje odabranog inline koda ostaje na ploči i kad je vrh okvira iznad nje
+    const il = board.querySelector('.il:not(.full):has(>.act)'), h = il && il.querySelector('.ilt'); if (h) { const c = il.querySelector('.ilc'); set(h, h.offsetTop < 0 ? Math.min(c.offsetHeight - 4, T - il.getBoundingClientRect().top - h.offsetTop) : 0); }
   };
-  const go = () => { if (!q) q = requestAnimationFrame(put); };
+  const go = () => { if (!q) q = requestAnimationFrame(put); }; ilPos = go;
   board.addEventListener('scroll', go, { passive: true }); addEventListener('resize', go);
 })();
 /* gumb: kod preko cijele stranice (i zaglavlja i bilješki) */

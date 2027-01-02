@@ -4679,7 +4679,7 @@ function newAt(g) {
     if (q.n === board) { const g = gapAt(q.y); if (g && e.cancelable) { e.preventDefault(); newAt(g); } return; }
     if (!q.n.classList.contains('tb')) return;
     const g = lineGap(q.n, q.y, 7); if (!g) return;
-    at = { ta: q.n, pos: g.pos, v: q.n.value, dy: g.y - q.n.getBoundingClientRect().top }; put(); T = setTimeout(hide, 4000);
+    at = { ta: q.n, pos: g.pos, v: q.n.value, dy: g.y - q.n.getBoundingClientRect().top }; put(); T = setTimeout(hide, 2000);
   });
   board.addEventListener('scroll', put, { passive: true }); addEventListener('resize', put); board.addEventListener('input', hide);
   P.addEventListener('pointerdown', e => e.preventDefault());

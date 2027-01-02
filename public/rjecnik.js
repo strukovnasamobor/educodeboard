@@ -1663,5 +1663,8 @@ self.ZRj = {
   "kopija": "copy",
   "Nema mjesta za kopiju ploče; obriši ploče koje više ne trebaš": "No space for a copy of the board; delete boards you no longer need",
   "Dodaj skriptu za tipkovnicu mobitela": "Add the mobile keyboard script",
-  "Za ugradnju na web-stranicu (iframe). Ispunjava element u koji se umetne, pa tom elementu zadaj visinu. Ako stranica ne dopušta skripte, isključi skriptu.": "For embedding in a web page (iframe). It fills the element it is placed in, so give that element a height. If the page does not allow scripts, turn the script off."
+  "Za ugradnju na web-stranicu (iframe). Ispunjava element u koji se umetne, pa tom elementu zadaj visinu. Ako stranica ne dopušta skripte, isključi skriptu.": "For embedding in a web page (iframe). It fills the element it is placed in, so give that element a height. If the page does not allow scripts, turn the script off.",
+  "Dupliciraj (Alt + Shift + ↓)": "Duplicate (Alt + Shift + ↓)",
+  "dupliciraj blok iznad / ispod": "duplicate the block above / below",
+  "Novi redak ovdje": "New line here"
 };

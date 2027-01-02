@@ -204,7 +204,7 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 .pzw.g{container-type:size;--pr:26px;--pt:6px}.pn .pzw.g{--pr:14px;--pt:4px}.il .pzw.g{--pr:28px}.il .ilc .pzw.g{--pr:27px}
 .gmb{position:absolute;right:var(--pr);bottom:6px;pointer-events:auto;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:color-mix(in srgb,var(--bg) 78%,transparent);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .gmb:hover{background:#2a3037;color:var(--ink)}html.light .gmb:hover{background:#e3e7eb}.gmb:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.gmb svg{width:14px;height:14px}.cb.stepping .gmb{display:none}.pn.hex .gmb{bottom:38px}
+.gmb svg{width:14px;height:14px}.cb.stepping .gmb{display:none}:is(.cb:has(>.cbh .run.stop),.il:has(>.irun.on),.cb:has(.con .ilw),.il:has(.ilw)) .gmb{visibility:hidden;transition:visibility 0s .15s}/* dok se program izvodi ili čeka upis; kratko izvođenje ne trepće */.pn.hex .gmb{bottom:38px}
 @container (max-height:59px){.gmb{bottom:auto;top:var(--pt);right:calc(var(--pr) + 26px)}}
 @container (max-height:91px){.il:not(.full) .ilc .gmb{bottom:auto;top:38px;right:calc(var(--pr) + 26px)}}
 @media (min-width:761px) and (hover:hover){@container (max-height:91px){.il.one:not(.tall):not(.full) .ilc .gmb{top:9px}}}
@@ -2436,7 +2436,7 @@ function delFile(el, f) {
 /* gumica u okviru: briše kod, ulaz, izlaz ili sadržaj datoteke; poruka nudi povratak */
 function wipe(el, b) {
   const il = el.classList.contains('il'), p = b.closest('.pn'), cm = el._cm || el._icm, ok = f => () => { if (el.isConnected) { if (el._tr) exitStep(el); stop(el); f(); save(); } };
-  if (el._tr) return;
+  if (el._tr || runs.has(el) || el.querySelector('.ilw')) return;
   if (!p && !b.closest('.iow')) { // kod
     if (el._flow) {
       const was = JSON.stringify(el._flow); if (!cm.getValue().trim()) return;
@@ -2448,19 +2448,18 @@ function wipe(el, b) {
     save(); toast('Kod obrisan', ok(() => { if (el.dataset.lang === l && !el._flow) cm.setValue(was); })); return;
   }
   if (il) { // izlaz inline koda (s upisanim podacima)
-    stop(el); const was = el._s; el._s = { inputs: [], at: [], seed: newSeed(), segs: [], wait: false, msg: '' };
+    const was = el._s; el._s = { inputs: [], at: [], seed: newSeed(), segs: [], wait: false, msg: '' };
     if (el.dataset.z === 'o') zoomInline(el, null);
     drawInline(el); save(); toast('Izlaz obrisan', ok(() => { el._s = { ...was, wait: false }; drawInline(el); })); return;
   }
   const f = p.dataset.f;
   if (f && f !== ':in') { // datoteka ostaje, bez sadržaja
-    const was = el._files[f]; if (!was) return; stop(el);
+    const was = el._files[f]; if (!was) return;
     const set = v => { if (el._files && el._files[f] !== undefined) { el._files[f] = v; if (p._s) p._s.i = p._s.n = 0; fdraw(el); } };
     set(''); save(); toast('Sadržaj datoteke ' + f + ' obrisan', ok(() => set(was))); return;
   }
   const inp = el.querySelector('.in'), out = el.querySelector('.out'), J = joined(el), I = f === ':in' || J, O = f !== ':in';
-  if (!runs.has(el) && !(I && inp.value) && !(O && out.textContent)) return;
-  stop(el, runs.has(el) ? 'Zaustavljeno.' : undefined);
+  if (!(I && inp.value) && !(O && out.textContent)) return;
   const v = inp.value, N = [...out.childNodes], at = el._at;
   if (I) inp.value = ''; if (O) { out.textContent = ''; el._at = J ? null : el._at; status(el, ''); }
   drawCon(el); save();

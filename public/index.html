@@ -143,12 +143,13 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 
 body.e1 .il:not(.full) .ilc{padding-left:10px;padding-top:42px}
 }
-/* zaglavlje ne zauzima mjesto: kad je kod odabran, lebdi iznad okvira (--tw: širina; točkice i gumb za izvođenje su u njemu lijevo), pa se kod i ploča ne pomiču */
+/* zaglavlje ne zauzima mjesto: kad je kod odabran, lebdi iznad okvira cijelom širinom (točkice i gumb za izvođenje su u njemu lijevo), pa se kod i ploča ne pomiču */
 body:not(.e1) .il:not(.full) .ilc{padding-left:10px;padding-top:6px}
-body:not(.e1) .il:not(.full) .ilt{top:-33px;right:0;height:34px;padding:0 6px 0 68px;background:var(--panel);border:1px solid var(--lc);border-radius:9px;z-index:8;pointer-events:auto;box-shadow:0 2px 8px #0006}
+body:not(.e1) .il:not(.full) .ilt{top:-33px;left:0;right:0;justify-content:flex-end;height:34px;padding:0 6px 0 68px;background:var(--panel);border:1px solid var(--lc);border-radius:10px 10px 0 0;z-index:8;pointer-events:auto}
+body:not(.e1) .il:not(.full):has(>.act)>.ilc{border-top-left-radius:0;border-top-right-radius:0}
 body:not(.e1) .il:not(.full) .ilc .pzb{top:10px;margin-top:9px}body:not(.e1) .il:not(.full) .ilc .pzw.g{--pt:9px}
-body:not(.e1) .il:not(.full)>.grip{top:-31px;left:auto;right:calc(var(--tw,250px) - 28px);z-index:9}
-body:not(.e1) .il:not(.full)>.irun{top:-30px;left:auto;right:calc(var(--tw,250px) - 58px);width:28px;height:28px;z-index:9}
+body:not(.e1) .il:not(.full)>.grip{top:-31px;left:5px;z-index:9}
+body:not(.e1) .il:not(.full)>.irun{top:-30px;left:31px;width:28px;height:28px;z-index:9}
 body:not(.e1) .il:not(.full):not(:has(>.act))>:is(.grip,.irun){visibility:hidden}
 .il.full>.irun{transform:none!important}
 .il.full .ilt{transform:none!important}
@@ -1823,7 +1824,6 @@ function makeInline(lang, code, st) {
     el.classList.toggle('one', cm.lineCount() < 2); // jedan redak: strelice su uvijek na kraju tog retka, a zaglavlje se pojavi lijevo od njih
   }); };
   new ResizeObserver(tallSoon).observe(el);
-  { const h = el.querySelector('.ilt'); new ResizeObserver(() => { if (h.offsetWidth) el.style.setProperty('--tw', h.offsetWidth + 'px'); }).observe(h); }
   // promjena jezika (gore desno): kod se prevodi kao u bloku koda
   const sel = el.querySelector('.ilt select');
   sel.value = lang;

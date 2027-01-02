@@ -1667,5 +1667,13 @@ self.ZRj = {
   "Dupliciraj (Alt + Shift + ↓)": "Duplicate (Alt + Shift + ↓)",
   "dupliciraj blok iznad / ispod": "duplicate the block above / below",
   "Novi redak ovdje": "New line here",
-  "Kopiraj za ploču": "Copy for the board"
+  "Kopiraj za ploču": "Copy for the board",
+  "Obriši kod": "Clear the code",
+  "Obriši ulaz": "Clear the input",
+  "Obriši izlaz": "Clear the output",
+  "Obriši sadržaj datoteke": "Clear the file contents",
+  "Kod obrisan": "Code cleared",
+  "Ulaz obrisan": "Input cleared",
+  "Izlaz obrisan": "Output cleared",
+  "Sadržaj datoteke ¤ obrisan": "Contents of ¤ cleared"
 };

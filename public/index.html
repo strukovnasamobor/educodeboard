@@ -199,7 +199,9 @@ body.dragging,body.dragging *{cursor:row-resize!important;user-select:none}
 /* inline kod: strelice ispod ikone za cijeli zaslon, lijevo od klizača; prate pomicanje ploče dok se okvir vidi */
 .ilc{position:relative}.il .pzb{top:-16px;margin:6px 28px 6px 6px}.il .ilc .pzb{margin:38px 27px 6px 6px}
 .il.full .pzb{top:6px}.il.full .ilc .pzb{margin-top:6px}.il.full:not([data-z]) .ilt{right:calc(clamp(16px,4vw,56px) + 8px)}
-@media (min-width:761px) and (hover:hover){.il.one:not(.tall):not(.full) .ilc .pzb{margin-top:9px}.il.one:not(.tall):not(.full) .ilt{margin:3px 74px 0 0}}
+@media (min-width:761px) and (hover:hover){.il.one:not(.tall):not(.full) .ilc .pzb{margin-top:9px}.il.one:not(.tall):not(.full):has(>.ilc.act) .ilt{margin:3px 74px 0 0}}
+/* strelice i gumica vide se samo u odabranom okviru (dodir, klik ili pokazivač u njemu) */
+.pzw :is(.pzb,.gmb){visibility:hidden}.act>.pzw :is(.pzb,.gmb),.full[data-z] .pzw :is(.pzb,.gmb){visibility:visible}
 /* gumica: briše sadržaj okvira; dolje desno, na liniji sa strelicama, a u niskom okviru (jedan redak) lijevo od njih */
 .pzw.g{container-type:size;--pr:26px;--pt:6px}.pn .pzw.g{--pr:14px;--pt:4px}.il .pzw.g{--pr:28px}.il .ilc .pzw.g{--pr:27px}
 .gmb{position:absolute;right:var(--pr);bottom:6px;pointer-events:auto;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:color-mix(in srgb,var(--bg) 78%,transparent);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
@@ -2433,6 +2435,21 @@ function delFile(el, f) {
   setFiles(el, F); el._ft = ''; fdraw(el); save();
   toast('Datoteka ' + f + ' obrisana', () => { if (!el.isConnected) return; if (el._tr) exitStep(el); setFiles(el, was); showFile(el, f); save(); });
 }
+/* odabrani okvir (.act): u njemu se vide strelice i gumica */
+(() => {
+  let cur = null, tm = 0;
+  const set = p => { if (p === cur && (!p || p.classList.contains('act'))) return; if (cur) cur.classList.remove('act'); cur = p; if (p) { p.classList.add('act'); p._actT = performance.now(); } };
+  const pick = t => { // okvir, null (izvan okvira) ili undefined (bez promjene)
+    if (!t || !t.closest || !board.contains(t)) return undefined;
+    const p = t.closest('.ed,.pn,.zt,.ilc,.iow'); if (p) return p;
+    const el = t.closest('.cb,.il'); if (el && t.closest('.ft')) return el.querySelector(el.classList.contains('tz') ? '.zt' : '.pn.on');
+    return el && cur && el.contains(cur) ? undefined : null; // zaglavlje istog bloka ne mijenja odabir
+  };
+  // s odgodom, da isti dodir ne pogodi gumb koji se tek pojavio
+  const on = e => { const t = e.target; clearTimeout(tm); tm = setTimeout(() => { const p = pick(t); if (p !== undefined) set(p); }, 60); };
+  document.addEventListener('pointerup', on, true); document.addEventListener('focusin', on, true);
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.pzb,.gmb'); if (b && performance.now() - (b.closest('.pzw').parentNode._actT || -1e4) < 250) { e.preventDefault(); e.stopPropagation(); } }, true);
+})();
 /* gumica u okviru: briše kod, ulaz, izlaz ili sadržaj datoteke; poruka nudi povratak */
 function wipe(el, b) {
   const t0 = board.scrollTop, back = holdBoard(el, b.closest('.ilc') || el, b.closest('.ilc,.iow,.ed,.pn')); wipe1(el, b, () => board.scrollTop, t0); back();
